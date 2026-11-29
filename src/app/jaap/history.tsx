@@ -7,6 +7,7 @@ import { useLanguage } from '@/i18n/provider';
 import { useJaap } from '@/features/jaap/provider';
 import { dayKey } from '@/features/progress/model';
 import { JaapButton, JaapPage, j } from '@/features/jaap/ui';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function HistoryScreen() {
   const jaap = useJaap();
@@ -14,6 +15,7 @@ export default function HistoryScreen() {
   const today = dayKey(new Date(), jaap.timezone);
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(new Date(`${today.slice(0, 7)}-01T12:00:00`));
+  useScreenTour('jaap-history', { enabled: jaap.ready });
 
   const start = new Date(month.getFullYear(), month.getMonth(), 1, 12);
   const offset = start.getDay();
@@ -31,6 +33,7 @@ export default function HistoryScreen() {
     <JaapPage
       title={t('My practice history')}
       subtitle={t('A quiet record of returning.')}
+      helpScreenId="jaap-history"
     >
       {/* 3D Lifetime Jaap Milestone Card */}
       <View style={[j.card, s.lifetimeCard]}>
@@ -49,7 +52,7 @@ export default function HistoryScreen() {
       </View>
 
       {/* 3D Monthly Calendar Card */}
-      <View style={[j.card, s.calendarCard]}>
+      <TourTarget id="jaapHistory.calendar" style={[j.card, s.calendarCard]}>
         {/* Month Navigation Row */}
         <View style={s.monthNav}>
           <Pressable
@@ -119,7 +122,7 @@ export default function HistoryScreen() {
             );
           })}
         </View>
-      </View>
+      </TourTarget>
 
       {/* Selected Day Header */}
       <TextR accessibilityRole="header" serif style={s.selectedDateHeading}>

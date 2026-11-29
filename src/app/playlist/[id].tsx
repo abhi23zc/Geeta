@@ -23,6 +23,13 @@ import { C } from '@/constants/ritual-theme';
 import { useMusicPlayer, useMusicCatalog } from '@/state/music-player-store';
 import type { MusicTrack } from '@/types/music';
 import { AudioSpectrumVisualizer } from '@/components/audio-spectrum-visualizer';
+import {
+  TourHelpButton,
+  TourScrollProvider,
+  TourTarget,
+  useListTourBridge,
+  useScreenTour,
+} from '@/features/screen-tour';
 
 function formatTrackDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -71,6 +78,8 @@ export default function PlaylistDetailScreen() {
 
   const insets = useSafeAreaInsets();
   const dockHeight = useDockHeight();
+  const { listRef, onScroll, scrollBy } = useListTourBridge();
+  useScreenTour('playlist', { enabled: !!playlist && playlistTracks.length > 0 });
 
   if (!playlist) {
     return (
@@ -123,26 +132,33 @@ export default function PlaylistDetailScreen() {
     <Screen scroll={false} contentStyle={{ paddingHorizontal: 12 }}>
       <DawnMeshBackdrop />
 
-      <FlatList
-        data={playlistTracks}
-        keyExtractor={(item, index) => `${item.id}-${index}`}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.listContent, { paddingBottom: bottomClearance }]}
-        ListHeaderComponent={
-          <View style={styles.headerContainer}>
-            {/* Top Back Row */}
-            <Pressable
-              onPress={() => router.back()}
-              style={styles.backBtn}
-              accessibilityRole="button"
-              accessibilityLabel={translateText("Back to library")}
-              hitSlop={12}
-            >
-              <ChevronLeft size={22} color={C.ink} strokeWidth={2.4} />
-              <TextR style={styles.backBtnText}>
-                {translateText("Sacred Library")}
-              </TextR>
-            </Pressable>
+      <TourScrollProvider scrollBy={scrollBy}>
+        <FlatList
+          ref={listRef as any}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          data={playlistTracks}
+          keyExtractor={(item, index) => `${item.id}-${index}`}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.listContent, { paddingBottom: bottomClearance }]}
+          ListHeaderComponent={
+            <View style={styles.headerContainer}>
+              {/* Top Back Row */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <Pressable
+                  onPress={() => router.back()}
+                  style={[styles.backBtn, { marginBottom: 0 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={translateText("Back to library")}
+                  hitSlop={12}
+                >
+                  <ChevronLeft size={22} color={C.ink} strokeWidth={2.4} />
+                  <TextR style={styles.backBtnText}>
+                    {translateText("Sacred Library")}
+                  </TextR>
+                </Pressable>
+                <TourHelpButton screenId="playlist" />
+              </View>
 
             {/* Playlist Hero Artwork Card */}
             <View style={styles.bannerWrap}>
@@ -196,7 +212,7 @@ export default function PlaylistDetailScreen() {
             </View>
 
             {/* Action Buttons: Play All & Shuffle */}
-            <View style={styles.actionsRow}>
+            <TourTarget id="playlist.actions" style={styles.actionsRow}>
               <Pressable
                 disabled={!hasPlayable}
                 accessibilityState={{ disabled: !hasPlayable }}
@@ -237,7 +253,7 @@ export default function PlaylistDetailScreen() {
                   {translateText("Shuffle")}
                 </TextR>
               </Pressable>
-            </View>
+            </TourTarget>
 
             <View style={styles.sectionHeaderRow}>
               <TextR serif style={styles.sectionHeaderTitle}>
@@ -342,7 +358,8 @@ export default function PlaylistDetailScreen() {
             </View>
           );
         }}
-      />
+        />
+      </TourScrollProvider>
     </Screen>
   );
 }

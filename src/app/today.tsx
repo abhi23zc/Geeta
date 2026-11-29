@@ -50,6 +50,13 @@ import {
   useDockHeight,
 } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import {
+  TourHelpButton,
+  TourScrollProvider,
+  TourTarget,
+  useListTourBridge,
+  useScreenTour,
+} from "@/features/screen-tour";
 import { useContent } from "@/state/content-store";
 import { useTasks, type Task } from "@/state/tasks-store";
 import {
@@ -533,6 +540,8 @@ export default function Today() {
   const { width } = useWindowDimensions();
   const isSmall = width < 360;
   const isTablet = width >= 768;
+  const { listRef, onScroll, scrollBy } = useListTourBridge();
+  useScreenTour('today', { enabled: store.ready && !editor });
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) =>
@@ -543,9 +552,13 @@ export default function Today() {
 
   const edit = useCallback((task: Task) => setEditor({ task }), []);
   const renderTask = useCallback(
-    ({ item }: { item: Task }) => (
-      <TaskRow task={item} onToggle={toggleCompletion} onEdit={edit} />
-    ),
+    ({ item, index, section }: { item: Task; index: number; section: { completed: boolean } }) => {
+      const row = <TaskRow task={item} onToggle={toggleCompletion} onEdit={edit} />;
+      if (!section.completed && index === 0) {
+        return <TourTarget id="today.tasks">{row}</TourTarget>;
+      }
+      return row;
+    },
     [edit, toggleCompletion],
   );
 
@@ -589,7 +602,11 @@ export default function Today() {
 
   const header = (
     <View style={s.headerWrap}>
-      <Header eyebrow={translate("Today")} showActions={false} />
+      <Header
+        eyebrow={translate("Today")}
+        showActions={false}
+        rightAction={<TourHelpButton screenId="today" />}
+      />
       <View style={s.hero}>
         <View style={s.heroCopy}>
           <TextR style={[s.title, isSmall && s.titleSmall]}>{translate("Today")}</TextR>
@@ -613,13 +630,13 @@ export default function Today() {
         />
       </View>
 
-      <View style={[s.teaching, isSmall && s.teachingSmall]}>
+      <TourTarget id="today.teaching" style={[s.teaching, isSmall && s.teachingSmall]}>
         <TextR serif style={[s.teachingText, isSmall && s.teachingTextSmall]}>
           {verse.takeaway}
         </TextR>
         <TextR style={s.source}>
           {verse.referenceLabel ?? `GITA ${verse.chapter}.${verse.verse}`}  {translate("· DAILY TEACHING")} </TextR>
-      </View>
+      </TourTarget>
 
       <JaapHomeCard compact />
 
@@ -653,7 +670,7 @@ export default function Today() {
         </View>
       ) : (
         <>
-          <View style={s.progressCard}>
+          <TourTarget id="today.rhythm" style={s.progressCard}>
             <View style={s.progressTop}>
               <TextR style={s.progressTitle}>{translate("Daily rhythm")}</TextR>
               <TextR accessibilityLiveRegion="polite" style={s.progressCount}>
@@ -684,7 +701,7 @@ export default function Today() {
                   ? translate("All intentions fulfilled for today.")
                   : translate("One thoughtful action at a time.")}
             </TextR>
-          </View>
+          </TourTarget>
           {store.saveError ? (
             <View style={s.notice}>
               <TextR style={s.error}>
@@ -708,72 +725,79 @@ export default function Today() {
   return (
     <SafeAreaView style={s.screen} edges={["top"]}>
       <DawnMeshBackdrop />
-      <SectionList
-        sections={store.ready ? sections : []}
-        keyExtractor={(task) => task.id}
-        renderItem={renderTask}
-        stickySectionHeadersEnabled={false}
-        initialNumToRender={8}
-        maxToRenderPerBatch={8}
-        windowSize={7}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: isSmall ? 14 : isTablet ? 32 : 20,
-          paddingBottom: bottomPadding,
-          maxWidth: 640,
-          alignSelf: "center",
-          width: "100%",
-        }}
-        ListHeaderComponent={header}
-        renderSectionHeader={({ section }) =>
-          section.completed ? (
-            done > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded }}
-                accessibilityLabel={translateText(`${section.title}, ${expanded ? translate("collapse") : translate("expand")}`)}
-                onPress={() => setExpanded((value) => !value)}
-                style={s.sectionHeader}
-              >
+      <TourScrollProvider scrollBy={scrollBy}>
+        <SectionList
+          ref={listRef as any}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          sections={store.ready ? sections : []}
+          keyExtractor={(task) => task.id}
+          renderItem={renderTask}
+          stickySectionHeadersEnabled={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: isSmall ? 14 : isTablet ? 32 : 20,
+            paddingBottom: bottomPadding,
+            maxWidth: 640,
+            alignSelf: "center",
+            width: "100%",
+          }}
+          ListHeaderComponent={header}
+          renderSectionHeader={({ section }) =>
+            section.completed ? (
+              done > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  accessibilityLabel={translateText(`${section.title}, ${expanded ? translate("collapse") : translate("expand")}`)}
+                  onPress={() => setExpanded((value) => !value)}
+                  style={s.sectionHeader}
+                >
+                  <TextR style={s.sectionTitle}>{translateText(section.title)}</TextR>
+                  <ChevronDown
+                    size={18}
+                    color={C.primary}
+                    style={
+                      expanded ? { transform: [{ rotate: "180deg" }] } : undefined
+                    }
+                  />
+                </Pressable>
+              ) : null
+            ) : (
+              <View style={s.sectionHeader}>
                 <TextR style={s.sectionTitle}>{translateText(section.title)}</TextR>
-                <ChevronDown
-                  size={18}
-                  color={C.primary}
-                  style={
-                    expanded ? { transform: [{ rotate: "180deg" }] } : undefined
-                  }
-                />
-              </Pressable>
+                <TextR style={s.help}>{translate('pendingCount', { count: tasks.length - done })}</TextR>
+              </View>
+            )
+          }
+          ListFooterComponent={
+            store.ready ? (
+              <View style={s.footerContainer}>
+                <TourTarget id="today.add">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={translate("Add mindful task")}
+                    onPress={() => setEditor({ task: null })}
+                    style={({ pressed }) => [
+                      s.primaryButton,
+                      isSmall && s.primaryButtonSmall,
+                      pressed && s.pressed,
+                    ]}
+                  >
+                    <Plus size={20} color="white" strokeWidth={2.5} />
+                    <TextR style={[s.primaryText, isSmall && s.primaryTextSmall]}>
+                       {translate("Add mindful task")} </TextR>
+                  </Pressable>
+                </TourTarget>
+              </View>
             ) : null
-          ) : (
-            <View style={s.sectionHeader}>
-              <TextR style={s.sectionTitle}>{translateText(section.title)}</TextR>
-              <TextR style={s.help}>{translate('pendingCount', { count: tasks.length - done })}</TextR>
-            </View>
-          )
-        }
-        ListFooterComponent={
-          store.ready ? (
-            <View style={s.footerContainer}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={translate("Add mindful task")}
-                onPress={() => setEditor({ task: null })}
-                style={({ pressed }) => [
-                  s.primaryButton,
-                  isSmall && s.primaryButtonSmall,
-                  pressed && s.pressed,
-                ]}
-              >
-                <Plus size={20} color="white" strokeWidth={2.5} />
-                <TextR style={[s.primaryText, isSmall && s.primaryTextSmall]}>
-                   {translate("Add mindful task")} </TextR>
-              </Pressable>
-            </View>
-          ) : null
-        }
-      />
+          }
+        />
+      </TourScrollProvider>
       {editor ? (
         <TaskEditor task={editor.task} onClose={() => setEditor(null)} />
       ) : null}

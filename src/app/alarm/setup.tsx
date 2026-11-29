@@ -45,6 +45,7 @@ import {
 import { useRitual } from "@/state/ritual-store";
 import { useAlarmMusic } from '@/services/use-alarm-music';
 import { useContent } from "@/state/content-store";
+import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 
 type ModeKey = "gita" | "shankh" | "pranayama";
 
@@ -260,6 +261,7 @@ function SetupContent() {
   const [saving, setSaving] = useState(false);
   const [readinessMessage, setReadinessMessage] = useState("");
   const [saveError, setSaveError] = useState("");
+  useScreenTour('alarm-setup', { enabled: !onboardingMode && !initializing });
 
   const backToPractice = useCallback(() => {
     if (saving || onboarding.busy || !focused || AppState.currentState !== 'active' || getAlarmPresentationState().active) return;
@@ -396,6 +398,7 @@ function SetupContent() {
           </View>
           <TextR style={[s.headerTitle, isSmall && s.headerTitleSmall]}>{translate("Set Alarm")}</TextR>
         </View>
+        {!onboardingMode && <TourHelpButton screenId="alarm-setup" />}
       </View>
 
       <View style={s.sectionTop}>
@@ -425,7 +428,7 @@ function SetupContent() {
 
       {onboardingMode && <TextR style={{ paddingHorizontal: 24, paddingBottom: 16, color: C.muted }}>{translate('Alarm preferences are saved as a draft. Your alarm will only be enabled after you confirm scheduling.')}</TextR>}
 
-      <View style={[s.timeCard, isSmall && s.timeCardSmall]}>
+      <TourTarget id="alarm.time" style={[s.timeCard, isSmall && s.timeCardSmall]}>
         <View style={s.windowTitle}>
           <Sun size={18} color={C.goldDark} />
           <TextR style={s.windowText}>{translate("Wake-up time")}</TextR>
@@ -475,40 +478,42 @@ function SetupContent() {
             {countdownText}
           </TextR>
         </View>
-      </View>
+      </TourTarget>
 
-      <View style={s.recurrenceHeader}>
-        <TextR style={[s.label, isSmall && s.labelSmall]}>{translate("Weekly Recurrence")}</TextR>
-        <TextR style={[s.recurrenceValue, isSmall && s.recurrenceValueSmall]}>{recurrenceLabel}</TextR>
-      </View>
-      <View style={s.weekRow}>
-        {days.map((day) => (
-          <Pressable
-            accessibilityLabel={`${translate(({ mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" } as const)[day.id])}, ${day.selected ? translate("selected") : translate("not selected")}`}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: day.selected }}
-            key={day.id}
-            onPress={() =>
-              setDays((items) =>
-                items.map((item) =>
-                  item.id === day.id
-                    ? { ...item, selected: !item.selected }
-                    : item,
-                ),
-              )
-            }
-            style={({ pressed }) => [
-              s.dayChip,
-              day.selected && s.daySelected,
-              pressed && s.dayPressed,
-            ]}
-          >
-            <TextR style={[s.dayText, isSmall && s.dayTextSmall, day.selected && s.dayTextSelected]}>
-              {translate(({ mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" } as const)[day.id])}
-            </TextR>
-          </Pressable>
-        ))}
-      </View>
+      <TourTarget id="alarm.days">
+        <View style={s.recurrenceHeader}>
+          <TextR style={[s.label, isSmall && s.labelSmall]}>{translate("Weekly Recurrence")}</TextR>
+          <TextR style={[s.recurrenceValue, isSmall && s.recurrenceValueSmall]}>{recurrenceLabel}</TextR>
+        </View>
+        <View style={s.weekRow}>
+          {days.map((day) => (
+            <Pressable
+              accessibilityLabel={`${translate(({ mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" } as const)[day.id])}, ${day.selected ? translate("selected") : translate("not selected")}`}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: day.selected }}
+              key={day.id}
+              onPress={() =>
+                setDays((items) =>
+                  items.map((item) =>
+                    item.id === day.id
+                      ? { ...item, selected: !item.selected }
+                      : item,
+                  ),
+                )
+              }
+              style={({ pressed }) => [
+                s.dayChip,
+                day.selected && s.daySelected,
+                pressed && s.dayPressed,
+              ]}
+            >
+              <TextR style={[s.dayText, isSmall && s.dayTextSmall, day.selected && s.dayTextSelected]}>
+                {translate(({ mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" } as const)[day.id])}
+              </TextR>
+            </Pressable>
+          ))}
+        </View>
+      </TourTarget>
 
       {onboardingMode && saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
       {!onboardingMode && <View style={{ paddingHorizontal: 24, marginBottom: 24, gap: 12 }}>
@@ -532,7 +537,7 @@ function SetupContent() {
         {music.status?.length ? <TextR>{translate("Day {day} of {count}", { day: music.status.day, count: music.status.length })}</TextR> : null}
         <TextR>{translate(music.ready ? 'Downloaded alarm music keeps repeating until replaced.' : 'New alarm music is not ready. Your previous music will keep playing.')}</TextR>
       </View>
-      <View style={s.modeList}>
+      <TourTarget id="alarm.modes" style={s.modeList}>
         {modes.map((item) => (
           <ModeCard
             key={item.key}
@@ -544,26 +549,28 @@ function SetupContent() {
             }}
           />
         ))}
-      </View>
+      </TourTarget>
 
-      <Pressable
-        accessibilityLabel={translate(onboardingMode ? 'Continue to permissions' : "Save alarm and morning ritual")}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: saving || initializing || pickingTime, busy: saving }}
-        disabled={saving || initializing || pickingTime}
-        onPress={save}
-        style={({ pressed }) => [
-          s.primaryButton,
-          isSmall && s.primaryButtonSmall,
-          (saving || initializing || pickingTime) && s.buttonDisabled,
-          pressed && s.primaryPressed,
-        ]}
-      >
-        <Sun size={isSmall ? 20 : 23} color={C.white} />
-        <TextR style={[s.primaryText, isSmall && s.primaryTextSmall]}>
-          {saving ? translate("Saving…") : initializing ? translate("Checking Alarm…") : translate(onboardingMode ? 'Continue to permissions' : "Save Alarm & Morning Ritual")}
-        </TextR>
-      </Pressable>
+      <TourTarget id="alarm.save">
+        <Pressable
+          accessibilityLabel={translate(onboardingMode ? 'Continue to permissions' : "Save alarm and morning ritual")}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: saving || initializing || pickingTime, busy: saving }}
+          disabled={saving || initializing || pickingTime}
+          onPress={save}
+          style={({ pressed }) => [
+            s.primaryButton,
+            isSmall && s.primaryButtonSmall,
+            (saving || initializing || pickingTime) && s.buttonDisabled,
+            pressed && s.primaryPressed,
+          ]}
+        >
+          <Sun size={isSmall ? 20 : 23} color={C.white} />
+          <TextR style={[s.primaryText, isSmall && s.primaryTextSmall]}>
+            {saving ? translate("Saving…") : initializing ? translate("Checking Alarm…") : translate(onboardingMode ? 'Continue to permissions' : "Save Alarm & Morning Ritual")}
+          </TextR>
+        </Pressable>
+      </TourTarget>
       {onboardingMode && <OnboardingButton secondary label={translate('Set up later')} disabled={saving || onboarding.busy} style={{ marginTop: 12 }} onPress={() => {
         if (focused && AppState.currentState === 'active' && !getAlarmPresentationState().active) {
           const attempt = ++commandGeneration.current;

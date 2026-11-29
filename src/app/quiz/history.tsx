@@ -27,6 +27,7 @@ import {
 import type { HistoryFilter } from '@/features/quiz/history';
 import type { Mode } from '@/features/quiz/types';
 import { C } from '@/constants/ritual-theme';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 const filterLabels = {
   all: 'All rounds',
@@ -50,6 +51,7 @@ export default function QuizHistory() {
   const { t, language, formatDate, formatNumber } = useLanguage();
   const { bank, progress } = useQuiz();
   const [filter, setFilter] = useState<HistoryFilter>('all');
+  useScreenTour('quiz-history', { enabled: !!bank && !!progress });
 
   const history = progress?.history ?? [];
   const rounds = filterHistory(history, filter);
@@ -57,7 +59,7 @@ export default function QuizHistory() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/quiz'));
 
   return (
-    <QuizScreen title={t('Quiz History')} onBack={back} scroll={false}>
+    <QuizScreen title={t('Quiz History')} onBack={back} scroll={false} helpScreenId="quiz-history">
       <FlatList
         style={s.list}
         data={rounds}
@@ -80,7 +82,7 @@ export default function QuizHistory() {
             </View>
 
             {/* 2. Tactile Filter Segmented Tabs */}
-            <View style={s.filterRow}>
+            <TourTarget id="quizHistory.filters" style={s.filterRow}>
               {HISTORY_FILTERS.map(value => {
                 const selected = filter === value;
                 return (
@@ -104,7 +106,7 @@ export default function QuizHistory() {
                   </Pressable>
                 );
               })}
-            </View>
+            </TourTarget>
           </View>
         }
         ListEmptyComponent={

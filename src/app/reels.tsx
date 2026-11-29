@@ -65,6 +65,7 @@ import {
 } from "@/features/reels/checkpoint";
 import { ReelShareCard } from "@/features/reels/share-card";
 import { useReelShare } from "@/features/reels/use-reel-share";
+import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 
 export default function ReelsScreen() {
   const router = useRouter(),
@@ -120,20 +121,25 @@ export default function ReelsScreen() {
 
   const eligible =
     focused && foreground && !alarm.active && !moving && !startupCovered && !updateCovered;
+  const tour = useScreenTour("reels", {
+    enabled: ready && !!current && !showCategories && !startupCovered && !updateCovered,
+    night: true,
+  });
+  const videoPaused = sharePaused || tour.active;
   const sharing = useReelShare(`${current?.id}:${current?.videoId}:${category}`, focused && foreground && !alarm.active);
   const { cancel: cancelShare } = sharing;
   const playbackKey = `${current?.id}_${current?.videoId}_${attempt}`;
   const status = completed
     ? "ended"
-    : sharePaused ? "paused"
+    : videoPaused ? "paused"
     : playback.id === playbackKey ? playback.status : "loading";
   const livePlayback = useRef("");
   useLayoutEffect(() => {
-    livePlayback.current = eligible && !completed && !sharePaused ? playbackKey : "";
+    livePlayback.current = eligible && !completed && !videoPaused ? playbackKey : "";
     return () => {
       livePlayback.current = "";
     };
-  }, [eligible, completed, playbackKey, sharePaused]);
+  }, [eligible, completed, playbackKey, videoPaused]);
 
   useEffect(() => {
     if (!focused || !ready) return;
@@ -344,7 +350,7 @@ export default function ReelsScreen() {
                         key={`${current.id}_${current.videoId}_${attempt}`}
                         ref={player}
                         videoId={current.videoId}
-                        paused={sharePaused}
+                        paused={videoPaused}
                         onEvent={(event) => {
                           if (livePlayback.current !== playbackKey) return;
                           if (event.type === "ended") {
@@ -482,36 +488,39 @@ export default function ReelsScreen() {
             </Pressable>
 
             {/* Category Selector Pill */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("Select Category")}
-              onPress={() => {
-                void Haptics.impactAsync(
-                  Haptics.ImpactFeedbackStyle.Light,
-                ).catch(() => undefined);
-                setShowCategories(true);
-              }}
-              style={s.categoryPill}
-            >
-              <SlidersHorizontal size={13} color="#ffb36d" />
-              <TextR numberOfLines={1} style={s.categoryPillText}>
-                {activeCategoryTitle}
-              </TextR>
-              <ChevronDown size={13} color="#ffb36d" />
-            </Pressable>
+            <TourTarget id="reels.category" style={{ maxWidth: "56%", flexShrink: 1 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("Select Category")}
+                onPress={() => {
+                  void Haptics.impactAsync(
+                    Haptics.ImpactFeedbackStyle.Light,
+                  ).catch(() => undefined);
+                  setShowCategories(true);
+                }}
+                style={[s.categoryPill, { maxWidth: "100%" }]}
+              >
+                <SlidersHorizontal size={13} color="#ffb36d" />
+                <TextR numberOfLines={1} style={s.categoryPillText}>
+                  {activeCategoryTitle}
+                </TextR>
+                <ChevronDown size={13} color="#ffb36d" />
+              </Pressable>
+            </TourTarget>
 
-            {/* Sync Indicator or Symmetry Spacer (Counter hidden) */}
+            {/* Sync Indicator or Tour Guide Button */}
             {loading ? (
               <View style={s.topIconButton}>
                 <ActivityIndicator color="#ffb36d" size="small" />
               </View>
             ) : (
-              <View style={{ width: 42, height: 42 }} />
+              <TourHelpButton screenId="reels" night size={40} />
             )}
           </View>
 
           {/* Right-Hand Floating Action Rail (Reference Style) */}
-          <View
+          <TourTarget
+            id="reels.actions"
             style={[s.floatingRightRail, { bottom: bottomInset }]}
             pointerEvents="box-none"
           >
@@ -630,7 +639,7 @@ export default function ReelsScreen() {
             )}
 
             {/* Discreet Up/Down Chevrons */}
-            <View style={s.chevronCol}>
+            <TourTarget id="reels.pager" style={s.chevronCol}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Previous")}
@@ -652,8 +661,8 @@ export default function ReelsScreen() {
               >
                 <ChevronDown size={20} color="#fff" />
               </Pressable>
-            </View>
-          </View>
+            </TourTarget>
+          </TourTarget>
 
           {/* Bottom-Left Content Overlay (Video Info) */}
           <View

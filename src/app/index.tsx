@@ -47,6 +47,7 @@ import { DailyGoalCard } from '@/features/progress/daily-goal-card';
 import { useProgress } from '@/features/progress/provider';
 import { GrowthCard } from '@/features/progress/tree/growth-card';
 import { useRitual } from '@/state/ritual-store';
+import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 
 type AlarmHomeStatus =
   | 'loading'
@@ -216,6 +217,7 @@ export default function Home() {
   const alarmRequested = activeConfig?.enabled ?? alarmEnabled;
   const bookmarked = bookmarks.has(todayVerse.id);
   const loading = (!alarmReady && !ritualStore.loadError) || (!gitaReady && !gitaStore.loadError) || (alarmReady && !snapshot && !snapshotError);
+  useScreenTour('home', { enabled: !loading });
 
   const toggleAlarm = async () => {
     if (isUpdating || !snapshot?.available) return;
@@ -293,25 +295,30 @@ export default function Home() {
         eyebrow={translate(greetingInfo.subtitle)}
         showActions={false}
         rightAction={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={translate('App language')}
-            onPress={() => router.push('/language')}
-            style={({ pressed }) => [
-              s.headerLanguagePill,
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <TextR style={s.headerLanguageText}>
-              🌐 {language === 'hi' ? 'हिंदी' : language === 'hinglish' ? 'Hinglish' : 'English'}
-            </TextR>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TourHelpButton screenId="home" />
+            <TourTarget id="home.language">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate('App language')}
+                onPress={() => router.push('/language')}
+                style={({ pressed }) => [
+                  s.headerLanguagePill,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <TextR style={s.headerLanguageText}>
+                  🌐 {language === 'hi' ? 'हिंदी' : language === 'hinglish' ? 'Hinglish' : 'English'}
+                </TextR>
+              </Pressable>
+            </TourTarget>
+          </View>
         }
       />
 
       {/* Plant Growth Tree & Streak Sanctuary at the very top of Home */}
       {dailyProgress && (
-        <View style={s.growthHomeWrap}>
+        <TourTarget id="home.growth" style={s.growthHomeWrap}>
           <GrowthCard
             screen="home"
             cycle={dailyProgress.tree.cycle}
@@ -329,24 +336,27 @@ export default function Home() {
               onPressProgress: () => router.push('/progress'),
             }}
           />
-        </View>
+        </TourTarget>
       )}
 
       {/* 🪷 Enhanced Daily Goal & Streak Stepper Card */}
-      <DailyGoalCard link={true} />
+      <TourTarget id="home.dailyGoal">
+        <DailyGoalCard link={true} />
+      </TourTarget>
 
       {/* Devotional Hero Alarm Card */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={translate("Open alarm setup")}
-        accessibilityHint={translate("Open alarm time, sound, and wake settings")}
-        onPress={() => router.navigate('/alarm/setup')}
-        style={({ pressed }) => [
-          s.heroAlarmCard,
-          status === 'action-required' && s.heroAlarmAttention,
-          pressed && s.cardPressed,
-        ]}
-      >
+      <TourTarget id="home.alarm">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={translate("Open alarm setup")}
+          accessibilityHint={translate("Open alarm time, sound, and wake settings")}
+          onPress={() => router.navigate('/alarm/setup')}
+          style={({ pressed }) => [
+            s.heroAlarmCard,
+            status === 'action-required' && s.heroAlarmAttention,
+            pressed && s.cardPressed,
+          ]}
+        >
         <View style={s.alarmHeaderRow}>
           <View style={{ flex: 1 }}>
             <TextR style={s.alarmKicker}>{translate("AWAKENING SANKALPA")}</TextR>
@@ -440,12 +450,15 @@ export default function Home() {
         )}
         {alarmRequested && (snapshot?.scheduleStatus === 'failed' || snapshot?.scheduleStatus === 'unknown') ? <TextR style={s.alarmErrorText}>{translate('Alarm scheduling could not be confirmed. Open alarm setup and retry.')}</TextR> : null}
         {displayedAlarmError && <TextR style={s.alarmErrorText}>{translateText(displayedAlarmError)}</TextR>}
-      </Pressable>
+        </Pressable>
+      </TourTarget>
 
-      <JaapHomeCard />
+      <TourTarget id="home.jaap">
+        <JaapHomeCard />
+      </TourTarget>
 
       {/* Quick Access Devotional Action Grid */}
-      <View style={s.gatewaysSection}>
+      <TourTarget id="home.gateways" style={s.gatewaysSection}>
         <View style={s.sectionHeader}>
           <TextR style={s.sectionTitle}>{translate("SACRED GATEWAYS")}</TextR>
           <TextR style={s.sectionSubtitle}>{translate("Daily Rites")}</TextR>
@@ -477,7 +490,7 @@ export default function Home() {
             title={translate("Quiz")}
           />
         </View>
-      </View>
+      </TourTarget>
 
       {__DEV__ && (
         <View style={s.shlokaCard}>

@@ -8,6 +8,7 @@ import {
 } from "@/features/jaap/model";
 import { useJaap } from "@/features/jaap/provider";
 import { JaapButton, JaapPage, j } from "@/features/jaap/ui";
+import { TourTarget, useScreenTour } from "@/features/screen-tour";
 import { confirmAction } from "@/features/quiz/actions";
 import { dayKey } from "@/features/progress/model";
 import { useLanguage } from "@/i18n/provider";
@@ -98,6 +99,10 @@ export default function JaapCounterScreen() {
   useEffect(() => {
     if (jaap.ready && !p.setupComplete) router.replace("/jaap/mala");
   }, [jaap.ready, p.setupComplete, router]);
+  useScreenTour("jaap-hub", {
+    enabled: jaap.ready && p.setupComplete && !goal && !summary,
+    night,
+  });
   useEffect(() => {
     if (alarm.active) void pauseRef.current();
   }, [alarm.active]);
@@ -202,8 +207,9 @@ export default function JaapCounterScreen() {
       title={t("My Jaap")}
       compact
       night={night}
+      helpScreenId="jaap-hub"
       right={
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <TourTarget id="jaapHub.header" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Choose your mala")}
@@ -240,7 +246,7 @@ export default function JaapCounterScreen() {
               strokeWidth={2}
             />
           </Pressable>
-        </View>
+        </TourTarget>
       }
     >
       <StatusBar style={night ? "light" : "dark"} />
@@ -291,37 +297,41 @@ export default function JaapCounterScreen() {
         )}
 
         {/* Top Mantra Section */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Choose your mantra")}
-          onPress={() => router.push("/jaap/mantras")}
-          style={u.mantra}
-        >
-          <TextR style={[u.eyebrow, { color: night ? "#D7BC87" : C.saffron }]}>
-            {t("YOUR MANTRA")}
-          </TextR>
-          <TextR serif style={[u.mantraText, { color: ink }]}>
-            {mantra.text}
-          </TextR>
-          {!!mantra.transliteration && (
-            <TextR style={[u.transliteration, { color: muted }]}>
-              {mantra.transliteration}
+        <TourTarget id="jaapHub.mantra">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Choose your mantra")}
+            onPress={() => router.push("/jaap/mantras")}
+            style={u.mantra}
+          >
+            <TextR style={[u.eyebrow, { color: night ? "#D7BC87" : C.saffron }]}>
+              {t("YOUR MANTRA")}
             </TextR>
-          )}
-        </Pressable>
+            <TextR serif style={[u.mantraText, { color: ink }]}>
+              {mantra.text}
+            </TextR>
+            {!!mantra.transliteration && (
+              <TextR style={[u.transliteration, { color: muted }]}>
+                {mantra.transliteration}
+              </TextR>
+            )}
+          </Pressable>
+        </TourTarget>
 
         {/* Mala Bead Visual & Counter (Structure 100% Preserved) */}
-        <MalaCounter
-          material={p.material}
-          total={session?.total ?? 0}
-          disabled={disabled}
-          paused={paused}
-          onPausedAttempt={handlePausedAttempt}
-          onCount={count}
-          onThreshold={threshold}
-          size={strandSize}
-          night={night}
-        />
+        <TourTarget id="jaapHub.mala">
+          <MalaCounter
+            material={p.material}
+            total={session?.total ?? 0}
+            disabled={disabled}
+            paused={paused}
+            onPausedAttempt={handlePausedAttempt}
+            onCount={count}
+            onThreshold={threshold}
+            size={strandSize}
+            night={night}
+          />
+        </TourTarget>
 
         {/* Practice State Indicator */}
         <Pressable
@@ -511,7 +521,7 @@ export default function JaapCounterScreen() {
       )}
 
       {/* 3D Tactile Daily Goal Card */}
-      <View style={[u.daily, night && u.dailyNight]}>
+      <TourTarget id="jaapHub.daily" style={[u.daily, night && u.dailyNight]}>
         <View
           style={{
             flexDirection: "row",
@@ -575,7 +585,7 @@ export default function JaapCounterScreen() {
             )}
           </TextR>
         </View>
-      </View>
+      </TourTarget>
 
       {/* Modal for Completion & Bonus */}
       <Modal

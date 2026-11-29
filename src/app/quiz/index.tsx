@@ -31,6 +31,7 @@ import { useQuiz } from '@/features/quiz/provider';
 import { Button, Copy, QuizScreen, useCopy } from '@/features/quiz/ui';
 import { dayKey } from '@/features/progress/model';
 import { C } from '@/constants/ritual-theme';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -91,6 +92,7 @@ export default function QuizHome() {
   const { progress } = useQuiz();
   const router = useRouter();
   const t = useCopy();
+  useScreenTour('quiz-hub', { enabled: !!progress });
 
   const completedLessons = Object.values(progress?.lessons ?? {}).filter(l => l.complete).length;
 
@@ -110,6 +112,7 @@ export default function QuizHome() {
       title={t('Culture Quiz', 'संस्कृति क्विज़')}
       subtitle={t('Vedic Wisdom Arena', 'वैदिक ज्ञान साधना')}
       showBack={false}
+      helpScreenId="quiz-hub"
       leftElement={
         <View style={s.streakHeaderPill}>
           <Flame size={15} color={C.saffron} />
@@ -130,7 +133,7 @@ export default function QuizHome() {
       }
     >
       {/* ── 1. Daily Sacred Quest / Active Session Hero Card ───────────────── */}
-      <View style={s.heroCard}>
+      <TourTarget id="quizHub.quest" style={s.heroCard}>
         <View style={s.heroLeft}>
           <View style={s.questChip}>
             {effectiveActive ? (
@@ -188,7 +191,7 @@ export default function QuizHome() {
           <View style={s.mascotDisc} />
           <AruMascot clip="gita_reading" size={110} interactive={false} />
         </View>
-      </View>
+      </TourTarget>
 
       {/* ── 2. Balanced Pathways Grid ────────────────────────────────────────── */}
       <View style={s.sectionTitleRow}>
@@ -198,7 +201,7 @@ export default function QuizHome() {
         </Copy>
       </View>
 
-      <View style={s.pathwaysWrap}>
+      <TourTarget id="quizHub.pathways" style={s.pathwaysWrap}>
         <PathwayCard
           title={t('Learning Journey', 'ज्ञान यात्रा')}
           subtitle={t(`${completedLessons}/120 lessons completed`, `${completedLessons}/120 पाठ पूरे`)}
@@ -230,7 +233,7 @@ export default function QuizHome() {
             })
           }
         />
-      </View>
+      </TourTarget>
 
       {/* ── 5. Treasury & Saved Wisdom Cards ─────────────────────────────────── */}
       <View style={[s.sectionTitleRow, { marginTop: 10 }]}>
@@ -240,6 +243,7 @@ export default function QuizHome() {
         </Copy>
       </View>
 
+      <TourTarget id="quizHub.treasury" style={{ gap: 8 }}>
       <View style={s.treasuryRow}>
         <Pressable
           accessibilityRole="button"
@@ -302,6 +306,7 @@ export default function QuizHome() {
         </View>
         <ChevronRight size={16} color="#2563EB" />
       </Pressable>
+      </TourTarget>
     </QuizScreen>
   );
 }

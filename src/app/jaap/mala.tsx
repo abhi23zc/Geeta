@@ -9,12 +9,14 @@ import { useJaap } from '@/features/jaap/provider';
 import { MATERIALS, type MalaMaterial } from '@/features/jaap/model';
 import { MalaPreview } from '@/features/jaap/mala';
 import { JaapButton, JaapPage, j } from '@/features/jaap/ui';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function MalaScreen() {
   const jaap = useJaap();
   const router = useRouter();
   const { t } = useLanguage();
   const [selected, setSelected] = useState<MalaMaterial>(jaap.state.preferences.material);
+  useScreenTour('jaap-mala', { enabled: jaap.ready });
 
   const names: Record<MalaMaterial, string> = {
     rudraksha: t('Rudraksha'),
@@ -44,9 +46,10 @@ export default function MalaScreen() {
     <JaapPage
       title={t('Choose your mala')}
       subtitle={t('Find the one that feels like you')}
+      helpScreenId="jaap-mala"
     >
       {/* 2x2 Grid of 3D Mala Material Cards */}
-      <View style={s.grid}>
+      <TourTarget id="jaapMala.grid" style={s.grid}>
         {MATERIALS.map(m => {
           const isSelected = selected === m;
           return (
@@ -84,7 +87,7 @@ export default function MalaScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </TourTarget>
 
       {/* 3D Showcase Card of the Selected Mala */}
       <View style={[j.card, s.showcaseCard]}>

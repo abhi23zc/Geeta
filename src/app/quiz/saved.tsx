@@ -6,11 +6,13 @@ import { useQuiz } from '@/features/quiz/provider';
 import { StartButton } from '@/features/quiz/start-button';
 import { Button, Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Saved() {
   const { bank, progress, commit, busy } = useQuiz();
   const t = useCopy();
   const lang = progress?.settings.language ?? 'hi';
+  useScreenTour('quiz-saved', { enabled: !!bank && !!progress });
 
   const questions = useMemo(() => {
     const savedIds = new Set(progress?.saved ?? []);
@@ -22,15 +24,16 @@ export default function Saved() {
       title={t('Saved Wisdom', 'सहेजी व्याख्याएं')}
       subtitle={t('Your Personal Treasury', 'आपका निजी संग्रह')}
       scroll={false}
+      helpScreenId="quiz-saved"
     >
       {/* Top Action / Summary Bar */}
       {questions.length > 0 && (
-        <View style={s.topBar}>
+        <TourTarget id="quizSaved.list" style={s.topBar}>
           <StartButton
             label={t('Practice Saved Questions (5 Qs) →', 'सहेजे प्रश्नों का अभ्यास करें →')}
             options={{ mode: 'revision', revision: 'saved', count: 5 }}
           />
-        </View>
+        </TourTarget>
       )}
 
       {/* Saved Questions List */}
@@ -40,20 +43,22 @@ export default function Saved() {
         contentContainerStyle={s.listContent}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          <Panel style={s.emptyPanel}>
-            <View style={s.emptyIconCircle}>
-              <Bookmark size={28} color={C.muted} />
-            </View>
-            <Copy title style={{ textAlign: 'center', fontSize: 17 }}>
-              {t('No Saved Explanations Yet', 'अभी कोई व्याख्या सहेजी नहीं गई है')}
-            </Copy>
-            <Copy small style={{ textAlign: 'center', color: C.muted, paddingHorizontal: 16 }}>
-              {t(
-                'When you answer a question in any quiz round, tap "Save wisdom" to revisit it anytime.',
-                'क्विज़ खेलते समय "सहेजें" दबाकर आप किसी भी प्रश्न की व्याख्या यहां सहेज सकते हैं।'
-              )}
-            </Copy>
-          </Panel>
+          <TourTarget id="quizSaved.list">
+            <Panel style={s.emptyPanel}>
+              <View style={s.emptyIconCircle}>
+                <Bookmark size={28} color={C.muted} />
+              </View>
+              <Copy title style={{ textAlign: 'center', fontSize: 17 }}>
+                {t('No Saved Explanations Yet', 'अभी कोई व्याख्या सहेजी नहीं गई है')}
+              </Copy>
+              <Copy small style={{ textAlign: 'center', color: C.muted, paddingHorizontal: 16 }}>
+                {t(
+                  'When you answer a question in any quiz round, tap "Save wisdom" to revisit it anytime.',
+                  'क्विज़ खेलते समय "सहेजें" दबाकर आप किसी भी प्रश्न की व्याख्या यहां सहेज सकते हैं।'
+                )}
+              </Copy>
+            </Panel>
+          </TourTarget>
         }
         renderItem={({ item }) => (
           <Panel style={s.savedCard}>

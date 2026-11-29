@@ -50,6 +50,14 @@ import { formatUserFriendlyPlayerError } from './music-player-error';
 import { downloadTrack } from '@/services/music-downloads';
 import { useMusicDownloads } from '@/services/use-music-downloads';
 import type { SleepTimerOption } from '@/types/music';
+import {
+  ScreenTourOverlay,
+  TourHelpButton,
+  TourScrollProvider,
+  TourTarget,
+  useScrollViewTourBridge,
+  useScreenTour,
+} from '@/features/screen-tour';
 
 const time = (ms: number) =>
   `${Math.floor(Math.max(0, ms) / 60000)}:${String(
@@ -165,6 +173,8 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
   const downloadDisabled = Platform.OS === 'web' || downloadSaved || downloadBusy || !p.currentTrack?.asset;
   const percentage = download ? Math.min(99, Math.floor(download.bytesWritten / download.totalBytes * 100)) : 0;
   const downloadLabel = p.currentTrack?.bundledId ? tr('Included with app', 'ऐप में शामिल') : downloadSaved ? tr('Downloaded ✓', 'डाउनलोड हो गया ✓') : downloadBusy ? `${tr('Downloading…', 'डाउनलोड हो रहा है…')} ${percentage}%` : downloadError || download?.saved && ['failed','paused','cancelled'].includes(download.status) ? tr('Retry download', 'फिर डाउनलोड करें') : tr('Download', 'डाउनलोड');
+  const { scrollRef: playerScrollRef, onScroll: onPlayerScroll, scrollBy: playerScrollBy } = useScrollViewTourBridge();
+  useScreenTour('player', { enabled: p.isFullPlayerVisible && !!track && !sheet });
 
   if (!p.isFullPlayerVisible || !track) return null;
 
@@ -199,71 +209,80 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
         {/* Background Dawn Mesh Gradient */}
         <DawnMeshBackdrop />
 
-        <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            { maxWidth: Math.min(width, 540) },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Top Navigation Bar */}
-          <View style={styles.topBar}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tr('Close player', 'प्लेयर बंद करें')}
-              onPress={p.closeFullPlayer}
-              hitSlop={12}
-              style={({ pressed }) => [
-                styles.circleIconBtn,
-                pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] },
-              ]}
-            >
-              <ChevronDown size={22} color={C.ink} strokeWidth={2.4} />
-            </Pressable>
+        <TourScrollProvider scrollBy={playerScrollBy}>
+          <ScrollView
+            ref={playerScrollRef}
+            onScroll={(e) => onPlayerScroll(e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { maxWidth: Math.min(width, 540) },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Top Navigation Bar */}
+            <View style={styles.topBar}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={tr('Close player', 'प्लेयर बंद करें')}
+                onPress={p.closeFullPlayer}
+                hitSlop={12}
+                style={({ pressed }) => [
+                  styles.circleIconBtn,
+                  pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] },
+                ]}
+              >
+                <ChevronDown size={22} color={C.ink} strokeWidth={2.4} />
+              </Pressable>
 
-            <View style={styles.topHeaderPill}>
-              <Flame size={12} color={C.saffron} fill={C.saffron} />
-              <TextR style={styles.topHeaderPillText}>
-                {tr('SACRED AUDIO', 'पवित्र संगीत')}
-              </TextR>
+              <View style={styles.topHeaderPill}>
+                <Flame size={12} color={C.saffron} fill={C.saffron} />
+                <TextR style={styles.topHeaderPillText}>
+                  {tr('SACRED AUDIO', 'पवित्र संगीत')}
+                </TextR>
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TourHelpButton screenId="player" size={38} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isFav
+                      ? tr('Remove favorite', 'पसंदीदा हटाएँ')
+                      : tr('Add favorite', 'पसंदीदा बनाएँ')
+                  }
+                  onPress={() => p.toggleFavorite(track.id)}
+                  hitSlop={12}
+                  style={({ pressed }) => [
+                    styles.circleIconBtn,
+                    isFav && styles.circleIconBtnActive,
+                    pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] },
+                  ]}
+                >
+                  <Heart
+                    size={20}
+                    color={isFav ? C.saffron : C.ink}
+                    fill={isFav ? C.saffron : 'transparent'}
+                    strokeWidth={2.2}
+                  />
+                </Pressable>
+              </View>
             </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                isFav
-                  ? tr('Remove favorite', 'पसंदीदा हटाएँ')
-                  : tr('Add favorite', 'पसंदीदा बनाएँ')
-              }
-              onPress={() => p.toggleFavorite(track.id)}
-              hitSlop={12}
-              style={({ pressed }) => [
-                styles.circleIconBtn,
-                isFav && styles.circleIconBtnActive,
-                pressed && { opacity: 0.75, transform: [{ scale: 0.95 }] },
-              ]}
-            >
-              <Heart
-                size={20}
-                color={isFav ? C.saffron : C.ink}
-                fill={isFav ? C.saffron : 'transparent'}
-                strokeWidth={2.2}
+            {/* Segmented Mode Tab Bar (Art / Lyrics / Queue) */}
+            <TourTarget id="player.tabs">
+              <SmoothSegmentedTabs
+                tabs={[
+                  { id: 'art' as const, label: tr('Sacred Art', 'चित्र'), icon: Music },
+                  ...(track.lyrics?.length
+                    ? [{ id: 'lyrics' as const, label: tr('Shlokas & Meaning', 'श्लोक व अर्थ'), icon: BookOpen }]
+                    : []),
+                  { id: 'queue' as const, label: `${tr('Queue', 'सूची')} (${p.queue.length})`, icon: ListMusic },
+                ]}
+                activeTab={tab}
+                onSelectTab={setTab}
               />
-            </Pressable>
-          </View>
-
-          {/* Segmented Mode Tab Bar (Art / Lyrics / Queue) */}
-          <SmoothSegmentedTabs
-            tabs={[
-              { id: 'art' as const, label: tr('Sacred Art', 'चित्र'), icon: Music },
-              ...(track.lyrics?.length
-                ? [{ id: 'lyrics' as const, label: tr('Shlokas & Meaning', 'श्लोक व अर्थ'), icon: BookOpen }]
-                : []),
-              { id: 'queue' as const, label: `${tr('Queue', 'सूची')} (${p.queue.length})`, icon: ListMusic },
-            ]}
-            activeTab={tab}
-            onSelectTab={setTab}
-          />
+            </TourTarget>
 
           {/* Tab 1: Sacred Medallion Art */}
           {tab === 'art' && (
@@ -433,7 +452,8 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
           )}
 
           {/* Interactive Scrub Bar */}
-          <View style={styles.scrubberSection}>
+          <TourTarget id="player.scrubber">
+            <View style={styles.scrubberSection}>
             <View
               ref={seekBar}
               onLayout={(e) => { setBarWidth(e.nativeEvent.layout.width); seekBar.current?.measureInWindow((x) => { seekBarX.current = x; }); }}
@@ -588,11 +608,12 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                 />
               )}
             </Pressable>
-          </View>
+            </View>
+          </TourTarget>
 
           {!!p.persistenceError && <View style={styles.alertNotice} accessibilityRole="alert"><TextR style={styles.alertNoticeText}>{tr('Listening progress or favorites could not be saved.', 'सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।')}</TextR></View>}
           {/* Secondary Utilities Bar (Speed / Timer / Downloads) */}
-          <View style={styles.utilitiesRow}>
+          <TourTarget id="player.utilities" style={styles.utilitiesRow}>
             {/* Speed Pill */}
             <Pressable
               accessibilityRole="button"
@@ -655,7 +676,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               {downloadSaved ? <Check size={14} color={C.primary} /> : <Download size={14} color={C.primary} />}
               <TextR style={styles.utilityPillText}>{downloadLabel}</TextR>
             </Pressable>
-          </View>
+          </TourTarget>
 
           {!!downloadError && !downloadSaved && !downloadBusy && <TextR accessibilityRole="alert" style={styles.alertNoticeText}>{downloadError}</TextR>}
           {!!message && (
@@ -663,7 +684,8 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               <TextR style={styles.alertNoticeText}>{message}</TextR>
             </View>
           )}
-        </ScrollView>
+          </ScrollView>
+        </TourScrollProvider>
 
         {/* Modal Sheet for Speed / Sleep Timer / Downloads */}
         <Modal
@@ -784,6 +806,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             </View>
           </View>
         </Modal>
+        <ScreenTourOverlay scope="player" />
       </View>
     </Modal>
   );

@@ -12,6 +12,7 @@ import { useQuiz } from '@/features/quiz/provider';
 import { StartButton } from '@/features/quiz/start-button';
 import { Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Journey() {
   const { topic: initialTopic } = useLocalSearchParams<{ topic?: string }>();
@@ -19,6 +20,7 @@ export default function Journey() {
   const { bank, progress } = useQuiz();
   const t = useCopy();
   const lang = progress?.settings.language ?? 'hi';
+  useScreenTour('quiz-journey', { enabled: !!bank && !!progress && (bank.lessons?.length ?? 0) > 0 });
 
   const topics = bank?.topics ?? [];
   const lessons =
@@ -35,6 +37,7 @@ export default function Journey() {
       title={t('Learning Journey', 'ज्ञान यात्रा')}
       subtitle={t('Step by Step Wisdom', 'क्रमबद्ध ज्ञान व संस्कार')}
       scroll={false}
+      helpScreenId="quiz-journey"
     >
       {/* Journey Stats Header */}
       <View style={s.statsHeader}>
@@ -52,7 +55,7 @@ export default function Journey() {
       </View>
 
       {/* Topic Filter Chips */}
-      <View style={s.topicFiltersWrap}>
+      <TourTarget id="quizJourney.filters" style={s.topicFiltersWrap}>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -84,7 +87,7 @@ export default function Journey() {
             );
           }}
         />
-      </View>
+      </TourTarget>
 
       {/* Lessons List */}
       <FlatList

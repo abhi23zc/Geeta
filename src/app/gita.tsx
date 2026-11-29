@@ -87,6 +87,7 @@ import {
 import { useContent } from "@/state/content-store";
 import { useGitaProgress } from "@/state/gita-store";
 import { useRitual } from "@/state/ritual-store";
+import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 
 import {
   alignedCues,
@@ -679,6 +680,7 @@ function GitaContent({ today }: { today: string }) {
     restored?.complete ??
       (entry !== "alarm" && progressStore.completedDates.has(today)),
   );
+  useScreenTour("gita", { enabled: entry !== "alarm" && !sessionComplete });
   const [readingAvailable, setReadingAvailable] = useState(
     !narration || !!restored?.readingAvailable,
   );
@@ -1281,6 +1283,10 @@ function GitaContent({ today }: { today: string }) {
           >
             <Share2 size={isSmall ? 14 : 16} color={C.ink} />
           </TactileRoundButton>
+
+          {entry !== "alarm" && !alarmPresentation.active && (
+            <TourHelpButton screenId="gita" size={headerBtnSize} />
+          )}
         </View>
       </View>
 
@@ -1310,14 +1316,16 @@ function GitaContent({ today }: { today: string }) {
           style={s.listeningScreen}
         >
           {/* ─── 2. Sacred Sanctum Dais & Meditative Mascot ─────────────────── */}
-          <MascotStage
-            onMascotPress={handleMascotTap}
-            blessingMessage={blessingMessage}
-            isCompact={isCompact}
-            isSmall={isSmall}
-            isTablet={isTablet}
-            animated={focused && !reduceMotion}
-          />
+          <TourTarget id="gita.mascot">
+            <MascotStage
+              onMascotPress={handleMascotTap}
+              blessingMessage={blessingMessage}
+              isCompact={isCompact}
+              isSmall={isSmall}
+              isTablet={isTablet}
+              animated={focused && !reduceMotion}
+            />
+          </TourTarget>
 
           {!narration ? (
             <View style={s.textOnlyNotice}>
@@ -1420,7 +1428,8 @@ function GitaContent({ today }: { today: string }) {
           ) : null}
 
           {/* ─── 3. Unified Sacred Shloka Sanctum ───────────────────────────── */}
-          <View
+          <TourTarget
+            id="gita.tabs"
             style={[s.shlokaCardWrapper, isCompact && { marginBottom: 10 }]}
           >
             <View
@@ -1619,12 +1628,13 @@ function GitaContent({ today }: { today: string }) {
                 )}
               </View>
             </View>
-          </View>
+          </TourTarget>
 
-          <Pressable
-            accessibilityHint={translate(
-              "Finish the narration or confirm offline reading.",
-            )}
+          <TourTarget id="gita.complete">
+            <Pressable
+              accessibilityHint={translate(
+                "Finish the narration or confirm offline reading.",
+              )}
             accessibilityLabel={translate(
               canCompleteGita(
                 playback.playbackFinished,
@@ -1683,7 +1693,8 @@ function GitaContent({ today }: { today: string }) {
                     : "Finish narration to complete",
               )}{" "}
             </TextR>
-          </Pressable>
+            </Pressable>
+          </TourTarget>
         </Animated.View>
       ) : (
         /* ─── 5. Completed Contemplation & Daily Morning Sankalpa Altar ───── */

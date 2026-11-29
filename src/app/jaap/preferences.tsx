@@ -8,6 +8,7 @@ import { useLanguage } from '@/i18n/provider';
 import { requestEngagementNotificationPermission } from '@/services/engagement-notifications';
 import { useJaap } from '@/features/jaap/provider';
 import { JaapButton, JaapPage, JaapRow, j } from '@/features/jaap/ui';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function PreferencesScreen() {
   const jaap = useJaap();
@@ -21,14 +22,17 @@ export default function PreferencesScreen() {
   const [malas, setMalas] = useState(String(p.dailyMalas));
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState(false);
+  useScreenTour('jaap-preferences', { enabled: jaap.ready });
 
   return (
-    <JaapPage title={t('Settings')} subtitle={t('Make this space your own.')}>
+    <JaapPage title={t('Settings')} subtitle={t('Make this space your own.')} helpScreenId="jaap-preferences">
       {/* Quick Mala Chooser Row */}
-      <JaapRow label={t('Choose your mala')} onPress={() => router.push('/jaap/mala')} />
+      <TourTarget id="jaapPrefs.controls" style={{ gap: 16 }}>
+        <JaapRow label={t('Choose your mala')} onPress={() => router.push('/jaap/mala')} />
 
-      {/* Practice History */}
-      <JaapRow label={t('History')} onPress={() => router.push('/jaap/history')} />
+        {/* Practice History */}
+        <JaapRow label={t('History')} onPress={() => router.push('/jaap/history')} />
+      </TourTarget>
 
       {/* Daily Mala Target */}
       <View style={[j.card, s.optionSection]}>

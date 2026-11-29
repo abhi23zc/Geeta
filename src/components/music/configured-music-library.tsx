@@ -53,6 +53,13 @@ import { Sacred3DTexture } from "./sacred-3d-texture";
 import { SmoothSegmentedTabs } from "./smooth-segmented-tabs";
 import { TactilePressable } from "./tactile-pressable";
 import { useMusicDestination } from "./use-music-destination";
+import {
+  TourHelpButton,
+  TourScrollProvider,
+  TourTarget,
+  useListTourBridge,
+  useScreenTour,
+} from "@/features/screen-tour";
 const icons = {
   gita: BookOpen,
   mantra: Flame,
@@ -95,6 +102,10 @@ export function ConfiguredMusicLibrary() {
     [query, setQuery] = useState(""),
     [tab, setTab] = useState<"explore" | "favorites" | "recent">("explore"),
     [refreshing, setRefreshing] = useState(false);
+  const { listRef, onScroll, scrollBy } = useListTourBridge();
+  useScreenTour("library", {
+    enabled: !player.isFullPlayerVisible && tracks.length > 0,
+  });
   const categories = useMemo(
     () => page.categories.filter((c) => c.visible && !c.archived),
     [page.categories],
@@ -729,150 +740,162 @@ export function ConfiguredMusicLibrary() {
           eyebrow={copy(config.header.subtitle)}
           showActions={false}
           rightAction={
-            <TactilePressable
-              style={S.headerRefreshBtn}
-              accessibilityRole="button"
-              accessibilityLabel={t("Refresh music catalog")}
-              onPress={() => {
-                void refresh();
-              }}
-              hitSlop={8}
-            >
-              <RotateCw size={17} color={C.primary} strokeWidth={2.4} />
-            </TactilePressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <TactilePressable
+                style={S.headerRefreshBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t("Refresh music catalog")}
+                onPress={() => {
+                  void refresh();
+                }}
+                hitSlop={8}
+              >
+                <RotateCw size={17} color={C.primary} strokeWidth={2.4} />
+              </TactilePressable>
+              <TourHelpButton screenId="library" />
+            </View>
           }
         />
       )}
-      <FlatList
-        data={rows}
-        keyExtractor={(row) => row.key}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          S.listContent,
-          {
-            paddingBottom: Math.max(
-              dock + insets.bottom + (player.currentTrack ? 88 : 20) + 24,
-              180,
-            ),
-          },
-        ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              void refresh();
-            }}
-            tintColor={C.saffron}
-            colors={[C.saffron, C.gold]}
-          />
-        }
-        ListHeaderComponent={
-          <View style={S.headerArea}>
-            {!!player.persistenceError && (
-              <View style={S.alertBanner} accessibilityRole="alert">
-                <TextR style={S.alertText}>
-                  {language === "hi"
-                    ? "सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।"
-                    : "Listening progress or favorites could not be saved."}
-                </TextR>
-              </View>
-            )}
-            {!!catalog.error && (
-              <View style={S.alertBanner} accessibilityRole="alert">
-                <Flame size={14} color={C.primary} />
-                <TextR style={S.alertText}>
-                  {formatUserFriendlyCatalogError(catalog.error, language)}
-                </TextR>
-              </View>
-            )}
-            {config.search.visible && (
-              <View style={S.searchBarWrap}>
-                <View style={S.searchIconCircle}>
-                  <Search size={18} color="#6E5545" strokeWidth={2.2} />
-                </View>
-                <TextInput
-                  accessibilityLabel={copy(config.search.placeholder)}
-                  placeholder={copy(config.search.placeholder)}
-                  placeholderTextColor="#9A8374"
-                  value={query}
-                  onChangeText={setQuery}
-                  multiline={false}
-                  numberOfLines={1}
-                  style={S.searchInput}
-                  clearButtonMode="while-editing"
-                />
-                {!!query && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("Clear search")}
-                    onPress={() => setQuery("")}
-                    hitSlop={10}
-                    style={S.clearBtn}
-                  >
-                    <X size={15} color={C.muted} />
-                  </Pressable>
-                )}
-              </View>
-            )}
-            <SmoothSegmentedTabs
-              tabs={[
-                {
-                  id: "explore" as const,
-                  label: copy(config.tabs.explore),
-                  icon: Compass,
-                },
-                ...(config.tabs.showFavorites
-                  ? [
-                      {
-                        id: "favorites" as const,
-                        label: copy(config.tabs.favorites),
-                        icon: Heart,
-                        badgeCount: player.favorites.size,
-                      },
-                    ]
-                  : []),
-                ...(config.tabs.showRecent
-                  ? [
-                      {
-                        id: "recent" as const,
-                        label: copy(config.tabs.recent),
-                        icon: Clock,
-                      },
-                    ]
-                  : []),
-              ]}
-              activeTab={activeTab}
-              onSelectTab={setTab}
+      <TourScrollProvider scrollBy={scrollBy}>
+        <FlatList
+          ref={listRef as any}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          data={rows}
+          keyExtractor={(row) => row.key}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            S.listContent,
+            {
+              paddingBottom: Math.max(
+                dock + insets.bottom + (player.currentTrack ? 88 : 20) + 24,
+                180,
+              ),
+            },
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                void refresh();
+              }}
+              tintColor={C.saffron}
+              colors={[C.saffron, C.gold]}
             />
-            {selected !== "all" && (
-              <TactilePressable
-                accessibilityRole="button"
-                onPress={() => setCategory("all")}
-                style={S.categoryPill}
-              >
-                <TextR>← {copy(config.results.all)}</TextR>
-              </TactilePressable>
-            )}
-            {!editorial && !filtered.length && (
-              <View style={S.emptyState}>
-                <View style={S.emptyIconCircle}>
-                  <Music size={30} color={C.saffron} />
+          }
+          ListHeaderComponent={
+            <View style={S.headerArea}>
+              {!!player.persistenceError && (
+                <View style={S.alertBanner} accessibilityRole="alert">
+                  <TextR style={S.alertText}>
+                    {language === "hi"
+                      ? "सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।"
+                      : "Listening progress or favorites could not be saved."}
+                  </TextR>
                 </View>
-                <TextR serif style={S.emptyTitle}>
-                  {copy(config.results.empty)}
-                </TextR>
-              </View>
-            )}
-          </View>
-        }
-        renderItem={({ item }) =>
-          item.type === "heading"
-            ? heading(item.title, item.subtitle)
-            : item.type === "track"
-              ? trackCard(item.track, item.queue, false, item.theme)
-              : renderSection(item.section)
-        }
-      />
+              )}
+              {!!catalog.error && (
+                <View style={S.alertBanner} accessibilityRole="alert">
+                  <Flame size={14} color={C.primary} />
+                  <TextR style={S.alertText}>
+                    {formatUserFriendlyCatalogError(catalog.error, language)}
+                  </TextR>
+                </View>
+              )}
+              {config.search.visible && (
+                <TourTarget id="library.search" style={S.searchBarWrap}>
+                  <View style={S.searchIconCircle}>
+                    <Search size={18} color="#6E5545" strokeWidth={2.2} />
+                  </View>
+                  <TextInput
+                    accessibilityLabel={copy(config.search.placeholder)}
+                    placeholder={copy(config.search.placeholder)}
+                    placeholderTextColor="#9A8374"
+                    value={query}
+                    onChangeText={setQuery}
+                    multiline={false}
+                    numberOfLines={1}
+                    style={S.searchInput}
+                    clearButtonMode="while-editing"
+                  />
+                  {!!query && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("Clear search")}
+                      onPress={() => setQuery("")}
+                      hitSlop={10}
+                      style={S.clearBtn}
+                    >
+                      <X size={15} color={C.muted} />
+                    </Pressable>
+                  )}
+                </TourTarget>
+              )}
+              <TourTarget id="library.tabs">
+                <SmoothSegmentedTabs
+                  tabs={[
+                    {
+                      id: "explore" as const,
+                      label: copy(config.tabs.explore),
+                      icon: Compass,
+                    },
+                    ...(config.tabs.showFavorites
+                      ? [
+                          {
+                            id: "favorites" as const,
+                            label: copy(config.tabs.favorites),
+                            icon: Heart,
+                            badgeCount: player.favorites.size,
+                          },
+                        ]
+                      : []),
+                    ...(config.tabs.showRecent
+                      ? [
+                          {
+                            id: "recent" as const,
+                            label: copy(config.tabs.recent),
+                            icon: Clock,
+                          },
+                        ]
+                      : []),
+                  ]}
+                  activeTab={activeTab}
+                  onSelectTab={setTab}
+                />
+              </TourTarget>
+              {selected !== "all" && (
+                <TactilePressable
+                  accessibilityRole="button"
+                  onPress={() => setCategory("all")}
+                  style={S.categoryPill}
+                >
+                  <TextR>← {copy(config.results.all)}</TextR>
+                </TactilePressable>
+              )}
+              {!editorial && !filtered.length && (
+                <View style={S.emptyState}>
+                  <View style={S.emptyIconCircle}>
+                    <Music size={30} color={C.saffron} />
+                  </View>
+                  <TextR serif style={S.emptyTitle}>
+                    {copy(config.results.empty)}
+                  </TextR>
+                </View>
+              )}
+            </View>
+          }
+          renderItem={({ item, index }) => {
+            const node =
+              item.type === "heading"
+                ? heading(item.title, item.subtitle)
+                : item.type === "track"
+                  ? trackCard(item.track, item.queue, false, item.theme)
+                  : renderSection(item.section);
+            return index === 0 ? <TourTarget id="library.content">{node}</TourTarget> : node;
+          }}
+        />
+      </TourScrollProvider>
     </Screen>
   );
 }

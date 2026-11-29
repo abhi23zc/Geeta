@@ -38,6 +38,7 @@ import { AruMascot } from "@/components/aru-mascot";
 import { Screen, TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
 import { OnboardingButton } from "@/features/onboarding/button";
+import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 import { replaceAppRoute } from "@/navigation/route-actions";
 import { canSkipAlarmBreathing, skipAlarmBreathing, completeRewardStage, getRewardOccurrence, getAlarmPresentationState, getRitualCheckpoint, hasInvalidRitualCheckpoint, saveRitualCheckpoint, setAlarmRitualStage } from "@/services/alarm";
 import { breathingEntryState, type BreathingCheckpoint } from '@/services/ritual-checkpoint';
@@ -214,7 +215,10 @@ export default function Breathe() {
   }, [persist]);
 
   const preparing = lifecycle === "preparing";
-  const active = lifecycle === "active" && focused && foreground && !showSkipDialog;
+  const tour = useScreenTour("breathe", {
+    enabled: entry !== "alarm" && lifecycle !== "complete",
+  });
+  const active = lifecycle === "active" && focused && foreground && !showSkipDialog && !tour.active;
   const complete = lifecycle === "complete";
 
   // Derive the phase from one clock so every round stays exactly 4–4–6.
@@ -353,7 +357,7 @@ export default function Breathe() {
 
   // Preparation seconds countdown with tactile pulses.
   useEffect(() => {
-    if (!preparing || !focused || !foreground || showSkipDialog) return;
+    if (!preparing || !focused || !foreground || showSkipDialog || tour.active) return;
     const epoch = preparationEpoch.current;
     let remaining = preparationRemaining.current;
     try {
@@ -379,7 +383,7 @@ export default function Breathe() {
       }
     }, 1_000);
     return () => clearInterval(timer);
-  }, [focused, foreground, preparationCycle, preparing, showSkipDialog]);
+  }, [focused, foreground, preparationCycle, preparing, showSkipDialog, tour.active]);
 
   useFocusEffect(useCallback(() => {
     focusedRef.current = true;
@@ -562,36 +566,41 @@ export default function Breathe() {
           )}
 
           {/* Round progress uses the same configuration as the practice timer. */}
-          <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5 }]}>
-            <TextR style={[s.beadTrackerText, isSmall && { fontSize: 10 }]}>
-               {translate("Round")} {currentRound}/{TOTAL_ROUNDS}
-            </TextR>
-            <View style={s.beadsRow}>
-              {Array.from({ length: TOTAL_ROUNDS }).map((_, i) => {
-                const isCompleted = i + 1 < currentRound || complete;
-                const isCurrent = i + 1 === currentRound && !complete;
-                return (
-                  <View
-                    key={i}
-                    style={[
-                      s.beadDot,
-                      isCompleted && s.beadDotCompleted,
-                      isCurrent && s.beadDotCurrent,
-                    ]}
-                  >
-                    {isCompleted && <View style={s.beadSpark} />}
-                    {isCurrent && <View style={s.beadActiveCore} />}
-                  </View>
-                );
-              })}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5 }]}>
+              <TextR style={[s.beadTrackerText, isSmall && { fontSize: 10 }]}>
+                 {translate("Round")} {currentRound}/{TOTAL_ROUNDS}
+              </TextR>
+              <View style={s.beadsRow}>
+                {Array.from({ length: TOTAL_ROUNDS }).map((_, i) => {
+                  const isCompleted = i + 1 < currentRound || complete;
+                  const isCurrent = i + 1 === currentRound && !complete;
+                  return (
+                    <View
+                      key={i}
+                      style={[
+                        s.beadDot,
+                        isCompleted && s.beadDotCompleted,
+                        isCurrent && s.beadDotCurrent,
+                      ]}
+                    >
+                      {isCompleted && <View style={s.beadSpark} />}
+                      {isCurrent && <View style={s.beadActiveCore} />}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
+            {entry !== "alarm" && (
+              <TourHelpButton screenId="breathe" size={headerBtnSize} />
+            )}
           </View>
         </View>
         {checkpointError ? <Pressable accessibilityRole="button" onPress={() => { void persist().then(() => setCheckpointError('')).catch(() => setCheckpointError('Could not save ritual progress. Please retry.')); }}><TextR accessibilityRole="alert">{translateText(checkpointError)}</TextR></Pressable> : null}
 
 
         {/* ─── 2. Meditative Dais & Aru Breathing Sanctum ────────────────────── */}
-        <View style={s.sanctumCenter}>
+        <TourTarget id="breathe.orb" style={s.sanctumCenter}>
           <View style={[s.orbStage, { height: orbStageHeight }]}>
             {/* Outer Pulsing Ambient Light Aura */}
             <Animated.View
@@ -779,10 +788,10 @@ export default function Breathe() {
                 : translateText(phase.prompt)}
             </TextR>
           </View>
-        </View>
+        </TourTarget>
 
         {/* ─── 3. Connected 3-Phase Flow Ribbon & Session Tracker ─────────────── */}
-        <View style={[s.flowRibbonCard, isSmall && { padding: 9, borderRadius: 18 }]}>
+        <TourTarget id="breathe.ribbon" style={[s.flowRibbonCard, isSmall && { padding: 9, borderRadius: 18 }]}>
           <View style={[s.flowStepsRow, isSmall && { gap: 4 }]}>
             {phases.map((item, index) => {
               const isActive = !preparing && index === phaseIndex;
@@ -850,7 +859,7 @@ export default function Breathe() {
                  {translate("4 · 4 · 6 PRANAYAMA")} </TextR>
             </View>
           </View>
-        </View>
+        </TourTarget>
 
         <Modal
           visible={showSkipDialog}

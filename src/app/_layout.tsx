@@ -30,6 +30,7 @@ import { SubscriptionProvider } from '@/features/subscriptions/provider';
 import { MusicPlayerProvider } from '@/state/music-player-store';
 import { MiniPlayer } from '@/components/music/mini-player';
 import { FullScreenPlayer } from '@/components/music/full-screen-player';
+import { ScreenTourOverlay, ScreenTourProvider } from '@/features/screen-tour';
 
 const alarmScreenLayout: NonNullable<React.ComponentProps<typeof Stack>['screenLayout']> =
   ({ children }) => <AlarmNavigationGuard><OnboardingGate>{children}</OnboardingGate></AlarmNavigationGuard>;
@@ -83,6 +84,7 @@ function AppChrome() {
       {!introduction && !presentation.active && !isExcluded && <><MiniPlayer /><FullScreenPlayer /></>}
       {showTabs && <TabBar />}
       {!introduction && <GrowthCelebrationHost />}
+      <ScreenTourOverlay scope="root" />
       <AnimatedSplashScreen />
       <AppUpdateGate />
     </View>
@@ -92,7 +94,7 @@ function AppChrome() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <OnboardingProvider><LanguageProvider>
+      <OnboardingProvider><LanguageProvider><ScreenTourProvider>
         <ProgressProvider><TreeSessionProvider>
           <DockLayoutProvider>
             <RitualProvider>
@@ -106,7 +108,7 @@ export default function RootLayout() {
             </RitualProvider>
           </DockLayoutProvider>
         </TreeSessionProvider></ProgressProvider>
-      </LanguageProvider></OnboardingProvider>
+      </ScreenTourProvider></LanguageProvider></OnboardingProvider>
     </GestureHandlerRootView>
   );
 }

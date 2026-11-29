@@ -14,15 +14,18 @@ import { confirmAction } from '@/features/quiz/actions';
 import { Button, Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
 import { LanguagePicker } from '@/i18n/language-picker';
 import { C } from '@/constants/ritual-theme';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Settings() {
   const { progress, busy, commit, reset } = useQuiz();
   const t = useCopy();
+  useScreenTour('quiz-settings', { enabled: !!progress });
 
   return (
     <QuizScreen
       title={t('Quiz Settings', 'क्विज़ सेटिंग्स')}
       subtitle={t('Preferences & Storage', 'प्राथमिकताएं व डेटा')}
+      helpScreenId="quiz-settings"
     >
       {/* Language Section */}
       <Panel style={s.sectionPanel}>
@@ -36,6 +39,7 @@ export default function Settings() {
       </Panel>
 
       {/* Text Size Customization */}
+      <TourTarget id="quizSettings.options" style={{ gap: 12 }}>
       <Panel style={s.sectionPanel}>
         <View style={s.sectionHeader}>
           <Type size={20} color={C.primary} />
@@ -100,6 +104,7 @@ export default function Settings() {
           }}
         />
       </Panel>
+      </TourTarget>
 
       {/* Privacy & Storage Info */}
       <Panel style={s.infoPanel}>

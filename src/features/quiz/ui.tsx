@@ -27,6 +27,8 @@ import {
   Flame,
 } from 'lucide-react-native';
 import { C } from '@/constants/ritual-theme';
+import { TourHelpButton, type ScreenTourId } from '@/features/screen-tour';
+import { TourScrollProvider, useScrollViewTourBridge } from '@/features/screen-tour/scroll-context';
 import { useQuiz } from './provider';
 import { confirmAction } from './actions';
 import { useLanguage } from '@/i18n/provider';
@@ -342,6 +344,7 @@ export function QuizScreen({
   showBack = true,
   leftElement,
   rightElement,
+  helpScreenId,
 }: React.PropsWithChildren<{
   title: string;
   subtitle?: string;
@@ -350,11 +353,13 @@ export function QuizScreen({
   showBack?: boolean;
   leftElement?: React.ReactNode;
   rightElement?: React.ReactNode;
+  helpScreenId?: ScreenTourId;
 }>) {
   const { text: translateText } = useLanguage();
   const router = useRouter();
   const t = useCopy();
   const { busy, error, bank, progress, retry, reset } = useQuiz();
+  const { scrollRef, onScroll, scrollBy } = useScrollViewTourBridge();
 
   const handleBack = useCallback(() => {
     if (onBack) onBack();
@@ -393,7 +398,14 @@ export function QuizScreen({
           )}
         </View>
 
-        {rightElement ? <View style={styles.headerRightWrap}>{rightElement}</View> : <View style={{ width: 40 }} />}
+        {rightElement || helpScreenId ? (
+          <View style={[styles.headerRightWrap, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+            {rightElement}
+            {helpScreenId ? <TourHelpButton screenId={helpScreenId} /> : null}
+          </View>
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
       </View>
 
       {error && (
@@ -447,17 +459,22 @@ export function QuizScreen({
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
-      {scroll ? (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scroll}
-          showsVerticalScrollIndicator={false}
-        >
-          {content}
-        </ScrollView>
-      ) : (
-        content
-      )}
+      <TourScrollProvider scrollBy={scrollBy}>
+        {scroll ? (
+          <ScrollView
+            ref={scrollRef}
+            onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+          >
+            {content}
+          </ScrollView>
+        ) : (
+          content
+        )}
+      </TourScrollProvider>
     </SafeAreaView>
   );
 }

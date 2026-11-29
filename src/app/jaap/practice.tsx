@@ -8,6 +8,7 @@ import {
 } from "@/features/jaap/model";
 import { useJaap } from "@/features/jaap/provider";
 import { JaapButton, j } from "@/features/jaap/ui";
+import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 import { dayKey } from "@/features/progress/model";
 import { useLanguage } from "@/i18n/provider";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
@@ -217,6 +218,10 @@ export default function FullScreenJaapPractice() {
     sanctuaryHeight > 0
       ? Math.max(280, sanctuaryHeight - 62)
       : fallbackStrandHeight;
+  useScreenTour("jaap-practice", {
+    enabled: jaap.ready && !goal && !summary,
+    night,
+  });
 
   return (
     <SafeAreaView
@@ -247,27 +252,30 @@ export default function FullScreenJaapPractice() {
           />
         </Pressable>
 
-        {/* 3D Tactile Material Pill */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Choose your mala")}
-          onPress={() => router.push("/jaap/mala")}
-          style={({ pressed }) => [
-            s.materialPill,
-            night && s.materialPillNight,
-            { transform: [{ scale: pressed ? 0.96 : 1 }] },
-          ]}
-        >
-          <Bead material={p.material} size={24} />
-          <TextR style={[s.materialPillText, { color: ink }]}>
-            {t(materialNames[p.material])}
-          </TextR>
-          <ChevronDown
-            size={14}
-            color={night ? "#D6BA83" : C.saffron}
-            strokeWidth={2}
-          />
-        </Pressable>
+        {/* 3D Tactile Material Pill + Guide */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Choose your mala")}
+            onPress={() => router.push("/jaap/mala")}
+            style={({ pressed }) => [
+              s.materialPill,
+              night && s.materialPillNight,
+              { transform: [{ scale: pressed ? 0.96 : 1 }] },
+            ]}
+          >
+            <Bead material={p.material} size={24} />
+            <TextR style={[s.materialPillText, { color: ink }]}>
+              {t(materialNames[p.material])}
+            </TextR>
+            <ChevronDown
+              size={14}
+              color={night ? "#D6BA83" : C.saffron}
+              strokeWidth={2}
+            />
+          </Pressable>
+          <TourHelpButton screenId="jaap-practice" night={night} size={40} />
+        </View>
       </View>
 
       {/* Main Full-Screen Sanctuary Body */}
@@ -299,15 +307,16 @@ export default function FullScreenJaapPractice() {
         </Pressable>
 
         {/* Full-Height Center Mala Sanctuary */}
-        <View
-          onLayout={(e) => {
-            const h = Math.round(e.nativeEvent.layout.height);
-            if (h > 120 && Math.abs(h - sanctuaryHeight) > 2) {
-              setSanctuaryHeight(h);
-            }
-          }}
-          style={[s.malaSanctuary, night && s.malaSanctuaryNight]}
-        >
+        <TourTarget id="jaapPractice.mala" style={{ flex: 1 }}>
+          <View
+            onLayout={(e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              if (h > 120 && Math.abs(h - sanctuaryHeight) > 2) {
+                setSanctuaryHeight(h);
+              }
+            }}
+            style={[s.malaSanctuary, night && s.malaSanctuaryNight]}
+          >
           {p.background === "photo" &&
             p.photoUri &&
             failedPhoto !== p.photoUri && (
@@ -418,7 +427,8 @@ export default function FullScreenJaapPractice() {
               )}
             </View>
           </Pressable>
-        </View>
+          </View>
+        </TourTarget>
       </View>
 
       {/* Bottom Floating 3D Tactile Controls */}

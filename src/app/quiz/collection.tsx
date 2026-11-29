@@ -9,11 +9,13 @@ import {
 import { C } from '@/constants/ritual-theme';
 import { useQuiz } from '@/features/quiz/provider';
 import { Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Collection() {
   const { bank, progress } = useQuiz();
   const t = useCopy();
   const lang = progress?.settings.language ?? 'hi';
+  useScreenTour('quiz-collection', { enabled: !!bank && !!progress && (bank.cards?.length ?? 0) > 0 });
 
   const topicSummaries = useMemo(() => {
     const summaries = new Map<string, { name: string; completed: number }>();
@@ -34,24 +36,27 @@ export default function Collection() {
       title={t('Knowledge Collection', 'ज्ञान संग्रह')}
       subtitle={t('Sacred Collectibles', 'वैदिक ज्ञान कार्ड्स')}
       scroll={false}
+      helpScreenId="quiz-collection"
     >
       {/* Top Treasury Summary Card */}
-      <Panel gold glow style={s.treasuryBanner}>
-        <View style={s.bannerIconCircle}>
-          <Flower2 size={26} color={C.goldDark} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Copy title style={{ fontSize: 17 }}>
-            {unlockedCount} / {totalCards} {t('Cards Unlocked', 'कार्ड्स खुले')}
-          </Copy>
-          <Copy small style={{ color: C.muted }}>
-            {t(
-              'Complete 4 lessons in any subject to unlock its sacred knowledge card.',
-              'किसी भी विषय के 4 पाठ पूरे करके उसका ज्ञान कार्ड प्राप्त करें।'
-            )}
-          </Copy>
-        </View>
-      </Panel>
+      <TourTarget id="quizCollection.cards">
+        <Panel gold glow style={s.treasuryBanner}>
+          <View style={s.bannerIconCircle}>
+            <Flower2 size={26} color={C.goldDark} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Copy title style={{ fontSize: 17 }}>
+              {unlockedCount} / {totalCards} {t('Cards Unlocked', 'कार्ड्स खुले')}
+            </Copy>
+            <Copy small style={{ color: C.muted }}>
+              {t(
+                'Complete 4 lessons in any subject to unlock its sacred knowledge card.',
+                'किसी भी विषय के 4 पाठ पूरे करके उसका ज्ञान कार्ड प्राप्त करें।'
+              )}
+            </Copy>
+          </View>
+        </Panel>
+      </TourTarget>
 
       {/* Cards List */}
       <FlatList

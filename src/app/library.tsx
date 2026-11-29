@@ -45,6 +45,13 @@ import { refreshMusicCatalog } from "@/services/music/catalog";
 import { notificationPlayerAction } from "@/services/music/model";
 import { useMusicCatalog, useMusicPlayer } from "@/state/music-player-store";
 import type { MusicCategory, MusicTrack } from "@/types/music";
+import {
+  TourHelpButton,
+  TourScrollProvider,
+  TourTarget,
+  useListTourBridge,
+  useScreenTour,
+} from "@/features/screen-tour";
 
 function formatTrackDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -74,7 +81,12 @@ function BundledLibraryLayout() {
     recentlyPlayed,
     toggleFavorite,
     isFavorite,
+    isFullPlayerVisible,
   } = useMusicPlayer(false);
+  const { listRef, onScroll, scrollBy } = useListTourBridge();
+  useScreenTour("library", {
+    enabled: !isFullPlayerVisible && SACRED_TRACKS.length > 0,
+  });
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<
@@ -168,21 +180,28 @@ function BundledLibraryLayout() {
         title={translateText("Sacred Library")}
         showActions={false}
         rightAction={
-          <TactilePressable
-            accessibilityRole="button"
-            accessibilityLabel={translateText("Refresh music catalog")}
-            onPress={onRefresh}
-            hitSlop={8}
-            style={styles.headerRefreshBtn}
-          >
-            <RotateCw size={17} color={C.primary} strokeWidth={2.4} />
-          </TactilePressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TactilePressable
+              accessibilityRole="button"
+              accessibilityLabel={translateText("Refresh music catalog")}
+              onPress={onRefresh}
+              hitSlop={8}
+              style={styles.headerRefreshBtn}
+            >
+              <RotateCw size={17} color={C.primary} strokeWidth={2.4} />
+            </TactilePressable>
+            <TourHelpButton screenId="library" />
+          </View>
         }
       />
 
       {/* Main Track List with Embedded Header Components */}
-      <FlatList
-        data={displayedTracks}
+      <TourScrollProvider scrollBy={scrollBy}>
+        <FlatList
+          ref={listRef as any}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          data={displayedTracks}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
@@ -209,7 +228,7 @@ function BundledLibraryLayout() {
               </View>
             )}
             {/* Illuminated Glass Search Bar */}
-            <View style={styles.searchBarWrap}>
+            <TourTarget id="library.search" style={styles.searchBarWrap}>
               <View style={styles.searchIconCircle}>
                 <Search size={18} color={C.saffron} strokeWidth={2.4} />
               </View>
@@ -239,38 +258,40 @@ function BundledLibraryLayout() {
                   <X size={15} color={C.muted} strokeWidth={2.2} />
                 </Pressable>
               )}
-            </View>
+            </TourTarget>
 
             {/* 3D Tactile Section Segmented Switcher (Explore / Favorites / Recent) */}
-            <SmoothSegmentedTabs
-              tabs={[
-                {
-                  id: "explore" as const,
-                  label: translateText("Explore"),
-                  icon: Compass,
-                },
-                {
-                  id: "favorites" as const,
-                  label: translateText("Favorites"),
-                  icon: Heart,
-                  badgeCount: favorites.size,
-                },
-                {
-                  id: "recent" as const,
-                  label: translateText("Recent"),
-                  icon: Clock,
-                },
-              ]}
-              activeTab={librarySection}
-              onSelectTab={setLibrarySection}
-            />
+            <TourTarget id="library.tabs">
+              <SmoothSegmentedTabs
+                tabs={[
+                  {
+                    id: "explore" as const,
+                    label: translateText("Explore"),
+                    icon: Compass,
+                  },
+                  {
+                    id: "favorites" as const,
+                    label: translateText("Favorites"),
+                    icon: Heart,
+                    badgeCount: favorites.size,
+                  },
+                  {
+                    id: "recent" as const,
+                    label: translateText("Recent"),
+                    icon: Clock,
+                  },
+                ]}
+                activeTab={librarySection}
+                onSelectTab={setLibrarySection}
+              />
+            </TourTarget>
 
             {/* In Explore mode with no query: Hero card, categories, and playlists */}
             {librarySection === "explore" && !searchQuery.trim() && (
               <>
                 {/* 🪷 Devotional Featured Hero Card matching Home & Today theme */}
                 {featuredTrack && (
-                  <View style={styles.heroCard}>
+                  <TourTarget id="library.content" style={styles.heroCard}>
                     {/* Sacred 3D Parchment & Sunbeam Texture */}
                     <Sacred3DTexture tintColor="#FEE4C3" />
 
@@ -418,7 +439,7 @@ function BundledLibraryLayout() {
                         </TextR>
                       </View>
                     </View>
-                  </View>
+                  </TourTarget>
                 )}
 
                 {/* Sacred Categories Pills */}
@@ -794,7 +815,8 @@ function BundledLibraryLayout() {
             </TextR>
           </View>
         }
-      />
+        />
+      </TourScrollProvider>
     </Screen>
   );
 }

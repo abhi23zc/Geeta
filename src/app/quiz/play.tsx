@@ -48,6 +48,7 @@ import {
   useCopy,
 } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
+import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Play() {
   const { bank, progress, busy, commit } = useQuiz();
@@ -63,6 +64,9 @@ export default function Play() {
   const session = progress?.active;
   const q = session?.questions[session.index];
   const lang = progress?.settings.language ?? 'hi';
+  useScreenTour('quiz-play', {
+    enabled: !!session && !!q && session.phase !== 'results' && session.phase !== 'handover',
+  });
 
   const questionKey = `${session?.id}:${q?.id}`;
   const selected = selection?.key === questionKey ? selection.id : null;
@@ -120,12 +124,14 @@ export default function Play() {
     );
   };
   const resetControl = session && session.phase !== 'results' ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Reset this quiz', 'इस क्विज़ को रीसेट करें')}
-      accessibilityState={{ disabled: busy }} disabled={busy} onPress={resetRound}
-      style={({ pressed }) => [s.resetButton, busy && { opacity: 0.5 }, pressed && { opacity: 0.75 }]}>
-      <RotateCcw size={18} color={C.primary} />
-      <Copy small style={s.resetButtonText}>{t('Reset', 'रीसेट')}</Copy>
-    </Pressable>
+    <TourTarget id="quizPlay.reset">
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Reset this quiz', 'इस क्विज़ को रीसेट करें')}
+        accessibilityState={{ disabled: busy }} disabled={busy} onPress={resetRound}
+        style={({ pressed }) => [s.resetButton, busy && { opacity: 0.5 }, pressed && { opacity: 0.75 }]}>
+        <RotateCcw size={18} color={C.primary} />
+        <Copy small style={s.resetButtonText}>{t('Reset', 'रीसेट')}</Copy>
+      </Pressable>
+    </TourTarget>
   ) : null;
 
   const saveQuestion = () => {
@@ -453,6 +459,7 @@ export default function Play() {
       }
       onBack={back}
       rightElement={resetControl}
+      helpScreenId="quiz-play"
     >
       {/* Animated Top Progress Bar */}
       <QuizProgressBar
@@ -511,33 +518,37 @@ export default function Play() {
       )}
 
       {/* 4 Interactive Option Tiles */}
-      <View style={s.optionsContainer}>
-        {q.options.map((option, idx) => (
-          <OptionTile
-            key={option.id}
-            index={idx}
-            label={option.label[lang]}
-            selected={answered ? option.id === session.answers[q.id] : selected === option.id}
-            answered={answered}
-            isCorrect={option.id === q.correct}
-            isUserChoice={option.id === session.answers[q.id]}
-            disabled={busy || answered}
-            onPress={() => setSelection({ key: questionKey, id: option.id })}
-          />
-        ))}
-      </View>
+      <TourTarget id="quizPlay.options" style={{ gap: 12 }}>
+        <View style={s.optionsContainer}>
+          {q.options.map((option, idx) => (
+            <OptionTile
+              key={option.id}
+              index={idx}
+              label={option.label[lang]}
+              selected={answered ? option.id === session.answers[q.id] : selected === option.id}
+              answered={answered}
+              isCorrect={option.id === q.correct}
+              isUserChoice={option.id === session.answers[q.id]}
+              disabled={busy || answered}
+              onPress={() => setSelection({ key: questionKey, id: option.id })}
+            />
+          ))}
+        </View>
 
-      {/* Action Footer: Submit or Feedback Wisdom Drawer */}
-      {!answered ? (
-        <Button
-          primary
-          label={t('Check answer →', 'उत्तर जांचें →')}
-          disabled={!selected || busy}
-          onPress={() => {
-            void submit();
-          }}
-        />
-      ) : (
+        {/* Action Footer: Submit or Feedback Wisdom Drawer */}
+        {!answered ? (
+          <Button
+            primary
+            label={t('Check answer →', 'उत्तर जांचें →')}
+            disabled={!selected || busy}
+            onPress={() => {
+              void submit();
+            }}
+          />
+        ) : null}
+      </TourTarget>
+
+      {answered ? (
         <View style={{ gap: 12 }}>
           {/* Feedback Wisdom Card */}
           <Panel emerald={correct} gold={!correct} style={s.feedbackPanel}>
@@ -589,7 +600,7 @@ export default function Play() {
             />
           </View>
         </View>
-      )}
+      ) : null}
 
     </QuizScreen>
   );
