@@ -1506,6 +1506,31 @@ export const catalog = {
     "सुबह के राग, दिव्य बांसुरी और गीता के श्लोक सुनें।",
     "Subah ke raag, divya bansuri aur Geeta ke shloka sunein.",
   ],
+  "Seed Stage": ["बीज अवस्था", "Seed Stage"],
+  "First Sprout": ["पहला अंकुर", "Pehla Ankur"],
+  "Young Sapling": ["नन्हा पौधा", "Nanha Paudha"],
+  "Growing Tree": ["बढ़ता वृक्ष", "Badhta Ped"],
+  "Sacred Tree": ["पवित्र वृक्ष", "Pavitra Vriksh"],
+  "Sprouts at Level 1": [
+    "स्तर 1 पर अंकुरित होगा",
+    "Level 1 par sprout hoga",
+  ],
+  "View Growth & Calendar": [
+    "प्रगति और कैलेंडर देखें",
+    "Growth aur Calendar dekhein",
+  ],
+  "Unable to download content. Please check your internet connection.": [
+    "सामग्री डाउनलोड नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जांचें।",
+    "Content download nahi ho saka. Apna internet connection check karein.",
+  ],
+  "Please check your internet connection and try again.": [
+    "कृपया अपना इंटरनेट कनेक्शन जांचें और फिर प्रयास करें।",
+    "Apna internet connection check karke phir try karein.",
+  ],
+  "Tap Retry to reconnect and continue your practice.": [
+    "फिर से जुड़ने और अभ्यास जारी रखने के लिए पुनः प्रयास करें।",
+    "Reconnect karne aur practice jaari rakhne ke liye Retry dabayein.",
+  ],
   streakDays: ["{count} दिन का नियमित अभ्यास", "{count}-day streak"],
   completedCount: [
     "{total} में से {done} पूरे",

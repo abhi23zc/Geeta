@@ -30,6 +30,18 @@ class AlarmNotificationTest {
     assertTrue(activity.findViewById<Button>(R.id.alarm_dismiss).performClick())
     assertEquals("breathe", AlarmPresentation.state(context)["stage"])
   }
+  @Test fun onlyAnExplicitSkipForTheCurrentSessionContinuesAnIncompleteBreathingPhase() = withFallback(ringing = false) { activity ->
+    assertTrue(activity.findViewById<Button>(R.id.alarm_dismiss).performClick())
+    val session = AlarmPresentation.state(context)["sessionId"] as String
+    assertTrue(runCatching { AlarmPresentation.setStage(activity, "gita", session) }.isFailure)
+    assertTrue(runCatching { AlarmPresentation.skipBreathing(activity, "stale-session") }.isFailure)
+    assertEquals("breathe", AlarmPresentation.state(context)["stage"])
+    AlarmPresentation.skipBreathing(activity, session)
+    assertEquals("gita", AlarmPresentation.state(context)["stage"])
+    assertEquals(true, AlarmPresentation.state(context)["breathingSkipped"])
+    assertNull(AlarmPresentation.checkpoint(context, "breathe"))
+    assertTrue(runCatching { AlarmPresentation.skipBreathing(activity, session) }.isFailure)
+  }
   private fun withFallback(ringing: Boolean, verify: (AlarmActivity) -> Unit) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val at = System.currentTimeMillis()

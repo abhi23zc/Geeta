@@ -1,4 +1,12 @@
 export const onboardingCopy = {
+  'Skip breathing': ['श्वास अभ्यास छोड़ें', 'Breathing chhodein'],
+  'Skip breathing?': ['श्वास अभ्यास छोड़ें?', 'Breathing chhod dein?'],
+  'Keep breathing': ['श्वास अभ्यास जारी रखें', 'Breathing jaari rakhein'],
+  'Skip and go to Gita': ['छोड़कर गीता पर जाएँ', 'Chhodkar Gita par jaayein'],
+  'Take a moment to breathe first, or continue to Gita.': ['पहले थोड़ा श्वास अभ्यास करें या गीता पर जाएँ।', 'Pehle thodi breathing karein ya Gita par jaayein.'],
+  'You can continue to Gita. Skipping this step means you won’t earn the full ritual reward.': ['आप गीता पर जा सकते हैं। इस चरण को छोड़ने पर पूरे अनुष्ठान का पुरस्कार नहीं मिलेगा।', 'Aap Gita par ja sakte hain. Is step ko chhodne par poore ritual ka reward nahi milega.'],
+  'Could not skip breathing. Please try again.': ['श्वास अभ्यास छोड़ा नहीं जा सका। फिर प्रयास करें।', 'Breathing skip nahi hui. Phir try karein.'],
+
   'Snooze · 5 min': ['स्नूज़ · 5 मिनट', 'Snooze · 5 min'],
   'Could not snooze. Please retry.': ['स्नूज़ नहीं हुआ। फिर प्रयास करें।', 'Snooze nahi hua. Phir try karein.'],
   'Snoozed until {time}': ['{time} तक स्नूज़ किया गया', '{time} tak snooze kiya gaya'],

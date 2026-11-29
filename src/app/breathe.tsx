@@ -37,8 +37,9 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { AruMascot } from "@/components/aru-mascot";
 import { Screen, TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import { OnboardingButton } from "@/features/onboarding/button";
 import { replaceAppRoute } from "@/navigation/route-actions";
-import { completeRewardStage, getRewardOccurrence, getAlarmPresentationState, getRitualCheckpoint, hasInvalidRitualCheckpoint, saveRitualCheckpoint, setAlarmRitualStage } from "@/services/alarm";
+import { canSkipAlarmBreathing, skipAlarmBreathing, completeRewardStage, getRewardOccurrence, getAlarmPresentationState, getRitualCheckpoint, hasInvalidRitualCheckpoint, saveRitualCheckpoint, setAlarmRitualStage } from "@/services/alarm";
 import { breathingEntryState, type BreathingCheckpoint } from '@/services/ritual-checkpoint';
 import { BREATHING_PHASE_SECONDS, BREATHING_ROUNDS as TOTAL_ROUNDS, BREATHING_SESSION_SECONDS as TOTAL_SESSION_SEC, BREATHING_PREPARATION_SECONDS as PREPARATION_SECONDS, breathingFrame } from '@/services/breathing';
 import { useGitaProgress } from "@/state/gita-store";
@@ -173,6 +174,16 @@ export default function Breathe() {
   const [elapsedTotalSeconds, setElapsedTotalSeconds] = useState(initial.elapsed);
   const elapsed = useRef(initial.elapsed);
   const continuing = useRef(false);
+  const skipDialog = useRef(false);
+  const [showSkipDialog, setShowSkipDialog] = useState(false);
+  const [skipping, setSkipping] = useState(false);
+  const [skipError, setSkipError] = useState(false);
+  const dismissSkip = useCallback(() => {
+    if (continuing.current) return;
+    skipDialog.current = false;
+    setShowSkipDialog(false);
+    setSkipError(false);
+  }, []);
   const checkpoint = useRef<BreathingCheckpoint | null>(null);
   const persist = useCallback(async (override?: Partial<BreathingCheckpoint>) => {
     const value = checkpoint.current;
@@ -203,7 +214,7 @@ export default function Breathe() {
   }, [persist]);
 
   const preparing = lifecycle === "preparing";
-  const active = lifecycle === "active" && focused && foreground;
+  const active = lifecycle === "active" && focused && foreground && !showSkipDialog;
   const complete = lifecycle === "complete";
 
   // Derive the phase from one clock so every round stays exactly 4–4–6.
@@ -331,7 +342,7 @@ export default function Breathe() {
     if (!active) return;
 
     const id = setInterval(() => {
-      if (appState.current !== "active" || !focusedRef.current || lifecycleRef.current !== "active") return;
+      if (appState.current !== "active" || !focusedRef.current || skipDialog.current || lifecycleRef.current !== "active") return;
       elapsed.current = Math.min(elapsed.current + 1, TOTAL_SESSION_SEC);
       setElapsedTotalSeconds(elapsed.current);
       if (elapsed.current === TOTAL_SESSION_SEC) { lifecycleRef.current = "complete"; setLifecycle("complete"); }
@@ -342,7 +353,7 @@ export default function Breathe() {
 
   // Preparation seconds countdown with tactile pulses.
   useEffect(() => {
-    if (!preparing || !focused || !foreground) return;
+    if (!preparing || !focused || !foreground || showSkipDialog) return;
     const epoch = preparationEpoch.current;
     let remaining = preparationRemaining.current;
     try {
@@ -350,7 +361,7 @@ export default function Breathe() {
     } catch {}
 
     const timer = setInterval(() => {
-      if (appState.current !== "active" || !focusedRef.current || lifecycleRef.current !== "preparing" || epoch !== preparationEpoch.current) return;
+      if (appState.current !== "active" || !focusedRef.current || skipDialog.current || lifecycleRef.current !== "preparing" || epoch !== preparationEpoch.current) return;
       remaining -= 1;
       preparationRemaining.current = remaining;
       if (remaining === 0) {
@@ -368,7 +379,7 @@ export default function Breathe() {
       }
     }, 1_000);
     return () => clearInterval(timer);
-  }, [focused, foreground, preparationCycle, preparing]);
+  }, [focused, foreground, preparationCycle, preparing, showSkipDialog]);
 
   useFocusEffect(useCallback(() => {
     focusedRef.current = true;
@@ -376,18 +387,22 @@ export default function Breathe() {
     return () => {
       focusedRef.current = false;
       setFocused(false);
+      dismissSkip();
       resetPreparation();
     };
-  }, [resetPreparation]));
+  }, [dismissSkip, resetPreparation]));
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
       appState.current = nextState;
       setForeground(nextState === "active");
-      if (nextState !== 'active') resetPreparation();
+      if (nextState !== 'active') {
+        dismissSkip();
+        resetPreparation();
+      }
     });
     return () => subscription.remove();
-  }, [resetPreparation]);
+  }, [dismissSkip, resetPreparation]);
 
   // Distinct Sensory Tactile Haptics on Breath Phase Transitions
   const prevPhaseKeyRef = useRef<string | null>(null);
@@ -485,6 +500,31 @@ export default function Breathe() {
     }).finally(() => { continuing.current = false; });
   }, [entry, navigation, persist, sessionId, translate]);
 
+  const offerSkip = useCallback(() => {
+    if (continuing.current || elapsed.current >= TOTAL_SESSION_SEC || !focusedRef.current || appState.current !== 'active') return;
+    skipDialog.current = true;
+    setShowSkipDialog(true);
+  }, []);
+
+  const confirmSkip = useCallback(async () => {
+    if (!skipDialog.current || continuing.current || !focusedRef.current || appState.current !== 'active') return;
+    if (entry === 'alarm' && !sessionId) return;
+    continuing.current = true;
+    setSkipping(true);
+    setSkipError(false);
+    try {
+      if (sessionId) await skipAlarmBreathing(sessionId);
+      if (navigation.isFocused()) replaceAppRoute(navigation, '/gita', { entry: entry === 'alarm' ? 'alarm' : 'manual' });
+      skipDialog.current = false;
+      setShowSkipDialog(false);
+    } catch {
+      setSkipError(true);
+    } finally {
+      continuing.current = false;
+      setSkipping(false);
+    }
+  }, [entry, navigation, sessionId]);
+
   const exitToHome = useCallback(() => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -514,6 +554,12 @@ export default function Breathe() {
           >
             <ChevronLeft size={headerIconSize} color={C.ink} />
           </TactileRoundButton>
+
+          {!complete && (entry !== 'alarm' || (sessionId && canSkipAlarmBreathing)) && (
+            <Pressable accessibilityRole="button" onPress={offerSkip} style={s.skipLink}>
+              <TextR style={s.skipLinkText}>{translate("Skip breathing")}</TextR>
+            </Pressable>
+          )}
 
           {/* Round progress uses the same configuration as the practice timer. */}
           <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5 }]}>
@@ -806,6 +852,26 @@ export default function Breathe() {
           </View>
         </View>
 
+        <Modal
+          visible={showSkipDialog}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={dismissSkip}
+        >
+          <View style={s.modalBackdrop}>
+            <View style={[s.celebrationCard, s.skipCard]} accessibilityViewIsModal>
+              <TextR accessibilityRole="header" style={s.skipTitle}>{translate("Skip breathing?")}</TextR>
+              <TextR style={s.skipBody}>
+                {translate(entry === 'alarm' ? "You can continue to Gita. Skipping this step means you won’t earn the full ritual reward." : "Take a moment to breathe first, or continue to Gita.")}
+              </TextR>
+              {skipError && <TextR accessibilityRole="alert" style={s.skipBody}>{translate("Could not skip breathing. Please try again.")}</TextR>}
+              <OnboardingButton label={translate("Keep breathing")} onPress={dismissSkip} disabled={skipping} />
+              <OnboardingButton label={translate("Skip and go to Gita")} onPress={() => { void confirmSkip(); }} disabled={skipping} secondary />
+            </View>
+          </View>
+        </Modal>
+
         {/* ─── 4. Session Complete Modal ────────────────────────────────────── */}
         <Modal
           visible={complete}
@@ -876,6 +942,11 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 6,
   },
+  skipLink: { minHeight: 48, justifyContent: "center", flexShrink: 1, paddingHorizontal: 8 },
+  skipLinkText: { color: C.muted, fontSize: 12, textAlign: "center", textDecorationLine: "underline" },
+  skipCard: { padding: 20, gap: 14 },
+  skipTitle: { color: C.ink, fontSize: 21, fontWeight: "700" },
+  skipBody: { color: C.muted, fontSize: 14 },
   beadTrackerPill: {
     flexDirection: "row",
     alignItems: "center",

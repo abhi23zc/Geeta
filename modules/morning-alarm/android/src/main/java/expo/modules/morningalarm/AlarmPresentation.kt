@@ -58,7 +58,7 @@ object AlarmPresentation {
   fun state(context: Context): Map<String, Any?> {
     if (Looper.myLooper() == Looper.getMainLooper()) {
       published = mapOf("active" to (stage(context) != null), "stage" to stage(context), "loading" to (stage(context) != null && presentation.status != "ready"),
-        "sessionId" to prefs(context).getString("sessionId", null), "terminationReason" to prefs(context).getString("terminationReason", null),
+        "sessionId" to prefs(context).getString("sessionId", null), "breathingSkipped" to prefs(context).getBoolean("breathingSkipped", false), "terminationReason" to prefs(context).getString("terminationReason", null),
         "status" to (if (stage(context) != null && presentation.status == "inactive") "loading" else presentation.status), "hostGeneration" to presentation.hostGeneration, "coverGeneration" to presentation.coverGeneration)
     }
     return published + mapOf("locked" to locked(context))
@@ -71,7 +71,7 @@ object AlarmPresentation {
     val p = prefs(context)
     if (p.getString("sessionId", null) != id || stage(context) == null) {
       check(p.edit().putString("sessionId", id).putString("stage", "wake").putBoolean("awake", true)
-        .remove("terminationReason").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita").commit()) { "Could not save ritual session" }
+        .remove("terminationReason").remove("breathingSkipped").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita").commit()) { "Could not save ritual session" }
     }
     if (presentation.sessionId != id || presentation.status == "inactive") {
       removeCover()
@@ -284,15 +284,26 @@ object AlarmPresentation {
       if (presentation.status == "recovery") updateRecovery(context)
     }
   }
-  fun setStage(activity: Activity, next: String, expectedId: String? = null) {
+  fun skipBreathing(activity: Activity, expectedId: String) = transitionStage(activity, "gita", expectedId, skipBreathing = true)
+
+  fun setStage(activity: Activity, next: String, expectedId: String? = null) =
+    transitionStage(activity, next, expectedId, skipBreathing = false)
+
+  private fun transitionStage(activity: Activity, next: String, expectedId: String?, skipBreathing: Boolean) {
     main()
     require(next in routes) { "Unknown ritual stage" }
-    if (stage(activity) == null) return
+    if (stage(activity) == null && !skipBreathing) return
     require(expectedId == null || prefs(activity).getString("sessionId", null) == expectedId) { "Alarm session changed" }
     val breathing = checkpoint(activity, "breathe")?.let { runCatching { JSONObject(it) }.getOrNull() }
-    require(AlarmPolicy.stageAllowed(stage(activity), next, AlarmStore.isRinging(activity), breathing?.optInt("elapsed", 0) ?: 0, breathing?.optString("lifecycle", "") ?: "")) { "Complete the current ritual phase first" }
+    if (skipBreathing) {
+      require(AlarmPolicy.canSkipBreathing(stage(activity), AlarmStore.isRinging(activity))) { "Breathing phase is no longer active" }
+    } else {
+      require(AlarmPolicy.stageAllowed(stage(activity), next, AlarmStore.isRinging(activity), breathing?.optInt("elapsed", 0) ?: 0, breathing?.optString("lifecycle", "") ?: "")) { "Complete the current ritual phase first" }
+    }
     val changed = stage(activity) != next
-    check(prefs(activity).edit().putString("stage", next).commit()) { "Could not save ritual stage" }
+    val edit = prefs(activity).edit().putString("stage", next)
+    if (skipBreathing) edit.putBoolean("breathingSkipped", true).remove("checkpoint:breathe")
+    check(edit.commit()) { "Could not save ritual stage" }
     if (changed) prefs(activity).edit().putBoolean("awake", true).apply()
     activity.intent.data = Uri.parse("geeta:///${routes[next]}?entry=alarm")
     if (changed) {
@@ -327,7 +338,7 @@ object AlarmPresentation {
   fun end(context: Context, reason: String = "exit", expectedId: String? = null) {
     main()
     if (expectedId != null && prefs(context).getString("sessionId", null) != expectedId) return
-    check(prefs(context).edit().remove("stage").remove("awake").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita")
+    check(prefs(context).edit().remove("stage").remove("awake").remove("breathingSkipped").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita")
       .putString("terminationReason", reason).commit()) { "Could not end ritual session" }
     val clear = Runnable {
       host?.get()?.let { windowPolicy(it, false) }

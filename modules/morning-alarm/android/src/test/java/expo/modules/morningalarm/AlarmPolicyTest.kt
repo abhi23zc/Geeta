@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlarmPolicyTest {
+  @Test fun explicitBreathingSkipOnlyAllowsTheStoppedBreathingPhase() {
+    assertTrue(AlarmPolicy.canSkipBreathing("breathe", false))
+    assertFalse(AlarmPolicy.canSkipBreathing("breathe", true))
+    for (stage in listOf(null, "wake", "gita")) assertFalse(AlarmPolicy.canSkipBreathing(stage, false))
+    assertFalse(AlarmPolicy.stageAllowed("breathe", "gita", false, 15, "active"))
+  }
+
   @Test fun onlyAnUnchangedConfirmedScheduleIsReusable() {
     assertTrue(AlarmPolicy.reuseSchedule(false, true, "scheduled", 2, 2, 100, 100))
     assertFalse(AlarmPolicy.reuseSchedule(true, true, "scheduled", 2, 2, 100, 100))

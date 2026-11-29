@@ -111,6 +111,7 @@ declare class MorningAlarmNativeModule extends NativeModule<AlarmEvents> {
   acknowledgeRitualScreen?(identity: RitualPresentationIdentity): Promise<{ accepted: boolean; reason: string | null }>;
   setRitualStage(stage: AlarmRitualStage): Promise<void>;
   advanceRitualStage?(id: string, stage: AlarmRitualStage): Promise<void>;
+  skipRitualBreathing?(id: string): Promise<void>;
   getRitualCheckpoint?(stage: string): string | null;
   saveRitualCheckpoint?(id: string, stage: string, raw: string): Promise<boolean>;
   dismissRitualOccurrence?(id: string): Promise<number | null>;
@@ -179,7 +180,7 @@ export async function setNativeAppLanguage(language: 'en' | 'hi' | 'hinglish') {
 export type AlarmRitualStage = 'wake' | 'breathe' | 'gita';
 export type RitualPresentationIdentity = { sessionId: string; stage: AlarmRitualStage; hostGeneration: number; coverGeneration: number };
 export type AlarmStartupState = AlarmPresentationState & { validRitualIntent: boolean; language: 'en' | 'hi' | 'hinglish'; userUnlocked: boolean };
-export type AlarmPresentationState = { status: 'loading' | 'ready' | 'recovery' | 'inactive'; hostGeneration: number; coverGeneration: number; active: boolean; locked: boolean; stage: AlarmRitualStage | null; loading: boolean; sessionId?: string | null; terminationReason?: string | null };
+export type AlarmPresentationState = { status: 'loading' | 'ready' | 'recovery' | 'inactive'; hostGeneration: number; coverGeneration: number; active: boolean; locked: boolean; breathingSkipped?: boolean; stage: AlarmRitualStage | null; loading: boolean; sessionId?: string | null; terminationReason?: string | null };
 export function getAlarmPresentationState(): AlarmPresentationState {
   return NativeAlarm?.getPresentationState?.() ?? { active: false, locked: false, stage: null, loading: false, status: 'inactive', hostGeneration: 0, coverGeneration: 0 };
 }
@@ -201,6 +202,13 @@ export async function setAlarmRitualStage(stage: AlarmRitualStage, id?: string) 
     await NativeAlarm.advanceRitualStage(id, stage);
   } else await NativeAlarm?.setRitualStage?.(stage);
 }
+export const canSkipAlarmBreathing = typeof NativeAlarm?.skipRitualBreathing === 'function';
+
+export async function skipAlarmBreathing(sessionId: string) {
+  if (!NativeAlarm?.skipRitualBreathing) throw new Error('Breathing skip is unavailable on this build.');
+  await NativeAlarm.skipRitualBreathing(sessionId);
+}
+
 export function getRitualCheckpoint(stage: RitualCheckpoint['stage']) {
   const state = getAlarmPresentationState();
   return parseRitualCheckpoint(NativeAlarm?.getRitualCheckpoint?.(stage) ?? null, state.sessionId, stage);

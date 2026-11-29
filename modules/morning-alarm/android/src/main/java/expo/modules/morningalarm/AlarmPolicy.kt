@@ -9,6 +9,7 @@ object AlarmPolicy {
   fun reuseSchedule(force: Boolean, exists: Boolean, status: String?, revision: Long, expectedRevision: Long, at: Long, expectedAt: Long) =
     !force && exists && status == "scheduled" && revision == expectedRevision && at == expectedAt
   fun acceptsStop(expectedAt: Long, activeAt: Long) = activeAt > 0 && expectedAt == activeAt
+  fun canSkipBreathing(stage: String?, ringing: Boolean) = stage == "breathe" && !ringing
   fun stageAllowed(current: String?, next: String, ringing: Boolean, breathingElapsed: Int, breathingLifecycle: String) =
     current != null && (current == next || (current == "wake" && next == "breathe" && !ringing) ||
       (current == "breathe" && next == "gita" && completedBreathing(breathingElapsed, breathingLifecycle) && !ringing))

@@ -4,10 +4,12 @@ import { StorageRecoveryNotice } from "@/components/storage-recovery-notice";
 import { useLanguage } from "@/i18n/provider";
 import { useAudioPlayer } from "expo-audio";
 import {
+  Link,
   useFocusEffect,
   useLocalSearchParams,
   useNavigation,
 } from "expo-router";
+import { useAlarmPresentation } from "@/navigation/alarm-presentation";
 import {
   Bookmark,
   CheckCircle2,
@@ -625,6 +627,7 @@ export default function Gita() {
 function GitaContent({ today }: { today: string }) {
   const { t: translate, text: translateText } = useLanguage();
   const navigation = useNavigation("/");
+  const alarmPresentation = useAlarmPresentation();
   const { entry } = useLocalSearchParams<{ entry?: "alarm" | "manual" }>();
   const rewardOccurrence = useRef(getRewardOccurrence());
   const [sessionId] = useState(() =>
@@ -687,18 +690,20 @@ function GitaContent({ today }: { today: string }) {
       ? "Saved practice could not be restored. This phase has restarted."
       : "",
   );
+  const [breathingSkipped] = useState(() => entry === 'alarm' && getAlarmPresentationState().breathingSkipped === true);
   const [pointsPending, setPointsPending] = useState(
     () =>
-      !!restored?.complete && entry === "alarm" && !getRewardOccurrence()?.test,
+      !!restored?.complete && entry === "alarm" && !breathingSkipped && !getRewardOccurrence()?.test,
   );
   useEffect(() => {
     if (
       restored?.complete &&
       entry === "alarm" &&
+      !breathingSkipped &&
       !rewardOccurrence.current?.test
     )
       void refreshRewards().then((ok) => setPointsPending(!ok));
-  }, [entry, refreshRewards, restored]);
+  }, [breathingSkipped, entry, refreshRewards, restored]);
   const controllerRef = useRef<ReturnType<typeof createGitaPlayback> | null>(
     null,
   );
@@ -954,7 +959,7 @@ function GitaContent({ today }: { today: string }) {
         complete: false,
       });
       const occurrence = rewardOccurrence.current;
-      if (entry === "alarm" && occurrence?.id && !occurrence.test) {
+      if (entry === "alarm" && !breathingSkipped && occurrence?.id && !occurrence.test) {
         const saved = await progressTransaction(() =>
           completeRewardStage(occurrence.id!, "gita"),
         );
@@ -978,6 +983,7 @@ function GitaContent({ today }: { today: string }) {
       completingReward.current = false;
     }
   }, [
+    breathingSkipped,
     entry,
     pause,
     persist,
@@ -1277,6 +1283,26 @@ function GitaContent({ today }: { today: string }) {
           </TactileRoundButton>
         </View>
       </View>
+
+      {entry !== "alarm" && !alarmPresentation.active ? (
+        <View style={s.savedTeachingsRow}>
+          <Link href="/saved" asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate("Saved teachings")}
+              style={({ pressed }) => [
+                s.savedTeachingsPill,
+                pressed && s.pressed,
+              ]}
+            >
+              <Bookmark size={12.5} color={C.saffron} />
+              <TextR style={s.savedTeachingsText}>
+                {translate("Saved teachings →")}
+              </TextR>
+            </Pressable>
+          </Link>
+        </View>
+      ) : null}
 
       {!sessionComplete ? (
         <Animated.View
@@ -1977,6 +2003,27 @@ const s = StyleSheet.create({
   },
 
   // ─── Header ────────────────────────────────────────────────────────────────
+  savedTeachingsRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 4,
+  },
+  savedTeachingsPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: "rgba(255, 248, 240, 0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(229, 107, 39, 0.22)",
+  },
+  savedTeachingsText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: C.saffron,
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",

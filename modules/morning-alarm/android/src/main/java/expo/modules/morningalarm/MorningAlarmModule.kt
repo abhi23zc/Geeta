@@ -46,6 +46,10 @@ class MorningAlarmModule : Module() {
       require(AlarmPresentation.state(context)["active"] == true) { "Alarm session ended" }
       AlarmPresentation.setStage(activity, stage, id)
     }.runOnQueue(Queues.MAIN)
+    AsyncFunction("skipRitualBreathing") { id: String ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("Ritual screen unavailable")
+      AlarmPresentation.skipBreathing(activity, id)
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("notifyRitualScreenReady") { route: String ->
       appContext.currentActivity?.let { AlarmPresentation.rendered(it, route) }
     }.runOnQueue(Queues.MAIN)

@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useLanguage } from '@/i18n/provider';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import { treeAsset, type TreeAsset } from './assets';
@@ -13,6 +14,8 @@ export type TreeSceneProps = { streak: number; play?: boolean; recap?: boolean; 
 export function TreeScene(props: TreeSceneProps) {
   return <Scene key={`${props.streak}:${props.play}`} {...props} />;
 }
+const CARD_SURFACE = '#FFF9F2';
+
 function Scene({ streak, play = false, recap = true, priority = 1, reducedMotion = false, simulateFailure = false, onEnd, onError }: TreeSceneProps) {
   const { t } = useLanguage();
   const { reduced, active } = useTreeEnvironment();
@@ -23,9 +26,30 @@ function Scene({ streak, play = false, recap = true, priority = 1, reducedMotion
   const fail = useCallback(() => { setFinished(true); onError?.(); }, [onError]);
   const playing = useTreePlaybackLease(play && !finished && !reduced && !reducedMotion && active && !alarm.active && (asset.video !== undefined || streak === 0), priority);
   return <View accessible accessibilityRole="image" accessibilityLabel={streak > 0 ? t('Level {count} of 30', { count: streak }) : t('A seed, ready to grow')} style={s.scene}>
-    <Image source={asset.poster} contentFit="contain" style={StyleSheet.absoluteFill} />
+    <Image source={asset.poster} contentFit="cover" style={StyleSheet.absoluteFill} />
     {playing && streak === 0 && <SeedReveal poster={asset.poster} onEnd={end} />}
     {playing && asset.video !== undefined && <TreePlayback key={`${asset.stage}:${simulateFailure}`} asset={asset} onEnd={end} onError={fail} simulateFailure={simulateFailure} />}
+    {/* Soft 4-edge parchment feather melts artwork & playing video seamlessly into the card surface */}
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="treeVignetteY" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor={CARD_SURFACE} stopOpacity="1" />
+            <Stop offset="16%" stopColor={CARD_SURFACE} stopOpacity="0" />
+            <Stop offset="80%" stopColor={CARD_SURFACE} stopOpacity="0" />
+            <Stop offset="100%" stopColor={CARD_SURFACE} stopOpacity="1" />
+          </LinearGradient>
+          <LinearGradient id="treeVignetteX" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0%" stopColor={CARD_SURFACE} stopOpacity="1" />
+            <Stop offset="12%" stopColor={CARD_SURFACE} stopOpacity="0" />
+            <Stop offset="88%" stopColor={CARD_SURFACE} stopOpacity="0" />
+            <Stop offset="100%" stopColor={CARD_SURFACE} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#treeVignetteY)" />
+        <Rect width="100%" height="100%" fill="url(#treeVignetteX)" />
+      </Svg>
+    </View>
   </View>;
 }
 function SeedReveal({ poster, onEnd }: { poster: number; onEnd: () => void }) {
@@ -35,7 +59,7 @@ function SeedReveal({ poster, onEnd }: { poster: number; onEnd: () => void }) {
     animation.start(({ finished }) => { if (finished) onEnd(); });
     return () => animation.stop();
   }, [opacity, onEnd]);
-  return <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FAF1E4' }]}><Animated.View style={[StyleSheet.absoluteFill, { opacity }]}><Image source={poster} contentFit="contain" style={StyleSheet.absoluteFill} /></Animated.View></View>;
+  return <View style={[StyleSheet.absoluteFill, { backgroundColor: CARD_SURFACE }]}><Animated.View style={[StyleSheet.absoluteFill, { opacity }]}><Image source={poster} contentFit="cover" style={StyleSheet.absoluteFill} /></Animated.View></View>;
 }
 function TreePlayback({ asset, onEnd, onError, simulateFailure }: { asset: TreeAsset; onEnd: () => void; onError: () => void; simulateFailure: boolean }) {
   const frame = useRef(false);
@@ -57,7 +81,8 @@ function TreePlayback({ asset, onEnd, onError, simulateFailure }: { asset: TreeA
     <VideoView
       player={player}
       style={StyleSheet.absoluteFill}
-      contentFit="contain"
+      contentFit="cover"
+      surfaceType="textureView"
       nativeControls={false}
       fullscreenOptions={{ enable: false }}
       allowsPictureInPicture={false}
@@ -67,4 +92,6 @@ function TreePlayback({ asset, onEnd, onError, simulateFailure }: { asset: TreeA
     />
   );
 }
-const s = StyleSheet.create({ scene: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#FAF1E4' } });
+const s = StyleSheet.create({
+  scene: { width: '100%', aspectRatio: 16 / 9, backgroundColor: CARD_SURFACE, position: 'relative', overflow: 'hidden' },
+});

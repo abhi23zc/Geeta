@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { Check, Leaf, RotateCcw } from 'lucide-react-native';
+import { Award, Check, ChevronRight, Flame, Leaf, RotateCcw, Sprout, Trophy } from 'lucide-react-native';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { SacredLotusCoin } from '@/components/sacred-lotus-coin';
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
 import { useLanguage } from '@/i18n/provider';
@@ -15,12 +17,28 @@ import { TreeScene } from './scene';
 import { useTreeEnvironment } from './use-motion';
 import { growthStage } from './model';
 
-type GrowthCardProps = {
-  streak: number; cycle?: number; screen?: 'home' | 'progress'; completed?: boolean; count?: number; compact?: boolean;
-  reducedMotion?: boolean; simulateFailure?: boolean;
+export type GrowthHomeStats = {
+  balance: number;
+  currentStreak: number;
+  bestStreak: number;
+  completedDays: number;
+  onPressProgress: () => void;
 };
 
-export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = false, count = 0, compact = false, reducedMotion = false, simulateFailure = false }: GrowthCardProps) {
+type GrowthCardProps = {
+  streak: number; cycle?: number; screen?: 'home' | 'progress'; completed?: boolean; count?: number; compact?: boolean;
+  reducedMotion?: boolean; simulateFailure?: boolean; homeStats?: GrowthHomeStats;
+};
+
+function stageBadgeKey(streak: number) {
+  if (streak === 0) return 'Seed Stage' as const;
+  if (streak <= 3) return 'First Sprout' as const;
+  if (streak < 14) return 'Young Sapling' as const;
+  if (streak < 30) return 'Growing Tree' as const;
+  return 'Sacred Tree' as const;
+}
+
+export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = false, count = 0, compact = false, reducedMotion = false, simulateFailure = false, homeStats }: GrowthCardProps) {
   const streak = growthStage(rawLevel);
   const { t, formatNumber } = useLanguage();
   const [replay, setReplay] = useState(0);
@@ -56,10 +74,17 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
     })();
     return () => { cancelled = true; };
   }, [screen, focused, active, ready, motionReady, alarm.active, error, clockWarning, progress, session, pendingGrowth, reduced, reducedMotion]);
-  const canReplay = (!!treeAsset(streak).video || streak === 0) && !reduced && !reducedMotion;
+  const hasGrowthVideo = !!treeAsset(streak).video;
+  const canReplay = (compact ? (hasGrowthVideo || streak === 0) : hasGrowthVideo) && !reduced && !reducedMotion;
   const isPlaying = playing && focused && active && !alarm.active && !pendingGrowth && !reduced && !reducedMotion;
-  const nextLevel = streak < 30 ? streak + 1 : null;
   const title = t(streak === 0 ? 'A new beginning' : streak === 1 ? 'Your first leaf.' : streak <= 3 ? 'Your first leaves' : streak < 14 ? 'Taking root' : streak < 30 ? 'Growing stronger' : 'Rooted in practice');
+  const stageLabel = t(stageBadgeKey(streak));
+  const triggerReplay = () => {
+    setMode('replay');
+    setRecovery(null);
+    setReplay(n => n + 1);
+    setPlaying(true);
+  };
 
   if (compact) {
     return (
@@ -128,12 +153,7 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
               accessibilityLabel={t(isPlaying ? 'Playing growth' : 'Replay growth')}
               accessibilityState={{ disabled: isPlaying, busy: isPlaying }}
               disabled={isPlaying}
-              onPress={() => {
-                setMode('replay');
-                setRecovery(null);
-                setReplay(n => n + 1);
-                setPlaying(true);
-              }}
+              onPress={triggerReplay}
               style={({ pressed }) => [
                 s.compactReplayBtn,
                 pressed && { opacity: 0.75 },
@@ -153,18 +173,55 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
 
   return (
     <View style={s.card}>
+      {/* Soft top sunlit ambience confined to the header so TreeScene edge blending stays exact */}
+      <View style={s.headerAmbience} pointerEvents="none">
+        <Svg width="100%" height="100%">
+          <Defs>
+            <RadialGradient id="growthCardAmbience" cx="25%" cy="18%" r="75%">
+              <Stop offset="0%" stopColor="#FEE4C3" stopOpacity="0.35" />
+              <Stop offset="55%" stopColor="#FFF2DE" stopOpacity="0.12" />
+              <Stop offset="100%" stopColor="#FFF9F2" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#growthCardAmbience)" />
+        </Svg>
+      </View>
+
       <View style={s.heading}>
-        <View style={s.headingText}>
-          <View style={s.titleRow}>
-            <Leaf size={15} color={C.saffron} />
-            <TextR style={s.kicker}>{t('Your daily growth')}</TextR>
+        <View style={s.headerTitleGroup}>
+          <View style={s.goalIconCircle}>
+            <Leaf size={18} color={C.saffron} />
           </View>
-          <TextR serif style={s.title}>{title}</TextR>
+          <View style={s.headingText}>
+            <TextR style={s.kicker}>{t('Your daily growth').toUpperCase()}</TextR>
+            <TextR style={s.title}>{title}</TextR>
+          </View>
         </View>
-        <TextR style={s.badge}>{t('Level {count} of 30', { count: formatNumber(streak) })}</TextR>
+        <View style={s.badgePill}>
+          <View style={s.badgeIconWrap}>
+            <Sprout size={13} color="#8C5E0D" />
+          </View>
+          <TextR style={s.badgeText}>
+            {t('Level {count} of 30', { count: formatNumber(streak) })}
+          </TextR>
+        </View>
       </View>
 
       <View style={s.viewportWrapper}>
+        <View style={s.floatingTag}>
+          <Leaf size={11} color={C.saffron} />
+          <TextR style={s.floatingTagText}>
+            {t('Tree {count}', { count: formatNumber(cycle) })} · {stageLabel}
+          </TextR>
+        </View>
+
+        {completed && (
+          <View style={s.floatingDoneBadge}>
+            <Check size={11} color="#92400E" strokeWidth={2.8} />
+            <TextR style={s.floatingDoneText}>{t('Completed')}</TextR>
+          </View>
+        )}
+
         {recovery && isPlaying ? (
           <TreeRecovery {...recovery} onEnd={stop} />
         ) : (
@@ -180,47 +237,21 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
             onError={stop}
           />
         )}
-      </View>
 
-      {progress?.tree.transition?.kind === 'rollover' && (
-        <TextR style={s.caption}>{t('A new tree begins')}</TextR>
-      )}
-
-      <View style={s.footer}>
-        <View style={s.status}>
-          {completed && (
-            <View style={s.statusCheck}>
-              <Check size={12} color="#92400E" strokeWidth={2.8} />
-            </View>
-          )}
-          <TextR style={[s.caption, completed && s.completeCaption]}>
-            {t(
-              completed
-                ? 'Today’s growth is complete'
-                : count === 1
-                  ? 'One more practice to grow'
-                  : 'Complete both to grow your tree'
-            )}
-          </TextR>
-        </View>
         {canReplay && (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t(isPlaying ? 'Playing growth' : 'Replay growth')}
             accessibilityState={{ disabled: isPlaying, busy: isPlaying }}
             disabled={isPlaying}
-            onPress={() => {
-              setMode('replay');
-              setRecovery(null);
-              setReplay(n => n + 1);
-              setPlaying(true);
-            }}
+            onPress={triggerReplay}
             style={({ pressed }) => [
-              s.replay,
-              pressed && { opacity: 0.7 },
+              s.floatingReplayBtn,
+              pressed && { opacity: 0.78 },
               isPlaying && s.replayActive,
             ]}
           >
-            <RotateCcw size={15} color={C.primary} />
+            <RotateCcw size={13} color={C.primary} />
             <TextR style={s.replayText}>
               {t(isPlaying ? 'Playing growth' : 'Replay growth')}
             </TextR>
@@ -228,33 +259,60 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
         )}
       </View>
 
-      <View style={s.milestone}>
-        <View style={s.milestoneLabels}>
-          <TextR style={s.milestoneLabel}>{t('Tree progress')}</TextR>
-          <TextR style={s.milestoneDay}>
-            {t('Level {count} of 30', { count: formatNumber(streak) })}
-          </TextR>
-        </View>
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel={t('Tree progress')}
-          accessibilityValue={{ min: 0, max: 30, now: streak, text: t('Level {count} of 30', { count: formatNumber(streak) }) }}
-          style={s.track}
-        >
-          <View
-            style={[
-              s.fill,
-              { width: `${(streak / 30) * 100}%` },
+      {progress?.tree.transition?.kind === 'rollover' && (
+        <TextR style={s.caption}>{t('A new tree begins')}</TextR>
+      )}
+
+      {homeStats && (
+        <View style={s.homeStatsSection}>
+          <View style={s.homeStatsRow}>
+            <View style={s.homeStatItem}>
+              <SacredLotusCoin size={24} />
+              <TextR style={s.homeStatValue}>{formatNumber(homeStats.balance)}</TextR>
+              <TextR style={s.homeStatLabel}>{t('Points')}</TextR>
+            </View>
+            <View style={s.homeStatDivider} />
+            <View style={s.homeStatItem}>
+              <View style={[s.homeStatIconCircle, { backgroundColor: '#FFEAD9' }]}>
+                <Flame size={13} color={C.saffron} fill={homeStats.currentStreak > 0 ? C.saffron : 'none'} />
+              </View>
+              <TextR style={s.homeStatValue}>{formatNumber(homeStats.currentStreak)}d</TextR>
+              <TextR style={s.homeStatLabel}>{t('Current streak')}</TextR>
+            </View>
+            <View style={s.homeStatDivider} />
+            <View style={s.homeStatItem}>
+              <View style={[s.homeStatIconCircle, { backgroundColor: '#FEF3C7' }]}>
+                <Trophy size={13} color="#B45309" />
+              </View>
+              <TextR style={s.homeStatValue}>{formatNumber(homeStats.bestStreak)}d</TextR>
+              <TextR style={s.homeStatLabel}>{t('Best streak')}</TextR>
+            </View>
+            <View style={s.homeStatDivider} />
+            <View style={s.homeStatItem}>
+              <View style={[s.homeStatIconCircle, { backgroundColor: '#FDE68A' }]}>
+                <Award size={13} color="#92400E" />
+              </View>
+              <TextR style={s.homeStatValue}>{formatNumber(homeStats.completedDays)}d</TextR>
+              <TextR style={s.homeStatLabel}>{t('Completed days')}</TextR>
+            </View>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('View Growth & Calendar')}
+            onPress={homeStats.onPressProgress}
+            style={({ pressed }) => [
+              s.viewGrowthBtn,
+              pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
             ]}
-          />
+          >
+            <TextR style={s.viewGrowthBtnText}>{t('View Growth & Calendar')} →</TextR>
+            <View style={s.viewGrowthChevron}>
+              <ChevronRight size={14} color={C.saffron} />
+            </View>
+          </Pressable>
         </View>
-        <TextR style={s.remaining}>
-          {nextLevel === null
-            ? t('Tree complete')
-            : t('One more complete day to reach Level {count}.', { count: formatNumber(nextLevel) })}
-        </TextR>
-      </View>
+      )}
     </View>
   );
 }
@@ -267,12 +325,13 @@ const s = StyleSheet.create({
     position: 'relative',
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#FAF1E4',
+    backgroundColor: '#FFF9F2',
   },
   viewportWrapper: {
+    position: 'relative',
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#FAF1E4',
+    backgroundColor: '#FFF9F2',
   },
   floatingTag: {
     position: 'absolute',
@@ -358,74 +417,131 @@ const s = StyleSheet.create({
   },
   card: {
     padding: 16,
-    gap: 14,
+    gap: 12,
     borderRadius: 24,
-    backgroundColor: '#FAF1E4',
+    backgroundColor: '#FFF9F2',
     borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.16)',
-    borderLeftColor: 'rgba(255, 255, 255, 0.95)',
-    borderRightColor: 'rgba(217, 119, 6, 0.15)',
+    borderBottomColor: 'rgba(229, 107, 39, 0.22)',
     borderBottomWidth: 2,
-    shadowColor: '#8C4010',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
+    shadowColor: C.saffron,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  headerAmbience: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 82,
   },
   heading: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 150,
+  },
+  goalIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFF2E0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.2,
+    borderColor: 'rgba(229, 107, 39, 0.35)',
+    borderTopColor: '#FFFFFF',
+    borderBottomColor: 'rgba(140, 64, 16, 0.25)',
+    shadowColor: C.saffron,
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+    flexShrink: 0,
   },
   headingText: {
     flex: 1,
-    minWidth: 160,
-    gap: 4,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    minWidth: 0,
+    gap: 1,
   },
   kicker: {
-    color: '#92400E',
+    color: C.saffron,
     fontSize: 12,
-    fontWeight: '700',
+    letterSpacing: 1.1,
+    fontWeight: '800',
   },
   title: {
     color: C.ink,
-    fontSize: 25,
-    lineHeight: 32,
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
-  badge: {
-    color: '#92400E',
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 13,
+  badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 248, 230, 0.95)',
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(244, 185, 66, 0.7)',
+    borderTopColor: '#FFFFFF',
+    borderBottomColor: 'rgba(140, 94, 13, 0.35)',
+    shadowColor: '#8C5E0D',
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  badgeIconWrap: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(244, 185, 66, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: '#633D00',
     fontSize: 12.5,
     fontWeight: '800',
-    borderWidth: 1.2,
+  },
+  floatingReplayBtn: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 248, 240, 0.94)',
+    borderWidth: 1,
     borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(217, 119, 6, 0.25)',
+    borderBottomColor: 'rgba(229, 107, 39, 0.28)',
     borderLeftColor: 'rgba(255, 255, 255, 0.9)',
-    borderRightColor: 'rgba(217, 119, 6, 0.15)',
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  status: {
-    flex: 1,
-    minWidth: 150,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
+    borderRightColor: 'rgba(229, 107, 39, 0.18)',
+    shadowColor: '#8C4010',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+    zIndex: 4,
   },
   statusCheck: {
     width: 20,
@@ -445,66 +561,84 @@ const s = StyleSheet.create({
     color: '#92400E',
     fontWeight: '700',
   },
-  replay: {
-    minHeight: 40,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: '#FFF2E6',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(229, 107, 39, 0.25)',
-    borderLeftColor: 'rgba(255, 255, 255, 0.85)',
-    borderRightColor: 'rgba(229, 107, 39, 0.15)',
-  },
   replayActive: {
     opacity: 0.6,
   },
   replayText: {
     color: C.primary,
     fontWeight: '700',
-    fontSize: 12.5,
-  },
-  milestone: {
-    gap: 8,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(140, 64, 16, 0.1)',
-  },
-  milestoneLabels: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  milestoneLabel: {
-    fontSize: 13,
-    color: C.muted,
-    fontWeight: '600',
-  },
-  milestoneDay: {
-    fontSize: 13,
-    color: '#92400E',
-    fontWeight: '800',
-  },
-  track: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#EFE5D6',
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 4,
-    backgroundColor: C.saffron,
-  },
-  remaining: {
     fontSize: 12,
-    color: '#73563E',
-    lineHeight: 18,
-    fontWeight: '600',
+  },
+  homeStatsSection: {
+    gap: 10,
+  },
+  homeStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: 'rgba(255, 243, 228, 0.72)',
+    borderRadius: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderTopColor: '#FFFFFF',
+    borderBottomColor: 'rgba(140, 64, 16, 0.12)',
+    borderLeftColor: 'rgba(255, 255, 255, 0.9)',
+    borderRightColor: 'rgba(217, 119, 6, 0.1)',
+  },
+  homeStatItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  homeStatIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  homeStatValue: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#2A1808',
+  },
+  homeStatLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#7A583E',
+    textAlign: 'center',
+  },
+  homeStatDivider: {
+    width: 1,
+    height: 26,
+    backgroundColor: 'rgba(140, 64, 16, 0.12)',
+  },
+  viewGrowthBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFF8EE',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderTopColor: '#FFFFFF',
+    borderBottomColor: 'rgba(229, 107, 39, 0.22)',
+    borderLeftColor: 'rgba(255, 255, 255, 0.9)',
+    borderRightColor: 'rgba(229, 107, 39, 0.14)',
+  },
+  viewGrowthBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: C.saffron,
+  },
+  viewGrowthChevron: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(229, 107, 39, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -16,9 +16,9 @@ import {
 } from 'react-native';
 import { Link, useRouter, useFocusEffect } from 'expo-router';
 import {
-  Bell,
   BookOpen,
   Bookmark,
+  CalendarCheck,
   Leaf,
   Music,
   SlidersHorizontal,
@@ -44,6 +44,8 @@ import {
 } from '@/services/alarm';
 import { useGitaProgress } from '@/state/gita-store';
 import { DailyGoalCard } from '@/features/progress/daily-goal-card';
+import { useProgress } from '@/features/progress/provider';
+import { GrowthCard } from '@/features/progress/tree/growth-card';
 import { useRitual } from '@/state/ritual-store';
 
 type AlarmHomeStatus =
@@ -175,6 +177,7 @@ export default function Home() {
     toggleBookmark,
   } = gitaStore;
   const { practice: todayVerse, snapshot: content, fallback } = useContent();
+  const { progress: dailyProgress, today: progressToday } = useProgress();
   const [snapshot, setSnapshot] = useState<AlarmHomeSnapshot | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
@@ -306,6 +309,29 @@ export default function Home() {
         }
       />
 
+      {/* Plant Growth Tree & Streak Sanctuary at the very top of Home */}
+      {dailyProgress && (
+        <View style={s.growthHomeWrap}>
+          <GrowthCard
+            screen="home"
+            cycle={dailyProgress.tree.cycle}
+            streak={dailyProgress.tree.level}
+            completed={Boolean(dailyProgress.days[progressToday]?.rewarded)}
+            count={
+              (dailyProgress.days[progressToday]?.ritual ? 1 : 0) +
+              (dailyProgress.days[progressToday]?.quiz ? 1 : 0)
+            }
+            homeStats={{
+              balance: dailyProgress.balance,
+              currentStreak: dailyProgress.current,
+              bestStreak: dailyProgress.best,
+              completedDays: dailyProgress.total,
+              onPressProgress: () => router.push('/progress'),
+            }}
+          />
+        </View>
+      )}
+
       {/* 🪷 Enhanced Daily Goal & Streak Stepper Card */}
       <DailyGoalCard link={true} />
 
@@ -427,10 +453,10 @@ export default function Home() {
 
         <View style={s.gridRow}>
           <TactileTile
-            href="/alarm/setup"
-            icon={<Bell size={isSmall ? 20 : 24} color="#271900" />}
-            bgColor="#FEC24A"
-            title={translate("Set Alarm")}
+            href="/today"
+            icon={<CalendarCheck size={isSmall ? 20 : 24} color="#3D2B00" />}
+            bgColor="#FCE5AE"
+            title={translate("Today")}
           />
           <TactileTile
             href="/breathe"
@@ -453,65 +479,67 @@ export default function Home() {
         </View>
       </View>
 
-      <View style={s.shlokaCard}>
-        <View style={s.contentCachePillRow}>
-          <Link href="/downloads" asChild>
-            <Pressable style={s.cacheBadge}>
-              <TextR style={s.cacheBadgeText}>
-                {fallback ? translate("Offline practice") : translate("Today’s downloaded practice")} · {Object.keys(content.days).length}{translate("/7 days · Downloads →")} </TextR>
-            </Pressable>
-          </Link>
-          <Link href="/saved" asChild>
-            <Pressable style={s.savedTeachingsBtn}>
-              <TextR style={s.savedTeachingsText}>{translate("Saved teachings →")}</TextR>
-            </Pressable>
-          </Link>
-        </View>
-
-        <View style={s.shlokaHeader}>
-          <View style={s.shlokaKickerGroup}>
-            <View style={s.shlokaDot} />
-            <TextR style={s.shlokaKicker}>{translate("TODAY'S SACRED SHLOKA")}</TextR>
+      {__DEV__ && (
+        <View style={s.shlokaCard}>
+          <View style={s.contentCachePillRow}>
+            <Link href="/downloads" asChild>
+              <Pressable style={s.cacheBadge}>
+                <TextR style={s.cacheBadgeText}>
+                  {fallback ? translate("Offline practice") : translate("Today’s downloaded practice")} · {Object.keys(content.days).length}{translate("/7 days · Downloads →")} </TextR>
+              </Pressable>
+            </Link>
+            <Link href="/saved" asChild>
+              <Pressable style={s.savedTeachingsBtn}>
+                <TextR style={s.savedTeachingsText}>{translate("Saved teachings →")}</TextR>
+              </Pressable>
+            </Link>
           </View>
-          <TextR style={s.shlokaChapter}>{translate("Adhyaya")} {todayVerse.chapter} · {todayVerse.verse}</TextR>
+
+          <View style={s.shlokaHeader}>
+            <View style={s.shlokaKickerGroup}>
+              <View style={s.shlokaDot} />
+              <TextR style={s.shlokaKicker}>{translate("TODAY'S SACRED SHLOKA")}</TextR>
+            </View>
+            <TextR style={s.shlokaChapter}>{translate("Adhyaya")} {todayVerse.chapter} · {todayVerse.verse}</TextR>
+          </View>
+
+          <TextR serif style={[s.shlokaDevanagari, isSmall && { fontSize: 20, lineHeight: 28 }]}>
+            {todayVerse.sanskrit.split('\n')[0]}
+          </TextR>
+
+          <TextR style={s.shlokaEnglish}>
+            {todayVerse.meaning}
+          </TextR>
+
+          <View style={s.shlokaActionRow}>
+            <Pressable
+              onPress={() => router.navigate('/gita')}
+              accessibilityRole="button"
+              accessibilityLabel={translate("Reflect on today's verse")}
+              accessibilityHint={translate("Open today's Bhagavad Gita reflection")}
+              style={({ pressed }) => [
+                s.reflectBtn,
+                pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
+              ]}
+            >
+              <TextR style={s.reflectText}>{translate("Reflect on Verse")} {todayVerse.verse} →</TextR>
+            </Pressable>
+            <Pressable
+              disabled={!gitaReady}
+              onPress={() => { if (!bookmarked) void saveTeaching(todayVerse).catch(() => undefined); toggleBookmark(todayVerse.id); }}
+              accessibilityRole="button"
+              accessibilityLabel={translateText(bookmarked ? translate("Remove verse bookmark") : translate("Bookmark today's verse"))}
+              style={({ pressed }) => [s.bookmarkBtn, pressed && s.pressedControl]}
+            >
+              <Bookmark
+                size={18}
+                color={bookmarked ? C.saffron : C.inkSoft}
+                fill={bookmarked ? C.saffron : 'transparent'}
+              />
+            </Pressable>
+          </View>
         </View>
-
-        <TextR serif style={[s.shlokaDevanagari, isSmall && { fontSize: 20, lineHeight: 28 }]}>
-          {todayVerse.sanskrit.split('\n')[0]}
-        </TextR>
-
-        <TextR style={s.shlokaEnglish}>
-          {todayVerse.meaning}
-        </TextR>
-
-        <View style={s.shlokaActionRow}>
-          <Pressable
-            onPress={() => router.navigate('/gita')}
-            accessibilityRole="button"
-            accessibilityLabel={translate("Reflect on today's verse")}
-            accessibilityHint={translate("Open today's Bhagavad Gita reflection")}
-            style={({ pressed }) => [
-              s.reflectBtn,
-              pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
-            ]}
-          >
-            <TextR style={s.reflectText}>{translate("Reflect on Verse")} {todayVerse.verse} →</TextR>
-          </Pressable>
-          <Pressable
-            disabled={!gitaReady}
-            onPress={() => { if (!bookmarked) void saveTeaching(todayVerse).catch(() => undefined); toggleBookmark(todayVerse.id); }}
-            accessibilityRole="button"
-            accessibilityLabel={translateText(bookmarked ? translate("Remove verse bookmark") : translate("Bookmark today's verse"))}
-            style={({ pressed }) => [s.bookmarkBtn, pressed && s.pressedControl]}
-          >
-            <Bookmark
-              size={18}
-              color={bookmarked ? C.saffron : C.inkSoft}
-              fill={bookmarked ? C.saffron : 'transparent'}
-            />
-          </Pressable>
-        </View>
-      </View>
+      )}
 
       {__DEV__ && <Pressable
         accessibilityRole="button"
@@ -756,6 +784,9 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  growthHomeWrap: {
+    marginBottom: 16,
   },
   shlokaCard: {
     backgroundColor: 'rgba(255, 252, 248, 0.96)',

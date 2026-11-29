@@ -137,12 +137,17 @@ export default function ProgressScreen() {
               </View>
             </View>
 
-            {/* Balanced Right Level Status Badge */}
+            {/* Balanced Right Streak Status Badge */}
             <View style={s.statusBadgeRight}>
+              <Flame
+                size={13}
+                color={C.saffron}
+                fill={p.current > 0 ? C.saffron : "none"}
+              />
               <TextR style={s.statusBadgeRightText}>
-                {t("Level {count} of 30", {
-                  count: formatNumber(p.tree.level),
-                })}
+                {p.current > 0
+                  ? t("streakDays", { count: formatNumber(p.current) })
+                  : t("Begin your streak")}
               </TextR>
             </View>
           </View>

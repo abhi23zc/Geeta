@@ -45,7 +45,7 @@ object RitualRewards {
       check(p.edit().putString("breathingAt", Instant.now().toString()).commit()) { "Could not save breathing receipt" }
       return true
     }
-    if (stage != "gita" || !p.contains("breathingAt")) return false
+    if (stage != "gita" || !p.contains("breathingAt") || AlarmPresentation.state(context)["breathingSkipped"] == true) return false
     if (!AlarmPolicy.completedGita(checkpoint.optBoolean("readingAvailable", false), checkpoint.optBoolean("readingConfirmed", false), checkpoint.optDouble("completionMs", 0.0), checkpoint.optDouble("playedThroughMs", 0.0))) return false
     if (p.contains("completedAt")) return true
     val completed = Instant.now().toString()
