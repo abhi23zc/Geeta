@@ -8,3 +8,10 @@ small{display:block;margin-top:5px;font-size:12px}h1{margin-bottom:8px}h2{font-s
 .notification-message { white-space: pre-wrap; }
 .notification-counts { display: flex; flex-wrap: wrap; gap: 20px; }
 .notifications-workspace input[type="checkbox"] { width: auto; margin-right: 8px; }
+
+.current-publication{background:#faf7f1;border:1px solid #e7d8c9;border-radius:12px;padding:18px 20px;margin:18px 0;overflow-wrap:anywhere}
+.current-publication small{color:#754619;font-weight:600}.current-publication h3{margin:8px 0;font-size:20px}.current-publication p{margin:6px 0;color:#675b4d}
+#restore-release{width:100%;background:#fffaf2;color:inherit;border:1px solid #bb8b50;border-radius:8px;padding:12px}
+
+.app-update-preview { max-width: 380px; padding: 24px; border-radius: 24px; background: #fff9f5; border: 1px solid #dcc8b8; }
+.app-update-preview small { display: block; text-align: center; padding: 16px; }

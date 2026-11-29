@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { advanceListening, breathingEntryState, canCompleteGita, parseRitualCheckpoint, validNarration } from '../src/services/ritual-checkpoint.ts';
+import { advanceListening, breathingEntryState, canCompleteGita, parseRitualCheckpoint, validNarration, playableNarration } from '../src/services/ritual-checkpoint.ts';
 
 const breathe = { version: 1, sessionId: 'one', stage: 'breathe', elapsed: 35, preparation: 0, lifecycle: 'active' };
 const verse = { id: '2-47', chapter: 2, verse: '47', sanskrit: 'text', transliteration: 'text', meaning: 'text', takeaway: 'text', context: 'text', reflectionPrompt: 'text', words: [] };
@@ -27,17 +27,16 @@ test('invalid or unsafe narration does not block a text-only reading fallback', 
   for (const value of [undefined, { ...narration, completionMs: 0 }, { ...narration, audioSource: { uri: 'https://unverified/audio' } }, { ...narration, segments: [{ ...narration.segments[0], endMs: 2000 }] }]) assert.equal(validNarration(value), false);
 });
 const sample = (positionMs, now, playing = true, visible = true) => ({ positionMs, now, playing, visible });
-test('continuous visible playback reaches the reviewed end and permits completion', () => {
+test('listening evidence alone cannot complete; natural finish or reading confirmation is required', () => {
   let through = 0, previous = sample(0, 0);
   for (let time = 100; time <= 1000; time += 100) {
     const next = sample(time, time, time !== 1000);
     through = advanceListening(through, previous, next, 1000); previous = next;
   }
   assert.equal(through, 1000);
-  assert.equal(canCompleteGita(through, 1000, false), true);
-  assert.equal(canCompleteGita(500, 1000, false), false);
-  assert.equal(canCompleteGita(0, 0, false), false);
-  assert.equal(canCompleteGita(0, 0, true), true);
+  assert.equal(canCompleteGita(true, false), true);
+  assert.equal(canCompleteGita(false, false), false);
+  assert.equal(canCompleteGita(false, true), true);
 });
 test('seeks, background time, explicit pauses, and backwards clocks cannot add listening', () => {
   for (const [previous, next] of [
@@ -80,5 +79,29 @@ test('unfinished breathing reopens at Get Ready without using saved partial prog
   }
 });
 test('completed breathing keeps completion and existing Gita continuation', () => {
-  assert.deepEqual(breathingEntryState({ ...breathe, elapsed: 70, lifecycle: 'complete' }), { lifecycle: 'complete', elapsed: 70, preparation: 0 });
+  assert.deepEqual(breathingEntryState({ ...breathe, elapsed: 70, lifecycle: 'complete' }), { lifecycle: 'complete', elapsed: 42, preparation: 0 });
+});
+
+test('actual duration and natural completion restore independently of incorrect JSON boundaries', () => {
+  for (const completionMs of [200, 2000]) {
+    const checkpoint = { ...gita, verse: { ...verse, narration: { ...narration, completionMs } },
+      completionMs, positionMs: 1000, playedThroughMs: 1000, durationMs: 1000, playbackFinished: true, complete: true };
+    assert.deepEqual(parseRitualCheckpoint(JSON.stringify(checkpoint), 'one', 'gita'), checkpoint);
+    for (const change of [{ positionMs: 1001 }, { durationMs: -1 }, { durationMs: 0 },
+      { playbackFinished: 'yes' }, { playbackFinished: false }, { verse }])
+      assert.equal(parseRitualCheckpoint(JSON.stringify({ ...checkpoint, ...change }), 'one', 'gita'), null);
+  }
+});
+
+test('unfinished legacy sessions do not gain natural completion from old timing evidence', () => {
+  const old = { ...gita, positionMs: 1000, playedThroughMs: 1000 };
+  const parsed = parseRitualCheckpoint(JSON.stringify(old), 'one', 'gita');
+  assert.ok(parsed); assert.equal(canCompleteGita(!!parsed.playbackFinished, false), false);
+  assert.ok(parseRitualCheckpoint(JSON.stringify({ ...old, complete: true }), 'one', 'gita'));
+});
+
+test('invalid cues retain a safe local recording, but remote unverified sources remain rejected', () => {
+  assert.equal(playableNarration({ ...narration, segments: [], completionMs: 0 }), true);
+  assert.equal(playableNarration({ ...narration, audioSource: { uri: 'https://unverified/audio' } }), false);
+  assert.equal(playableNarration({ ...narration, audioSource: NaN }), false);
 });

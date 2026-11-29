@@ -19,14 +19,24 @@ class AlarmPolicyTest {
     assertFalse(AlarmPolicy.acceptsStop(-1, 100))
   }
   @Test fun stagesCannotSkipOrRegress() {
-    assertTrue(AlarmPolicy.stageAllowed("wake", "wake", true, 0))
-    assertFalse(AlarmPolicy.stageAllowed("wake", "breathe", true, 0))
-    assertTrue(AlarmPolicy.stageAllowed("wake", "breathe", false, 0))
-    assertFalse(AlarmPolicy.stageAllowed("wake", "gita", false, 70))
-    assertFalse(AlarmPolicy.stageAllowed("breathe", "gita", false, 69))
-    assertTrue(AlarmPolicy.stageAllowed("breathe", "gita", false, 70))
-    assertFalse(AlarmPolicy.stageAllowed("gita", "breathe", false, 70))
-    assertFalse(AlarmPolicy.stageAllowed(null, "gita", false, 70))
+    assertTrue(AlarmPolicy.stageAllowed("wake", "wake", true, 0, "preparing"))
+    assertFalse(AlarmPolicy.stageAllowed("wake", "breathe", true, 0, "preparing"))
+    assertTrue(AlarmPolicy.stageAllowed("wake", "breathe", false, 0, "preparing"))
+    assertFalse(AlarmPolicy.stageAllowed("wake", "gita", false, 70, "complete"))
+    assertFalse(AlarmPolicy.stageAllowed("breathe", "gita", false, 69, "active"))
+    assertTrue(AlarmPolicy.stageAllowed("breathe", "gita", false, 70, "complete"))
+    assertTrue(AlarmPolicy.stageAllowed("breathe", "gita", false, 42, "complete"))
+    assertFalse(AlarmPolicy.stageAllowed("breathe", "gita", false, 42, "active"))
+    assertFalse(AlarmPolicy.stageAllowed("breathe", "gita", true, 42, "complete"))
+    assertFalse(AlarmPolicy.stageAllowed("gita", "breathe", false, 70, "complete"))
+    assertFalse(AlarmPolicy.stageAllowed(null, "gita", false, 70, "complete"))
+  }
+  @Test fun breathingCompletionRequiresAnEntireNewOrLegacySession() {
+    for (seconds in listOf(0, 14, 28, 41, 43, 69, 71)) assertFalse(AlarmPolicy.completedBreathing(seconds, "complete"))
+    for (seconds in listOf(42, 70)) {
+      assertTrue(AlarmPolicy.completedBreathing(seconds, "complete"))
+      for (lifecycle in listOf("active", "paused", "preparing", "")) assertFalse(AlarmPolicy.completedBreathing(seconds, lifecycle))
+    }
   }
   @Test fun gitaRequiresListeningOrExplicitAvailableReading() {
     assertFalse(AlarmPolicy.completedGita(false, false, 1000.0, 999.0))

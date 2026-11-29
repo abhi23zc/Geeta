@@ -48,6 +48,7 @@ import {
 } from "../../../shared/music-presentation";
 import { libraryStyles as S } from "./library-styles";
 import { MusicArtwork } from "./music-artwork";
+import { formatUserFriendlyCatalogError } from "./music-player-error";
 import { Sacred3DTexture } from "./sacred-3d-texture";
 import { SmoothSegmentedTabs } from "./smooth-segmented-tabs";
 import { TactilePressable } from "./tactile-pressable";
@@ -235,16 +236,25 @@ export function ConfiguredMusicLibrary() {
   // Keep the established Sacred Library design; configuration supplies content and order.
   const tint = (theme: MusicTheme) =>
     theme === "gita" ? undefined : { backgroundColor: colors[theme] };
-  const heading = (title: string, subtitle?: string) => (
-    <View style={S.tracksHeaderRow}>
-      <View style={{ flex: 1 }}>
-        <TextR serif style={S.sectionHeading}>
-          {title}
-        </TextR>
-        {!!subtitle && <TextR style={S.playlistSubtitle}>{subtitle}</TextR>}
+  const heading = (title?: string, subtitle?: string) => {
+    const cleanTitle = title?.trim();
+    const cleanSubtitle = subtitle?.trim();
+    if (!cleanTitle && !cleanSubtitle) return null;
+    return (
+      <View style={S.tracksHeaderRow}>
+        <View style={{ flex: 1 }}>
+          {!!cleanTitle && (
+            <TextR serif style={S.sectionHeading}>
+              {cleanTitle}
+            </TextR>
+          )}
+          {!!cleanSubtitle && (
+            <TextR style={S.playlistSubtitle}>{cleanSubtitle}</TextR>
+          )}
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
   const trackCard = (
     track: MusicTrack,
     queue: MusicTrack[],
@@ -531,6 +541,7 @@ export function ConfiguredMusicLibrary() {
                   S.categoryPillText,
                   selected === id && S.categoryPillTextActive,
                 ]}
+                numberOfLines={1}
               >
                 {copy(cat.name)}
               </TextR>
@@ -543,11 +554,58 @@ export function ConfiguredMusicLibrary() {
       const availableCount = playlist.trackIds.filter(
         (trackId) => trackMap.get(trackId)?.availability === "available",
       ).length;
-      const availabilityLabel = `${availableCount} ${t("available")}\n${playlist.trackIds.length - availableCount} ${t("Coming soon")}`;
+      const comingSoonCount = playlist.trackIds.length - availableCount;
+      const availabilityLabel =
+        comingSoonCount > 0
+          ? `${availableCount} ${t("available")} · ${comingSoonCount} ${t("soon")}`
+          : `${availableCount} ${availableCount === 1 ? t("track") : t("tracks")}`;
+      const lowerId = playlist.id.toLowerCase();
+      const lowerTitle = playlist.title.toLowerCase();
       const artworkTheme =
         playlist.trackIds
-          .map((key) => trackMap.get(key)?.categoryTheme)
-          .find(Boolean) ?? section.theme;
+          .map((key) => {
+            const trk = trackMap.get(key);
+            return (
+              trk?.categoryTheme ??
+              (trk ? categoryMap.get(trk.category)?.theme : undefined)
+            );
+          })
+          .find(Boolean) ??
+        (lowerId.includes("flute") ||
+        lowerTitle.includes("flute") ||
+        lowerTitle.includes("wake")
+          ? "flute"
+          : lowerId.includes("mantra") ||
+              lowerTitle.includes("mantra") ||
+              lowerTitle.includes("jap")
+            ? "mantra"
+            : lowerId.includes("pranayama") || lowerTitle.includes("breath")
+              ? "pranayama"
+              : lowerId.includes("soundscape") || lowerTitle.includes("bells")
+                ? "soundscape"
+                : section.theme);
+      const defaultSubtitle =
+        artworkTheme === "flute"
+          ? (language === "hi" ? "शांतिमय प्रातः बांसुरी" : "Peaceful Morning Flute")
+          : artworkTheme === "mantra"
+            ? (language === "hi" ? "पवित्र वैदिक मंत्र और जाप" : "Vedic Mantras & Sacred Jaap")
+            : artworkTheme === "raga"
+              ? (language === "hi" ? "प्रातःकालीन ध्यान राग" : "Classical Dawn Ragas")
+              : artworkTheme === "pranayama"
+                ? (language === "hi" ? "प्राणायाम और श्वास संगीत" : "Pranayama & Deep Breath Flow")
+                : artworkTheme === "soundscape"
+                  ? (language === "hi" ? "पवित्र मंदिर अनुनाद" : "Sacred Temple Atmospheres")
+                  : (language === "hi" ? "पवित्र आध्यात्मिक संग्रह" : "Sacred Contemplation");
+      const resolvedSubtitle =
+        playlist.subtitle &&
+        !playlist.subtitle.includes("tracks") &&
+        !playlist.subtitle.includes("recordings")
+          ? playlist.subtitle
+          : playlist.description &&
+              !playlist.description.includes("tracks") &&
+              !playlist.description.includes("recordings")
+            ? playlist.description
+            : defaultSubtitle;
       return (
         <TactilePressable
           key={id}
@@ -605,7 +663,7 @@ export function ConfiguredMusicLibrary() {
               {playlist.title}
             </TextR>
             <TextR style={S.playlistSubtitle} numberOfLines={2}>
-              {playlist.subtitle}
+              {resolvedSubtitle}
             </TextR>
           </View>
         </TactilePressable>
@@ -719,13 +777,11 @@ export function ConfiguredMusicLibrary() {
                 </TextR>
               </View>
             )}
-            {!!(catalog.error || player.error) && (
+            {!!catalog.error && (
               <View style={S.alertBanner} accessibilityRole="alert">
                 <Flame size={14} color={C.primary} />
                 <TextR style={S.alertText}>
-                  {catalog.error
-                    ? `${t("Music catalog unavailable")} · ${catalog.error}`
-                    : t(player.error ?? "")}
+                  {formatUserFriendlyCatalogError(catalog.error, language)}
                 </TextR>
               </View>
             )}
@@ -740,6 +796,8 @@ export function ConfiguredMusicLibrary() {
                   placeholderTextColor="#9A8374"
                   value={query}
                   onChangeText={setQuery}
+                  multiline={false}
+                  numberOfLines={1}
                   style={S.searchInput}
                   clearButtonMode="while-editing"
                 />

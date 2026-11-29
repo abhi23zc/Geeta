@@ -17,9 +17,44 @@ export default function Downloads() {
     <TextR>{(s.bytes / MB).toFixed(1)}  {translate("MB · Daily audio budget: 150 MB")}</TextR>
     <TextR>{translate("Last refresh:")} {s.lastSync ? formatDate(new Date(s.lastSync), { dateStyle: 'medium', timeStyle: 'short' }) : translate("Not yet")}</TextR>
     <TextR>{translateText(s.progress)}</TextR>
-    {s.error ? <TextR accessibilityLiveRegion="polite" style={{ color: '#A23020', marginVertical: 12 }}>{translateText(s.error)}</TextR> : null}
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 20 }}><TextR>{translate("Download on Wi-Fi only")}</TextR><Switch accessibilityLabel={translate("Download on Wi-Fi only")} value={s.wifiOnly} onValueChange={value => { void setWifiOnly(value).catch(error => Alert.alert(translate("Preference could not be saved"), translateText(String(error)))); }} /></View>
-    <Pressable disabled={s.syncing} onPress={() => { void refresh().catch(error => Alert.alert(translate("Refresh failed"), translateText(String(error)))); }} style={{ padding: 16 }}><TextR>{s.syncing ? translate("Downloading…") : translate("Refresh downloads")}</TextR></Pressable>
-    <Pressable onPress={() => Alert.alert(translate("Clear daily downloads?"), translate("Saved teaching text, personal history, and the installed alarm sound will be kept."), [{ text: translate("Cancel") }, { text: translate("Clear"), style: 'destructive', onPress: () => { void clearContentDownloads().catch(error => Alert.alert(translate("Could not clear downloads"), translateText(String(error)))); } }])} style={{ padding: 16 }}><TextR>{translate("Clear daily downloads")}</TextR></Pressable>
+    {s.error ? (
+      <TextR accessibilityLiveRegion="polite" style={{ color: '#A23020', marginVertical: 12 }}>
+        {s.error.toLowerCase().includes('network') || s.error.toLowerCase().includes('fetch') || s.error.toLowerCase().includes('failed')
+          ? translate("Unable to download content. Please check your internet connection.")
+          : translateText(s.error)}
+      </TextR>
+    ) : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 20 }}>
+      <TextR>{translate("Download on Wi-Fi only")}</TextR>
+      <Switch
+        accessibilityLabel={translate("Download on Wi-Fi only")}
+        value={s.wifiOnly}
+        onValueChange={value => {
+          void setWifiOnly(value).catch(() => Alert.alert(translate("Preference could not be saved"), translate("Please try again.")));
+        }}
+      />
+    </View>
+    <Pressable
+      disabled={s.syncing}
+      onPress={() => {
+        void refresh().catch(() => Alert.alert(translate("Refresh failed"), translate("Please check your internet connection and try again.")));
+      }}
+      style={{ padding: 16 }}
+    >
+      <TextR>{s.syncing ? translate("Downloading…") : translate("Refresh downloads")}</TextR>
+    </Pressable>
+    <Pressable
+      onPress={() => Alert.alert(
+        translate("Clear daily downloads?"),
+        translate("Saved teaching text, personal history, and the installed alarm sound will be kept."),
+        [
+          { text: translate("Cancel") },
+          { text: translate("Clear"), style: 'destructive', onPress: () => { void clearContentDownloads().catch(() => Alert.alert(translate("Could not clear downloads"), translate("Please try again."))); } }
+        ]
+      )}
+      style={{ padding: 16 }}
+    >
+      <TextR>{translate("Clear daily downloads")}</TextR>
+    </Pressable>
   </Screen>;
 }

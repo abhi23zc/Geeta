@@ -6,6 +6,7 @@ import {
   Bell,
   BookOpen,
   ChevronLeft,
+  Clapperboard,
   Flame,
   HelpingHand,
   Music,
@@ -615,12 +616,12 @@ export function Header({
   );
 }
 
-type TabHref = "/" | "/today" | "/library" | "/quiz" | "/jaap";
+type TabHref = "/" | "/library" | "/reels" | "/quiz" | "/jaap";
 
-const tabs: { href: TabHref; label: string; IconComponent: typeof Flame }[] = [
+const tabs: { href: TabHref; label: string; IconComponent: any; isHero?: boolean }[] = [
   { href: "/", label: "Home", IconComponent: Flame },
-  { href: "/today", label: "Today", IconComponent: Sun },
   { href: "/library", label: "Library", IconComponent: Music },
+  { href: "/reels", label: "Bhakti", IconComponent: Clapperboard, isHero: true },
   { href: "/quiz", label: "Quiz", IconComponent: BookOpen },
   { href: "/jaap", label: "Jaap", IconComponent: HelpingHand },
 ];
@@ -631,7 +632,7 @@ function AnimatedTabItem({
   night,
   onPress,
 }: {
-  tab: { href: string; label: string; IconComponent: any };
+  tab: { href: string; label: string; IconComponent: any; isHero?: boolean };
   active: boolean;
   night: boolean;
   onPress: () => void;
@@ -643,15 +644,53 @@ function AnimatedTabItem({
   const scale = useSharedValue(active ? 1.05 : 1);
 
   React.useEffect(() => {
-    scale.value = withSpring(active ? 1.08 : 1, {
+    scale.value = withSpring(active ? (tab.isHero ? 1.12 : 1.08) : 1, {
       damping: 14,
       stiffness: 180,
     });
-  }, [active, scale]);
+  }, [active, scale, tab.isHero]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
+
+  if (tab.isHero) {
+    return (
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityLabel={translateText(tab.label)}
+        accessibilityState={{ selected: active }}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.heroTabItem,
+          pressed && { opacity: 0.9, transform: [{ scale: 0.95 }] },
+        ]}
+      >
+        <Animated.View style={[{ alignItems: "center" }, animatedStyle]}>
+          <View style={[styles.heroOrb, active && styles.heroOrbActive]}>
+            <IconComp size={23} color="#FFFFFF" />
+          </View>
+          <TextR
+            style={[
+              styles.tabLabel,
+              styles.heroTabLabel,
+              {
+                color: active ? (night ? "#F4B942" : C.saffron) : (night ? "#A6B0D5" : "#8C5839"),
+                fontWeight: active ? "800" : "700",
+              },
+            ]}
+          >
+            {translateText(tab.label)}
+          </TextR>
+          {active && (
+            <View
+              style={[styles.activeDot, night && { backgroundColor: "#F4B942" }]}
+            />
+          )}
+        </Animated.View>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable
@@ -693,7 +732,7 @@ export function TabBar({ night }: { night?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const inset = useSafeAreaInsets();
-  const isNight = night ?? false;
+  const isNight = night ?? (path === "/reels" || path.startsWith("/reels/"));
   const [keyboardVisible, setKeyboardVisible] = React.useState(false);
 
   React.useEffect(() => {
@@ -1020,5 +1059,40 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.8,
     shadowRadius: 4,
     elevation: 2,
+  },
+  heroTabItem: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 2,
+    marginTop: -16,
+    zIndex: 10,
+  },
+  heroOrb: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: C.saffron,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+    shadowColor: C.saffron,
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  heroOrbActive: {
+    backgroundColor: "#FF5E1E",
+    borderColor: "#FFE2CC",
+    shadowColor: "#FF5E1E",
+    shadowOpacity: 0.65,
+    shadowRadius: 14,
+    elevation: 10,
+  },
+  heroTabLabel: {
+    fontSize: 11,
+    marginTop: 2,
   },
 });

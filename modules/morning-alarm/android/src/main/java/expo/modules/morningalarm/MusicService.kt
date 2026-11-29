@@ -203,7 +203,17 @@ class MusicService : MediaSessionService() {
         if(request!=generation || current!=id)return
         if (!seeking) desiredPosition = position()
         seeking=false
-        error=failure.localizedMessage ?: "Playback failed"
+        val rawMsg = failure.localizedMessage ?: ""
+        error = when {
+          failure.errorCode in 2000..2999 || rawMsg.contains("Source error", ignoreCase = true) ->
+            "Unable to stream audio. Please check your internet connection."
+          failure.errorCode in 1000..1999 ->
+            "Playback couldn't start. Please check your connection and tap Retry."
+          rawMsg.isNotBlank() && !rawMsg.equals("Source error", ignoreCase = true) ->
+            rawMsg
+          else ->
+            "Playback failed. Tap Retry to continue."
+        }
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) Log.d("MusicPlayback", "error code=${failure.errorCode} target=$desiredPosition")
         save(); emit()
       }
@@ -240,7 +250,7 @@ class MusicService : MediaSessionService() {
             require(remote?.startsWith("https://")==true) { "Downloaded recording is missing. Redownload it." }
             uri=Uri.parse(remote)
           } else {
-            val privateFile=ContentFiles.source(this,source)
+            val privateFile=ContentFiles.source(this,uri.toString())
             val asset=track.optJSONObject("asset")
             if(asset!=null) require(privateFile.length()==asset.getLong("bytes") && ContentFiles.hash(privateFile)==asset.getString("sha256")) { "Downloaded audio failed verification. Stop music, delete it, and redownload." }
           }

@@ -16,7 +16,9 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
-        "EXPO_PUBLIC_ALARM_STARTUP_DELAY_MS": "0"
+        "EXPO_PUBLIC_ALARM_STARTUP_DELAY_MS": "0",
+        "EXPO_PUBLIC_MUSIC_API_URL": "https://geeta-56cdb.web.app/api/music",
+        "EXPO_PUBLIC_REELS_API_URL": "https://geeta-56cdb.web.app/api/reels"
       },
       "android": {
         "buildType": "app-bundle"

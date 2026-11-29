@@ -96,7 +96,7 @@ export function JaapPage({
             <TextR accessibilityRole="alert" style={{ color: '#8C2B0B', fontWeight: '600' }}>
               {t('Your practice could not be saved. Your saved data is safe.')}
             </TextR>
-            <TextR style={j.small}>{jaap.error}</TextR>
+            <TextR style={j.small}>{t('Tap Retry to reconnect and continue your practice.')}</TextR>
             <JaapButton label={t('Retry')} secondary onPress={() => void jaap.retry()} />
           </View>
         )}

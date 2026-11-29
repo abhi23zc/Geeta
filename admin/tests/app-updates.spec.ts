@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test';
+import { emptyAppUpdate } from '../../shared/app-updates';
+test('admin can preview, publish, handle a revision conflict and disable the published announcement', async ({ page }) => {
+  let live = emptyAppUpdate(), conflict = false;
+  await page.route('**/api/admin/app-updates', async route => {
+    expect(route.request().headers().authorization).toBe('Bearer test-token');
+    if (route.request().method() === 'GET') return route.fulfill({ json: live });
+    const input = route.request().postDataJSON();
+    if (conflict || input.revision !== live.revision) return route.fulfill({ status: 409, json: { error: 'Another admin saved first. Reload before publishing.' } });
+    live = { ...input, revision: live.revision + 1 }; return route.fulfill({ json: live });
+  });
+  await page.goto('/tests/app-updates-fixture.html');
+  await expect(page.getByRole('status')).toContainText('loaded');
+  await expect(page.getByLabel('Enable announcement')).not.toBeChecked();
+  await page.getByLabel('Enable announcement').check();
+  await page.getByLabel('Target Android build number').fill('123');
+  await page.getByLabel('Display version', { exact: true }).fill('2.1');
+  await page.getByLabel('Popup title').fill('आरंभ अपडेट करें • Update Aarambh');
+  const message = 'नया अनुभव तैयार है। Aarambh ko update karein.\n'.repeat(20);
+  await page.getByLabel('Message', { exact: true }).fill(message);
+  await expect(page.getByLabel('Popup preview')).toContainText('नया अनुभव तैयार है।');
+  await page.getByRole('button', { name: 'Save / Publish' }).click();
+  await expect(page.getByRole('status')).toContainText('published');
+  expect(live.targetBuild).toBe(123); expect(live.message).toBe(message);
+  await page.getByLabel('Popup title').fill('Unsaved title'); conflict = true;
+  await page.getByRole('button', { name: 'Save / Publish' }).click();
+  await expect(page.getByRole('status')).toContainText('Another admin');
+  conflict = false;
+  await page.getByRole('button', { name: 'Disable announcement now' }).click();
+  await expect(page.getByRole('status')).toContainText('disabled');
+  expect(live.enabled).toBe(false); expect(live.title).toBe('आरंभ अपडेट करें • Update Aarambh');
+});

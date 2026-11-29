@@ -89,7 +89,7 @@ object AlarmPresentation {
     if (p.getString("sessionId", null) != id || stage(context) != next || raw.length > 65536) return false
     val data = JSONObject(raw)
     require(data.getInt("version") == 1 && data.getString("sessionId") == id && data.getString("stage") == next)
-    if (next == "breathe") require(data.getInt("elapsed") in 0..70 && data.getInt("preparation") in 0..3)
+    if (next == "breathe") require(data.getInt("elapsed") in 0..AlarmPolicy.LEGACY_BREATHING_SESSION_SECONDS && data.getInt("preparation") in 0..3)
     if (next == "gita") require(data.getDouble("positionMs").isFinite() && data.getDouble("positionMs") >= 0 && data.getDouble("playedThroughMs").isFinite() && data.getDouble("playedThroughMs") >= 0)
     check(p.edit().putString("checkpoint:$next", raw).commit()) { "Could not save ritual checkpoint" }
     return true
@@ -289,8 +289,8 @@ object AlarmPresentation {
     require(next in routes) { "Unknown ritual stage" }
     if (stage(activity) == null) return
     require(expectedId == null || prefs(activity).getString("sessionId", null) == expectedId) { "Alarm session changed" }
-    val elapsed = checkpoint(activity, "breathe")?.let { runCatching { JSONObject(it).optInt("elapsed", 0) }.getOrDefault(0) } ?: 0
-    require(AlarmPolicy.stageAllowed(stage(activity), next, AlarmStore.isRinging(activity), elapsed)) { "Complete the current ritual phase first" }
+    val breathing = checkpoint(activity, "breathe")?.let { runCatching { JSONObject(it) }.getOrNull() }
+    require(AlarmPolicy.stageAllowed(stage(activity), next, AlarmStore.isRinging(activity), breathing?.optInt("elapsed", 0) ?: 0, breathing?.optString("lifecycle", "") ?: "")) { "Complete the current ritual phase first" }
     val changed = stage(activity) != next
     check(prefs(activity).edit().putString("stage", next).commit()) { "Could not save ritual stage" }
     if (changed) prefs(activity).edit().putBoolean("awake", true).apply()

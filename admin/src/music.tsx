@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { getBlob, ref, uploadBytesResumable, type FirebaseStorage, type UploadTask } from 'firebase/storage';
+import { getBlob, getMetadata, ref, uploadBytesResumable, type FirebaseStorage, type UploadTask } from 'firebase/storage';
 import { parseMusicReleaseV2, MUSIC_THEMES, localized, mediaUsage, missingTranslations, type Localized, type MusicDestination, type MusicImage, type MusicReleaseV2, type MusicSection } from '../../shared/music-presentation';
-import { MUSIC_MAX_BYTES } from '../../shared/music';
+import { MUSIC_MAX_BYTES, parseMusicAsset, type MusicAsset } from '../../shared/music';
+import { musicFolderDraft, readMusicFolder } from './music-folder-import';
 import { categoryUsage, changeSummary, DraftQueue, editorSeed, moveItem, newSection, removeImage, removeCatalogItem } from './music-editor-model';
 import { MusicPreview } from './music-preview';
 import './music.css';
@@ -45,9 +46,13 @@ export function MusicWorkspace({ user, storage }: { user: User; storage: Firebas
   const [review, setReview] = useState(false), [recovered, setRecovered] = useState<Page | null>(null), [imageFiles, setImageFiles] = useState<MusicImage[]>([]);
   const [reframeId, setReframeId] = useState<string | null>(null);
   const [audioPreview, setAudioPreview] = useState('');
+  const [folder, setFolder] = useState<File[]>([]);
+  const [folderRights, setFolderRights] = useState(false), [excludePlaceholder, setExcludePlaceholder] = useState(false);
+  const [folderStatus, setFolderStatus] = useState('');
   const [upload, setUpload] = useState<File | null>(null), [focalX, setFocalX] = useState(50), [focalY, setFocalY] = useState(50), [uploadPreview, setUploadPreview] = useState('');
   const restoringFrom = useRef<string | null>(null);
   const task = useRef<UploadTask | null>(null), drag = useRef<number | null>(null), alive = useRef(true), editVersion = useRef(0), baseRef = useRef<string | null>(null);
+  const folderTasks = useRef(new Set<UploadTask>());
   const [draftQueue] = useState(() => new DraftQueue());
   const draftKey = `music-studio-v2:${user.uid}`;
   const api = useCallback(async (path: string, body: unknown) => { const response = await fetch(`/api/music/admin/${path}`, { method: 'POST', headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const value = await response.json(); if (!response.ok) throw Error(response.status === 409 ? 'Another publication was made. Your draft is safe. Reload the server version to compare before publishing again.' : value.error ?? 'Music operation failed'); return value; }, [user]);
@@ -61,7 +66,7 @@ export function MusicWorkspace({ user, storage }: { user: User; storage: Firebas
     try { const local = JSON.parse(localStorage.getItem(draftKey) ?? 'null'); if (local?.page?.schemaVersion === 2 && local.savedAt > Date.parse(data.draftUpdatedAt ?? '1970-01-01') && JSON.stringify(local.page) !== JSON.stringify(normalized)) setRecovered(local.page); } catch { /* Keep server draft when local recovery is unreadable. */ }
     setStatus('Ready to edit. Changes are drafts until you publish.');
   }, [api, draftKey]);
-  useEffect(() => { alive.current = true; void load().catch(error => { if (alive.current) setStatus(`Could not load studio: ${String(error)}. Reload to retry.`); }); return () => { alive.current = false; task.current?.cancel(); }; }, [load]);
+  useEffect(() => { alive.current = true; void load().catch(error => { if (alive.current) setStatus(`Could not load studio: ${String(error)}. Reload to retry.`); }); return () => { alive.current = false; task.current?.cancel(); folderTasks.current.forEach(upload => upload.cancel()); }; }, [load]);
   useEffect(() => {
     if (!loaded || !editVersion.current) return;
     const version = editVersion.current;
@@ -102,6 +107,63 @@ export function MusicWorkspace({ user, storage }: { user: User; storage: Firebas
     setStatus('Checking recording duration and audio…'); const asset = await api('validate-asset', { path });
     edit(p => ({ ...p, tracks: p.tracks.map(t => t.id === targetId ? { ...t, asset, bundledId: undefined, availability: 'available', revision: uid() } : t) })); setAudioPreview(URL.createObjectURL(file)); setStatus('Recording uploaded and verified. Preview is ready. Review your draft before publishing.');
   }
+  async function importFolder() {
+    if (!folder.length || !folderRights) return;
+    setFolderStatus('Reading the manifest and checking local audio…');
+    const recordings = await readMusicFolder(folder);
+    const assets = new Map<string, MusicAsset>(page.tracks.flatMap(track => track.asset ? [[track.asset.sha256, track.asset]] : []));
+    const pending = recordings.filter(recording => !assets.has(recording.sha));
+    const catalog = () => musicFolderDraft(page, published, recordings, assets, excludePlaceholder);
+    catalog();
+    await draftQueue.flush();
+    let expected = parseMusicReleaseV2(page);
+    const checkDraft = async () => {
+      const latest = await api('load', {});
+      if (latest.releaseId !== release || JSON.stringify(parseMusicReleaseV2(latest.draft ?? latest.release ?? editorSeed())) !== JSON.stringify(expected))
+        throw Error('The server draft changed. Reload the studio before resuming this folder import.');
+    };
+    const saveBatch = async () => {
+      const next = catalog();
+      await draftQueue.enqueue(async () => {
+        await checkDraft();
+        await api('draft', { catalog: next, editorVersion: 2 });
+      });
+      expected = next;
+      if (alive.current) { setPage(next); setReview(false); }
+    };
+    await checkDraft();
+    editVersion.current = 0;
+    for (let i = 0; i < pending.length; i += 4) {
+      if (!alive.current) return;
+      const completed = recordings.length - pending.length + i;
+      setFolderStatus(`${completed} of ${recordings.length} verified. Uploading the next batch…`);
+      const batch = await Promise.allSettled(pending.slice(i, i + 4).map(async recording => {
+        const path = `music/uploads/${user.uid}/bulk-${recording.sha}.mp3`;
+        const target = ref(storage, path);
+        try { await getMetadata(target); }
+        catch (error) {
+          if ((error as { code?: string }).code !== 'storage/object-not-found') throw error;
+          const upload = uploadBytesResumable(target, recording.file, { contentType: 'audio/mpeg' });
+          folderTasks.current.add(upload);
+          try { await upload; } finally { folderTasks.current.delete(upload); }
+        }
+        const asset = parseMusicAsset(await api('validate-asset', { path }));
+        if (asset.sha256 !== recording.sha) throw Error('The verified audio does not match ' + recording.title);
+        assets.set(recording.sha, asset);
+      }));
+      if (!alive.current) return;
+      await saveBatch();
+      const failure = batch.find(result => result.status === 'rejected');
+      if (failure?.status === 'rejected') {
+        setFolderStatus('Verified recordings were saved. Select Import folder again to resume.');
+        throw failure.reason;
+      }
+    }
+    if (!pending.length) await saveBatch();
+    setFolderStatus(`All ${recordings.length} recordings are verified and saved in the draft.`);
+    setStatus('Folder import complete. Review the draft before publishing.');
+    setReview(true);
+  }
   async function uploadImage() {
     if (!upload || (!reframeId && upload.size > 10 * 1024 * 1024) || !['image/jpeg', 'image/png', 'image/webp'].includes(upload.type)) throw Error('Choose a JPEG, PNG or WebP image up to 10 MB');
     if (reframeId) { const image: MusicImage = await api('recrop-image', { imageId: reframeId, crop: { x: focalX, y: focalY } }); edit(p => ({ ...p, media: [...p.media, image] })); setImageFiles(images => [image, ...images]); setUpload(null); setReframeId(null); setStatus('New crop saved. Choose it for any card; other placements keep their existing artwork.'); return; }
@@ -139,7 +201,15 @@ export function MusicWorkspace({ user, storage }: { user: User; storage: Firebas
     {area === 'categories' && <section><h3>Categories</h3>{page.categories.map((c, i) => <div className="music-order" key={c.id}><button onClick={() => setSelected(c.id)} aria-pressed={selected === c.id}>{c.name.en}{c.archived ? ' · Archived' : c.visible ? '' : ' · Hidden'}</button><button aria-label="Move category up" disabled={!i} onClick={() => changePage('categories', moveItem(page.categories, i, i - 1))}>↑</button><button aria-label="Move category down" disabled={i === page.categories.length - 1} onClick={() => changePage('categories', moveItem(page.categories, i, i + 1))}>↓</button></div>)}<button onClick={() => { const id = uid(); edit(p => { p.categories.push({ id, name: { en: 'New category' }, description: { en: '' }, visible: true, archived: false, theme: 'gita', icon: 'gita' }); return p; }); setSelected(id); }}>+ Add category</button>
     {category && <><CopyField {...textProps} label="Category name" value={category.name} change={name => patchCategory({ name })} /><CopyField {...textProps} label="Description" value={category.description} change={description => patchCategory({ description })} /><ThemeField value={category.theme} change={theme => patchCategory({ theme })} /><ThemeField label="Icon" value={category.icon} change={icon => patchCategory({ icon })} /><ImagePicker page={page} value={category.imageId} change={imageId => patchCategory({ imageId })} /><Toggle label="Show in category navigation" value={category.visible} onChange={visible => patchCategory({ visible })} /><p>Used by: {categoryUsage(page, category.id).join(', ') || 'Nothing yet'}</p><button onClick={() => { const usage = categoryUsage(page, category.id); if (usage.length && !category.archived) { setStatus(`Reassign or remove these references first: ${usage.join(', ')}`); return; } patchCategory({ archived: !category.archived, visible: category.archived }); }}>{category.archived ? 'Restore category' : 'Archive category'}</button><h4>Assign recordings</h4><p className="music-hint">Select recordings below to move them into this category. Use each recording’s category picker to move it elsewhere.</p>{!category.archived && page.tracks.map(t => <Toggle key={t.id} label={t.metadata.en.title} value={t.category === category.id} onChange={checked => { if (checked) edit(p => { p.tracks = p.tracks.map(v => v.id === t.id ? { ...v, category: category.id } : v); return p; }); else setStatus('Choose another category in the recording editor before removing this assignment.'); }} />)}</>}
     </section>}
-    {area === 'tracks' && <section><h3>Recordings</h3><select aria-label="Choose a recording" value={track?.id ?? ''} onChange={e => setSelected(e.target.value)}><option value="">Choose recording…</option>{page.tracks.map(t => <option key={t.id} value={t.id}>{t.metadata.en.title} · {t.availability === 'available' ? 'Available' : 'Coming soon'}</option>)}</select><button onClick={() => { const id = uid(); edit(p => { p.tracks.push({ id, revision: uid(), category: p.categories.find(c => !c.archived)?.id ?? '', availability: 'comingSoon', metadata: { en: { title: 'New recording' } }, unavailableTranslations: ['hi'], tags: [] }); return p; }); setSelected(id); }}>+ Add recording</button>
+    {area === 'tracks' && <section><h3>Recordings</h3>
+    <details><summary>Import Aarambh music folder</summary>
+      <label>Choose Aarambh library folder<input aria-label="Choose Aarambh library folder" type="file" {...{ webkitdirectory: '' }} onChange={e => setFolder(Array.from(e.target.files ?? []))} /></label>
+      <Toggle label="I confirm we have publishing rights for the recordings in this folder" value={folderRights} onChange={setFolderRights} />
+      <Toggle label="Exclude unpublished blank New recording entries" value={excludePlaceholder} onChange={setExcludePlaceholder} />
+      <button disabled={!folder.length || !folderRights || !!recovered} onClick={() => void action(importFolder)}>Import folder</button>
+      <p role="status">{folderStatus}</p>
+    </details>
+    <select aria-label="Choose a recording" value={track?.id ?? ''} onChange={e => setSelected(e.target.value)}><option value="">Choose recording…</option>{page.tracks.map(t => <option key={t.id} value={t.id}>{t.metadata.en.title} · {t.availability === 'available' ? 'Available' : 'Coming soon'}</option>)}</select><button onClick={() => { const id = uid(); edit(p => { p.tracks.push({ id, revision: uid(), category: p.categories.find(c => !c.archived)?.id ?? '', availability: 'comingSoon', metadata: { en: { title: 'New recording' } }, unavailableTranslations: ['hi'], tags: [] }); return p; }); setSelected(id); }}>+ Add recording</button>
     {track && <><TextField label="Title" value={track.metadata[language]?.title ?? ''} change={v => metadataField('track', 'title', v)} /><TextField label="Subtitle" value={track.metadata[language]?.subtitle ?? ''} change={v => metadataField('track', 'subtitle', v)} /><label>Category<select value={track.category} onChange={e => patchTrack({ category: e.target.value })}>{page.categories.filter(c => !c.archived).map(c => <option key={c.id} value={c.id}>{c.name.en}</option>)}</select></label><ImagePicker page={page} value={track.imageId} change={imageId => patchTrack({ imageId, artworkUrl: undefined })} /><TextField label="Search tags (comma separated)" value={track.tags.join(', ')} change={v => patchTrack({ tags: v.split(',').map(s => s.trim()).filter(Boolean) })} />
       <TextField label="Recording credits / owner" value={track.credits ?? ''} change={credits => patchTrack({ credits: optional(credits) })} /><Toggle label="I confirm we have the rights to publish this recording" value={track.rightsConfirmed ?? false} onChange={rightsConfirmed => patchTrack({ rightsConfirmed })} />
       <label>Upload matching audio · MP3 / M4A, up to 200 MB and 3 hours<input type="file" accept=".mp3,.m4a" disabled={!track.credits?.trim() || !track.rightsConfirmed} onChange={e => { const file = e.target.files?.[0]; if (file) void action(() => uploadAudio(file)); e.target.value = ''; }} /></label>

@@ -7,11 +7,11 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 import { createHash, randomUUID } from 'node:crypto';
 import { publishAlarmImages, validateAlarmImage, publishAlarmCycle, publishDay, publishValidatedAsset, validateUploadedAsset } from './content-publisher';
-import { parseAlarm, parsePractice, dateWindow, validDate, MB, identifier, type AudioAsset, type ContentWindow, type PublishedPractice, type AlarmTone, type AlarmCycle } from '../../shared/content';
+import { releaseTitle, type PublicationDetails, parseAlarm, parsePractice, dateWindow, validDate, MB, identifier, type AudioAsset, type ContentWindow, type PublishedPractice, type AlarmTone, type AlarmCycle } from '../../shared/content';
 
 initializeApp();
 const db = getFirestore(), bucket = () => getStorage().bucket();
-type Release = { schemaVersion: 1; releaseId: string; publishedAt: string; enabled: boolean; locale: 'hi-IN'; schedule: Record<string, PublishedPractice>; alarms: AlarmTone[]; alarmCycles?: AlarmCycle[]; alarmImageCycle?: ContentWindow['alarmImageCycle']; actor: string };
+type Release = { publication?: PublicationDetails; schemaVersion: 1; releaseId: string; publishedAt: string; enabled: boolean; locale: 'hi-IN'; schedule: Record<string, PublishedPractice>; alarms: AlarmTone[]; alarmCycles?: AlarmCycle[]; alarmImageCycle?: ContentWindow['alarmImageCycle']; actor: string };
 const etag = (value: unknown) => `"${createHash('sha256').update(JSON.stringify(value)).digest('hex')}"`;
 const requestCounts = new Map<string, { since: number; count: number }>();
 async function admin(token: string | undefined) {
@@ -57,9 +57,11 @@ export const contentApi = onRequest({ region: 'asia-south1', cors: true, memory:
     if (req.path.endsWith('/admin/publish') || req.path.endsWith('/admin/restore')) {
       let schedule: Record<string, PublishedPractice> = {}, alarms: AlarmTone[] = [], alarmCycles: AlarmCycle[] = [];
       let alarmImageCycle: ContentWindow['alarmImageCycle'];
+      let publication: PublicationDetails;
       if (req.path.endsWith('/admin/restore')) {
         const previous = (await db.doc(`releases/${identifier(input.restoreId)}`).get()).data() as Release | undefined;
         if (!previous) throw new Error('Release does not exist');
+        publication = { kind: 'restore', title: `Restored · ${releaseTitle(previous).replace(/^(Restored · )+/, '')}`, dates: previous.publication?.dates ?? Object.keys(previous.schedule), restoredFrom: previous.releaseId ?? input.restoreId };
         schedule = previous.schedule; alarms = previous.alarms; alarmCycles = previous.alarmCycles ?? []; alarmImageCycle = previous.alarmImageCycle;
       } else {
         if (!validDate(input.start) || !Array.isArray(input.practices) || input.practices.length !== 7 || !Array.isArray(input.alarms) || input.alarms.length !== 3) throw new Error('Seven practices and all three alarm modes are required');
@@ -70,6 +72,7 @@ export const contentApi = onRequest({ region: 'asia-south1', cors: true, memory:
           schedule = { ...previous.schedule }; alarms = previous.alarms; alarmCycles = previous.alarmCycles ?? []; alarmImageCycle = previous.alarmImageCycle;
         }
         const dates = dateWindow(input.start);
+        publication = { kind: 'batch', title: 'Seven-day teachings and alarm music', dates };
         const practices = input.practices;
         for (let i = 0; i < dates.length; i++) {
           const practice = parsePractice(practices[i]);
@@ -84,7 +87,7 @@ export const contentApi = onRequest({ region: 'asia-south1', cors: true, memory:
       // Bound release size without deleting immutable historical releases.
       const keys = Object.keys(schedule).sort(); if (keys.length > 60) for (const date of keys.slice(0, keys.length - 60)) delete schedule[date];
       const releaseId = randomUUID(), publishedAt = new Date().toISOString();
-      const release: Release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule, alarms, alarmCycles, ...(alarmImageCycle ? { alarmImageCycle } : {}), actor: user.uid };
+      const release: Release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', publication, schedule, alarms, alarmCycles, ...(alarmImageCycle ? { alarmImageCycle } : {}), actor: user.uid };
       if (Buffer.byteLength(JSON.stringify(release)) > 900000) throw new Error('Release is too large; reduce text and timings');
       await db.runTransaction(async transaction => {
         const ref = db.doc('delivery/current'), current = await transaction.get(ref);
@@ -119,3 +122,5 @@ export { notificationApi, notificationDispatch, notificationScheduler, notificat
 export { privacyPolicy } from './privacy';
 
 export { musicApi } from './music';
+export { reelsApi, reelsMetadataRefresh } from './reels';
+export { appUpdatesApi } from './app-updates';

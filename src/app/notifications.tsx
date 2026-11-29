@@ -23,6 +23,19 @@ export default function NotificationSettings() {
     <Text>{copy('Share this code with the owner to receive selected messages. Reinstalling or clearing app storage may create a new code.', 'चुने हुए संदेश पाने के लिए संचालक को यह कोड दें। ऐप फिर इंस्टॉल करने या स्टोरेज हटाने से नया कोड बन सकता है।', 'Selected messages ke liye owner ko yeh code dein. Reinstall ya storage clear karne se naya code ban sakta hai.')}</Text>
     {Platform.OS !== 'android' ? <Text>{copy('Owner push announcements are available on Android.', 'ये सूचनाएँ Android पर उपलब्ध हैं।', 'Owner announcements Android par available hain.')}</Text> : !permission && <Pressable accessibilityRole="button" style={{ minHeight: 48 }} onPress={() => { void configureOwnerChannels().then(() => Notifications.requestPermissionsAsync()).then(p => { setPermission(p.granted); notificationScheduleChanged(); if (!p.granted) return Linking.openSettings(); }); }}><Text>{copy('Allow notifications', 'सूचनाओं की अनुमति दें', 'Notifications allow karein')}</Text></Pressable>}
     {status.pending && <Text>{copy('Update queued. It will sync when connected.', 'अपडेट कनेक्शन मिलने पर भेजा जाएगा।', 'Update queued hai. Connection milne par sync hoga.')}</Text>}
-    {status.error && <Text accessibilityRole="alert">{status.error}</Text>}
+    {status.error && (
+      <Text accessibilityRole="alert" style={{ color: '#B3261E', fontSize: 13, lineHeight: 18 }}>
+        {(() => {
+          const lower = status.error.toLowerCase();
+          if (lower.includes('firebase') || lower.includes('google-services') || lower.includes('fcm')) {
+            return copy('Notification service is currently unavailable.', 'अधिसूचना सेवा वर्तमान में अनुपलब्ध है।', 'Notification service abhi available nahi hai.');
+          }
+          if (lower.includes('network') || lower.includes('failed to fetch') || lower.includes('internet') || lower.includes('timeout')) {
+            return copy('Please check your internet connection and try again.', 'कृपया इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।', 'Internet connection check karke dobara try karein.');
+          }
+          return copy('Unable to sync notifications. Please try again later.', 'सूचनाएं सिंक करने में समस्या आई। बाद में पुनः प्रयास करें।', 'Notification sync nahi ho paayi. Baad mein try karein.');
+        })()}
+      </Text>
+    )}
   </ScrollView>;
 }

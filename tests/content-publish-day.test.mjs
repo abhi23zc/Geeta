@@ -81,3 +81,26 @@ test('image publication preserves teachings, survives other publications, and re
  const empty = await post({cycle:{...cycle,revision:'empty',images:Array(7).fill(null)},expectedReleaseId:music.result.releaseId}); assert.equal(empty.status,200);
  assert.ok(h.docs.get(`releases/${empty.result.releaseId}`).alarmImageCycle.images.every(v=>v===null));
 });
+
+test('publication metadata identifies teachings, batches, alarm updates and restores without changing snapshots',async()=>{
+ const h=harness();
+ const day=await h.post({date:'2026-11-19',practice,expectedReleaseId:'old'});
+ assert.equal(day.status,200);
+ const saved=h.docs.get(`releases/${day.result.releaseId}`);
+ assert.equal(saved.publication.kind,'teaching');assert.equal(saved.publication.title,'Geeta 10.21 · Theme');
+ assert.deepEqual(saved.publication.dates,['2026-11-19']);
+ const batch=await h.post({start:'2026-11-20',practices:Array(7).fill(practice),alarms:['gita','shankh','pranayama'].map(key=>({...h.alarms[0],key})),expectedReleaseId:day.result.releaseId},'valid','/api/admin/publish');
+ assert.equal(batch.status,200);
+ const batchSaved=h.docs.get(`releases/${batch.result.releaseId}`);
+ assert.equal(batchSaved.publication.kind,'batch');assert.equal(batchSaved.publication.dates.length,7);
+ const cycle=await h.post({cycle:{key:'gita',revision:'draft',startDate:'2026-11-20',tracks:[{title:'Morning flute',asset}]},expectedReleaseId:batch.result.releaseId},'valid','/api/admin/publish-alarm-cycle');
+ assert.equal(cycle.status,200);assert.equal(h.docs.get(`releases/${cycle.result.releaseId}`).publication.title,'Alarm music · Morning flute');
+ const images=await h.post({cycle:{revision:'draft',startDate:'2026-11-21',images:Array(7).fill(null)},expectedReleaseId:cycle.result.releaseId},'valid','/api/admin/publish-alarm-images');
+ assert.equal(images.status,200);assert.equal(h.docs.get(`releases/${images.result.releaseId}`).publication.kind,'alarm-images');
+ const restored=await h.post({restoreId:day.result.releaseId,expectedReleaseId:images.result.releaseId},'valid','/api/admin/restore');
+ assert.equal(restored.status,200);
+ const restoredSaved=h.docs.get(`releases/${restored.result.releaseId}`);
+ assert.equal(restoredSaved.publication.title,'Restored · Geeta 10.21 · Theme');
+ assert.equal(restoredSaved.publication.restoredFrom,day.result.releaseId);
+ assert.deepEqual(restoredSaved.schedule,saved.schedule);
+});

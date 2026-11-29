@@ -1,3 +1,5 @@
+import { AppUpdateGate } from '@/features/app-updates/gate';
+import { cleanupReelShares } from '@/features/reels/sharing';
 import { JaapProvider } from '@/features/jaap/provider';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -32,7 +34,7 @@ import { FullScreenPlayer } from '@/components/music/full-screen-player';
 const alarmScreenLayout: NonNullable<React.ComponentProps<typeof Stack>['screenLayout']> =
   ({ children }) => <AlarmNavigationGuard><OnboardingGate>{children}</OnboardingGate></AlarmNavigationGuard>;
 
-const TAB_ROUTES = new Set(['/', '/index', '/today', '/library', '/quiz', '/quiz/index', '/jaap', '/jaap/index']);
+const TAB_ROUTES = new Set(['/', '/index', '/library', '/reels', '/quiz', '/quiz/index', '/jaap', '/jaap/index']);
 
 function AppChrome() {
   const presentation = useAlarmPresentation();
@@ -52,6 +54,7 @@ function AppChrome() {
   useEffect(() => {
     const refresh = () => configureAlarmNotifications().then(reconcileAlarm).catch(() => undefined);
     refresh();
+    void cleanupReelShares().catch(() => undefined);
     const subscription = AppState.addEventListener("change", state => { if (state === "active") refresh(); });
     return () => subscription.remove();
   }, []);
@@ -67,6 +70,7 @@ function AppChrome() {
         <Stack.Screen name="jaap" />
         <Stack.Screen name="today" />
         <Stack.Screen name="library" />
+        <Stack.Screen name="reels" />
         <Stack.Screen name="playlist/[id]" />
         <Stack.Screen name="quiz" />
         <Stack.Screen name="language" />
@@ -80,6 +84,7 @@ function AppChrome() {
       {showTabs && <TabBar />}
       {!introduction && <GrowthCelebrationHost />}
       <AnimatedSplashScreen />
+      <AppUpdateGate />
     </View>
   );
 }

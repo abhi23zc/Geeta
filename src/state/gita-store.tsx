@@ -1,6 +1,7 @@
 import { useRecoverableStore } from "./use-recoverable-store";
 import { EMPTY_GITA, parseGitaProgress, salvageGitaProgress, type DailyReflection } from "./persisted-models";
 import { getRitualCheckpoint } from "@/services/alarm";
+import { breathingEntryState } from '@/services/ritual-checkpoint';
 import {
   createContext,
   PropsWithChildren,
@@ -64,7 +65,7 @@ export function GitaProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!ready) return;
     const checkpoint = getRitualCheckpoint('breathe');
-    if (checkpoint?.stage === 'breathe' && checkpoint.elapsed === 70) pendingBreathing.current.add(localDateKey());
+    if (checkpoint?.stage === 'breathe' && breathingEntryState(checkpoint).lifecycle === 'complete') pendingBreathing.current.add(localDateKey());
     const dates = [...pendingBreathing.current];
     if (dates.length) {
       setProgress(current => ({ ...current, breathingCompletedDates: [...new Set([...current.breathingCompletedDates, ...dates])] }));

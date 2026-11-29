@@ -40,7 +40,7 @@ object RitualRewards {
     val checkpoint = AlarmPresentation.checkpoint(context, stage)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
     if (checkpoint.optString("sessionId") != AlarmPresentation.state(context)["sessionId"]) return false
     if (stage == "breathe") {
-      if (checkpoint.optInt("elapsed", 0) < 70) return false
+      if (!AlarmPolicy.completedBreathing(checkpoint.optInt("elapsed", 0), checkpoint.optString("lifecycle", ""))) return false
       if (p.contains("breathingAt")) return true
       check(p.edit().putString("breathingAt", Instant.now().toString()).commit()) { "Could not save breathing receipt" }
       return true

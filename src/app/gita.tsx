@@ -78,7 +78,8 @@ import {
 } from "@/services/content-cache";
 import {
   canCompleteGita,
-  validNarration,
+  playableNarration,
+  narrationBoundary,
   type GitaCheckpoint,
 } from "@/services/ritual-checkpoint";
 import { useContent } from "@/state/content-store";
@@ -87,6 +88,8 @@ import { useRitual } from "@/state/ritual-store";
 
 import {
   alignedCues,
+  automaticGitaTab,
+  validPracticeCues,
   createGitaPlayback,
   type PlaybackView,
 } from "@/services/gita-playback";
@@ -644,7 +647,7 @@ function GitaContent({ today }: { today: string }) {
   // Freeze this session's revision while the publisher or cache refreshes.
   const [verse] = useState(() => {
     const selected = restored?.verse ?? content.practice;
-    return validNarration(selected.narration)
+    return playableNarration(selected.narration)
       ? selected
       : { ...selected, narration: undefined };
   });
@@ -679,9 +682,6 @@ function GitaContent({ today }: { today: string }) {
   const [readingConfirmed, setReadingConfirmed] = useState(
     !!restored?.readingConfirmed,
   );
-  const [playedThroughMs, setPlayedThroughMs] = useState(
-    restored?.playedThroughMs ?? narration?.segments[0]?.startMs ?? 0,
-  );
   const [checkpointError, setCheckpointError] = useState(() =>
     hasInvalidRitualCheckpoint("gita")
       ? "Saved practice could not be restored. This phase has restarted."
@@ -705,17 +705,22 @@ function GitaContent({ today }: { today: string }) {
   const checkpoint = useRef<GitaCheckpoint | null>(null);
   const latestPosition = useRef(restored?.positionMs ?? 0);
   const latestThrough = useRef(
-    restored?.playedThroughMs ?? narration?.segments[0]?.startMs ?? 0,
+    restored?.playedThroughMs ?? 0,
   );
+  const latestFinished = useRef(!!restored?.playbackFinished);
+  const latestDuration = useRef(restored?.durationMs ?? 0);
+  const legacyCompleted = !!restored?.complete && restored.playbackFinished === undefined;
   const persist = useCallback(async (override?: Partial<GitaCheckpoint>) => {
     if (checkpoint.current)
       await saveRitualCheckpoint({
         ...checkpoint.current,
         positionMs: latestPosition.current,
         playedThroughMs: latestThrough.current,
+        playbackFinished: legacyCompleted && !latestFinished.current ? undefined : latestFinished.current,
+        durationMs: latestDuration.current,
         ...override,
       });
-  }, []);
+  }, [legacyCompleted]);
   const autoStartAttempted = useRef(false);
   const manualTabSelection = useRef(false);
   const blessingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -729,7 +734,9 @@ function GitaContent({ today }: { today: string }) {
           verse: { ...verse, narration },
           positionMs: latestPosition.current,
           playedThroughMs: latestThrough.current,
-          completionMs: narration?.completionMs ?? 0,
+          completionMs: narrationBoundary(narration),
+          playbackFinished: legacyCompleted && !latestFinished.current ? undefined : latestFinished.current,
+          durationMs: latestDuration.current,
           readingAvailable,
           readingConfirmed,
           complete: sessionComplete,
@@ -756,28 +763,32 @@ function GitaContent({ today }: { today: string }) {
     sessionComplete,
     sessionId,
     verse,
+    legacyCompleted,
   ]);
   const [playback, setPlayback] = useState<PlaybackView>(() => ({
     state: narration ? "loading" : "unavailable",
     positionMs: restored?.positionMs ?? 0,
     throughMs:
-      restored?.playedThroughMs ?? narration?.segments[0]?.startMs ?? 0,
+      restored?.playedThroughMs ?? 0,
+    playbackFinished: !!restored?.playbackFinished,
+    durationMs: restored?.durationMs ?? 0,
     readingAvailable,
     preparing: false,
     reason: "",
   }));
   const diagnostics = useRef(0);
+  const [timingsRejected, setTimingsRejected] = useState(false);
   useEffect(() => {
     // Native property getters stop working once Expo releases the shared object.
     // Keep diagnostics independent of the player during blur/unmount cleanup.
     const playerId = player.id;
     const controller = createGitaPlayback({
       narration: verse.narration,
-      positionMs: restored
-        ? Math.min(restored.positionMs, restored.playedThroughMs)
-        : (verse.narration?.segments[0]?.startMs ?? 0),
+      positionMs: restored?.positionMs ?? 0,
       throughMs:
-        restored?.playedThroughMs ?? verse.narration?.segments[0]?.startMs ?? 0,
+        restored?.playedThroughMs ?? 0,
+      playbackFinished: !!restored?.playbackFinished,
+      durationMs: restored?.durationMs ?? 0,
       readingAvailable: !verse.narration || !!restored?.readingAvailable,
       player,
       initiallyPaused: !!restored,
@@ -793,7 +804,7 @@ function GitaContent({ today }: { today: string }) {
           const updated = {
             ...checkpoint.current,
             verse: { ...verse, narration: repaired },
-            completionMs: repaired.completionMs,
+            completionMs: narrationBoundary(repaired),
           };
           await saveRitualCheckpoint(updated);
           if (
@@ -806,13 +817,18 @@ function GitaContent({ today }: { today: string }) {
       },
       installed: setNarration,
       changed: (next) => {
+        const justFinished = next.playbackFinished && !latestFinished.current;
         latestPosition.current = next.positionMs;
         latestThrough.current = next.throughMs;
-        setPlayedThroughMs((previous) =>
-          previous === next.throughMs ? previous : next.throughMs,
-        );
+        latestFinished.current = next.playbackFinished;
+        latestDuration.current = next.durationMs;
+        if (next.durationMs > 0 && !validPracticeCues(verse.narration, next.durationMs, verse))
+          setTimingsRejected(true);
         if (next.readingAvailable) setReadingAvailable(true);
         setPlayback(next);
+        if (justFinished && sessionId) void persist({ paused: true }).catch(() =>
+          setCheckpointError("Could not save ritual progress. Please retry."),
+        );
       },
       diagnostic: (event, generation, state) => {
         if (__DEV__ && diagnostics.current++ < 120)
@@ -846,7 +862,7 @@ function GitaContent({ today }: { today: string }) {
         // Expo may have already released the native player during reload/unmount.
       }
     };
-  }, [player, restored, sessionId, verse]);
+  }, [player, restored, sessionId, verse, persist]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (sessionId && focusedRef.current && AppState.currentState === "active")
@@ -866,8 +882,9 @@ function GitaContent({ today }: { today: string }) {
     if (focused) void setAlarmRitualScreenAwake(!sessionComplete);
   }, [focused, sessionComplete]);
 
-  const segments = narration?.segments ?? EMPTY_SEGMENTS;
-  const completionMs = narration?.completionMs ?? 0;
+  const cuesValid = validPracticeCues(narration, playback.durationMs, verse);
+  const synchronized = cuesValid && !timingsRejected;
+  const segments = synchronized ? narration?.segments ?? EMPTY_SEGMENTS : EMPTY_SEGMENTS;
   const currentMs = playback.positionMs;
   const isPlaying = playback.state === "playing";
   const readerLabels = verse.readerLabels ?? {
@@ -916,8 +933,7 @@ function GitaContent({ today }: { today: string }) {
       completingReward.current ||
       !focusedRef.current ||
       !canCompleteGita(
-        latestThrough.current,
-        completionMs,
+        latestFinished.current,
         readingAvailable && readingConfirmed,
       )
     )
@@ -962,7 +978,6 @@ function GitaContent({ today }: { today: string }) {
       completingReward.current = false;
     }
   }, [
-    completionMs,
     entry,
     pause,
     persist,
@@ -1067,14 +1082,12 @@ function GitaContent({ today }: { today: string }) {
   }, [pause]);
 
   useEffect(() => {
-    if (!narration || !isPlaying || manualTabSelection.current) return;
-    const meaningStart = narration.segments.find(
-      (segment) => segment.kind === "meaning",
-    )?.startMs;
-    const targetTab =
-      meaningStart && currentMs >= meaningStart ? "meaning" : "shloka";
-    setViewTab((prev) => (prev === targetTab ? prev : targetTab));
-  }, [currentMs, isPlaying, narration]);
+    const targetTab = automaticGitaTab(
+      manualTabSelection.current, playback.state === "finished", isPlaying,
+      synchronized, currentMs, segments.find(segment => segment.kind === "meaning")?.startMs,
+    );
+    if (targetTab) setViewTab(prev => prev === targetTab ? prev : targetTab);
+  }, [currentMs, isPlaying, playback.state, synchronized, segments]);
 
   useEffect(
     () => () => {
@@ -1561,7 +1574,7 @@ function GitaContent({ today }: { today: string }) {
                           isTablet && { fontSize: 21, lineHeight: 31 },
                         ]}
                       >
-                        {verse.meaning}
+                        {verse.meaning.trim() || translate("Meaning unavailable")}
                       </TextR>
                     )}
                   </Animated.View>
@@ -1588,29 +1601,24 @@ function GitaContent({ today }: { today: string }) {
             )}
             accessibilityLabel={translate(
               canCompleteGita(
-                playedThroughMs,
-                completionMs,
+                playback.playbackFinished,
                 readingAvailable && readingConfirmed,
               )
                 ? "Complete today’s contemplation"
                 : readingAvailable
                   ? "Confirm reading to complete"
-                  : readingAvailable
-                    ? "Confirm reading to complete"
-                    : "Finish narration to complete",
+                  : "Finish narration to complete",
             )}
             accessibilityRole="button"
             accessibilityState={{
               disabled: !canCompleteGita(
-                playedThroughMs,
-                completionMs,
+                playback.playbackFinished,
                 readingAvailable && readingConfirmed,
               ),
             }}
             disabled={
               !canCompleteGita(
-                playedThroughMs,
-                completionMs,
+                playback.playbackFinished,
                 readingAvailable && readingConfirmed,
               )
             }
@@ -1618,8 +1626,7 @@ function GitaContent({ today }: { today: string }) {
             style={({ pressed }) => [
               s.completeButton,
               !canCompleteGita(
-                playedThroughMs,
-                completionMs,
+                playback.playbackFinished,
                 readingAvailable && readingConfirmed,
               ) && { opacity: 0.5 },
               isSmall && { minHeight: 48, borderRadius: 24 },
@@ -1641,8 +1648,7 @@ function GitaContent({ today }: { today: string }) {
             >
               {translate(
                 canCompleteGita(
-                  playedThroughMs,
-                  completionMs,
+                  playback.playbackFinished,
                   readingAvailable && readingConfirmed,
                 )
                   ? "Complete today’s contemplation"
@@ -1751,7 +1757,7 @@ function GitaContent({ today }: { today: string }) {
                 isTablet && { fontSize: 18, lineHeight: 28 },
               ]}
             >
-              {verse.meaning}
+              {verse.meaning.trim() || translate("Meaning unavailable")}
             </TextR>
 
             {/* Daily Morning Sankalpa / Sacred Action Ray */}

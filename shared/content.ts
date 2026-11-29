@@ -155,3 +155,57 @@ export function parseWindow(value: unknown, start: string): ContentWindow {
   if (!Number.isFinite(Date.parse(publishedAt))) throw new Error('Invalid publication time');
   return { schemaVersion: 1, releaseId: identifier(v.releaseId), publishedAt, enabled: v.enabled, locale: 'hi-IN', days, alarms, ...(v.alarmCycles !== undefined ? { alarmCycles } : {}), ...(alarmImageCycle ? { alarmImageCycle } : {}) };
 }
+
+
+/** Admin-only description of the action that created an immutable publication. */
+export type PublicationDetails = {
+  kind: 'teaching' | 'batch' | 'alarm-music' | 'alarm-images' | 'restore';
+  title: string;
+  dates: string[];
+  restoredFrom?: string;
+};
+export type ReleaseDescription = {
+  publishedAt?: string;
+  publication?: PublicationDetails;
+  schedule?: Record<string, PublishedPractice>;
+  alarms?: AlarmTone[];
+  alarmCycles?: AlarmCycle[];
+  alarmImageCycle?: AlarmImageCycle;
+};
+const compactTitle = (value: string) => {
+  const text = value.trim().replace(/\s+/g, ' ');
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+};
+export function teachingTitle(practice: PublishedPractice): string {
+  const reference = practice.referenceLabel?.trim() || (practice.kind === 'gita'
+    ? `Geeta ${practice.chapter}.${practice.verse}`
+    : { mantra: 'Mantra', stotram: 'Stotram', reflection: 'Reflection' }[practice.kind]);
+  const theme = compactTitle(practice.theme);
+  return theme && theme !== reference ? `${compactTitle(reference)} · ${theme}` : compactTitle(reference);
+}
+export function releaseTitle(release: ReleaseDescription): string {
+  if (release.publication?.title?.trim()) return release.publication.title;
+  const practices = Object.values(release.schedule ?? {});
+  if (practices.length === 1) return `${teachingTitle(practices[0])} · Saved snapshot`;
+  if (practices.length > 1) return `${practices.length} teachings · Saved snapshot`;
+  if (release.alarmImageCycle) return 'Alarm images · Saved snapshot';
+  if (release.alarmCycles?.length || release.alarms?.length) return 'Alarm music · Saved snapshot';
+  return 'Saved publication';
+}
+export function publicationDateLabel(date: string): string {
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+}
+export function releaseDateLabel(release: ReleaseDescription): string {
+  const dates = (release.publication?.dates ?? Object.keys(release.schedule ?? {})).filter(validDate).sort();
+  if (!dates.length) return '';
+  return dates.length === 1 ? `For ${publicationDateLabel(dates[0])}`
+    : `For ${publicationDateLabel(dates[0])} – ${publicationDateLabel(dates[dates.length - 1])}`;
+}
+export function releasePublishedLabel(release: ReleaseDescription): string {
+  if (!release.publishedAt || !Number.isFinite(Date.parse(release.publishedAt))) return 'Publication time unavailable';
+  const time = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(release.publishedAt));
+  return `Published ${time} IST`;
+}
+export function releaseLabel(release: ReleaseDescription): string {
+  return [releaseTitle(release), releaseDateLabel(release), releasePublishedLabel(release)].filter(Boolean).join(' · ');
+}

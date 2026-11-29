@@ -1,0 +1,14 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import Screen from '../../src/app/reels';
+import * as repository from '../../src/features/reels/repository';
+const listeners = new Set();
+const h = window.reelsHarness;
+h.focused = true;
+h.subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+h.focus = value => { h.focused = value; listeners.forEach(fn => fn()); };
+h.repository = repository;
+h.render = () => root.render(<Screen />);
+const root = createRoot(document.getElementById('root'));
+h.unmount = () => root.render(null);
+h.render();

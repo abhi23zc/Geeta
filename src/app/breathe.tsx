@@ -40,6 +40,7 @@ import { C } from "@/constants/ritual-theme";
 import { replaceAppRoute } from "@/navigation/route-actions";
 import { completeRewardStage, getRewardOccurrence, getAlarmPresentationState, getRitualCheckpoint, hasInvalidRitualCheckpoint, saveRitualCheckpoint, setAlarmRitualStage } from "@/services/alarm";
 import { breathingEntryState, type BreathingCheckpoint } from '@/services/ritual-checkpoint';
+import { BREATHING_PHASE_SECONDS, BREATHING_ROUNDS as TOTAL_ROUNDS, BREATHING_SESSION_SECONDS as TOTAL_SESSION_SEC, BREATHING_PREPARATION_SECONDS as PREPARATION_SECONDS, breathingFrame } from '@/services/breathing';
 import { useGitaProgress } from "@/state/gita-store";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -50,7 +51,7 @@ const phases = [
   {
     key: "inhale",
     label: "Inhale",
-    seconds: 4,
+    seconds: BREATHING_PHASE_SECONDS[0],
     prompt:
       "Inhale deeply & gently through nostrils, filling abdomen and chest.",
     Icon: Wind,
@@ -59,7 +60,7 @@ const phases = [
   {
     key: "hold",
     label: "Hold",
-    seconds: 4,
+    seconds: BREATHING_PHASE_SECONDS[1],
     prompt:
       "Gently retain the breath at the crest, resting in absolute tranquility.",
     Icon: PauseCircle,
@@ -68,17 +69,13 @@ const phases = [
   {
     key: "exhale",
     label: "Exhale",
-    seconds: 6,
+    seconds: BREATHING_PHASE_SECONDS[2],
     prompt: "Slowly release breath through nose, relaxing mind and shoulders.",
     Icon: Leaf,
     accentColor: "#D96B43",
   },
 ] as const;
 
-const TOTAL_ROUNDS = 5;
-const ROUND_DURATION_SEC = 14; // 4s + 4s + 6s
-const TOTAL_SESSION_SEC = TOTAL_ROUNDS * ROUND_DURATION_SEC; // 70s
-const PREPARATION_SECONDS = 3;
 type BreathingLifecycle = "preparing" | "active" | "complete";
 
 // ─── 3D Tactile Round Button ──────────────────────────────────────────────────
@@ -210,18 +207,12 @@ export default function Breathe() {
   const complete = lifecycle === "complete";
 
   // Derive the phase from one clock so every round stays exactly 4–4–6.
-  const roundSecond = Math.min(elapsedTotalSeconds, TOTAL_SESSION_SEC - 1) % ROUND_DURATION_SEC;
-  const phaseIndex = roundSecond < 4 ? 0 : roundSecond < 8 ? 1 : 2;
-  const secondsLeft = (phaseIndex === 0 ? 4 : phaseIndex === 1 ? 8 : 14) - roundSecond;
+  const { phaseIndex, secondsLeft, currentRound } = breathingFrame(elapsedTotalSeconds);
   const phase = phases[phaseIndex];
   const remainingPhaseSeconds = useRef(secondsLeft);
   useEffect(() => {
     remainingPhaseSeconds.current = secondsLeft;
   }, [secondsLeft]);
-  const currentRound = Math.min(
-    TOTAL_ROUNDS,
-    Math.floor(elapsedTotalSeconds / ROUND_DURATION_SEC) + 1,
-  );
 
   // Responsive ring & stage sizing for rich, non-blank, zero-scroll single-viewport
   const ringSize = isSmall
@@ -478,7 +469,7 @@ export default function Breathe() {
     if (sessionId && (getAlarmPresentationState().sessionId !== sessionId || getAlarmPresentationState().stage !== 'breathe')) return;
     continuing.current = true;
     const occurrence = rewardOccurrence.current;
-    const save = persist({ elapsed: 70, preparation: 0, lifecycle: 'complete' }).then(() => entry === 'alarm' && occurrence?.id && !occurrence.test
+    const save = persist({ elapsed: TOTAL_SESSION_SEC, preparation: 0, lifecycle: 'complete' }).then(() => entry === 'alarm' && occurrence?.id && !occurrence.test
       ? completeRewardStage(occurrence.id, 'breathe') : true);
     void save.then(ok => {
       if (!ok) throw new Error(translate('Could not save ritual progress. Please retry.'));
@@ -524,7 +515,7 @@ export default function Breathe() {
             <ChevronLeft size={headerIconSize} color={C.ink} />
           </TactileRoundButton>
 
-          {/* 5-Bead Glowing Sadhana Round Flow Altar */}
+          {/* Round progress uses the same configuration as the practice timer. */}
           <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5 }]}>
             <TextR style={[s.beadTrackerText, isSmall && { fontSize: 10 }]}>
                {translate("Round")} {currentRound}/{TOTAL_ROUNDS}

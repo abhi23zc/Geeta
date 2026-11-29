@@ -46,6 +46,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SmoothSegmentedTabs } from './smooth-segmented-tabs';
 import { MusicArtwork } from './music-artwork';
+import { formatUserFriendlyPlayerError } from './music-player-error';
 import { downloadTrack } from '@/services/music-downloads';
 import { useMusicDownloads } from '@/services/use-music-downloads';
 import type { SleepTimerOption } from '@/types/music';
@@ -353,7 +354,11 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
 
           {/* Tab 3: Playlist Queue */}
           {tab === 'queue' && (
-            <View style={styles.queueContainer}>
+            <ScrollView
+              style={styles.queueContainer}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator
+            >
               {p.queue.map((t, i) => {
                 const isCurrentInQueue = i === p.queueIndex;
                 const isAvail = t.availability === 'available';
@@ -398,7 +403,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           )}
 
           {/* Track Titles & Metadata */}
@@ -414,7 +419,9 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
           {/* Playback loading is shown only inside the main transport button. */}
           {p.error && (
             <View style={styles.errorBanner} accessibilityRole="alert">
-              <TextR style={styles.errorText}>{p.error}</TextR>
+              <TextR style={styles.errorText}>
+                {formatUserFriendlyPlayerError(p.error, language)}
+              </TextR>
               <Pressable
                 onPress={() => run(p.retry)}
                 style={styles.retryBtn}
@@ -1021,10 +1028,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   queueContainer: {
-    maxHeight: 290,
+    height: 290,
+    flexGrow: 0,
     marginBottom: 12,
   },
   queueRow: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,

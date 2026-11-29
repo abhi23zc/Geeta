@@ -3,12 +3,14 @@ import { advanceListening, type ListeningSample } from './ritual-checkpoint.ts';
 
 export type PlaybackState = 'loading' | 'ready' | 'playing' | 'paused' | 'retrying' | 'finished' | 'unavailable';
 export type PlaybackStatus = { currentTime: number; duration: number; playing: boolean; isLoaded: boolean; isBuffering: boolean; didJustFinish: boolean; error?: string | null };
-export type PlaybackView = { state: PlaybackState; positionMs: number; throughMs: number; readingAvailable: boolean; preparing: boolean; reason: string };
+export type PlaybackView = { state: PlaybackState; positionMs: number; throughMs: number; playbackFinished: boolean; durationMs: number; readingAvailable: boolean; preparing: boolean; reason: string };
 type Recording = { narration: GitaNarration; release: () => void };
 type Options = {
   narration?: GitaNarration;
   positionMs?: number;
   throughMs?: number;
+  playbackFinished?: boolean;
+  durationMs?: number;
   readingAvailable?: boolean;
   initiallyPaused?: boolean;
   eligible: () => boolean;
@@ -25,12 +27,14 @@ type Options = {
 export function createGitaPlayback(options: Options) {
   let narration = options.narration;
   let view: PlaybackView = { state: narration ? 'loading' : 'unavailable', positionMs: options.positionMs ?? 0,
-    throughMs: options.throughMs ?? narration?.segments[0]?.startMs ?? 0, readingAvailable: !narration || !!options.readingAvailable, preparing: false, reason: '' };
+    throughMs: options.throughMs ?? 0, playbackFinished: !!options.playbackFinished, durationMs: options.durationMs ?? 0,
+    readingAvailable: !narration || !!options.readingAvailable, preparing: false, reason: '' };
   let generation = 0, intent = false, boundaryHandled = false, seeking = false, preparing = false, disposed = false;
   let sample: ListeningSample | null = null, release: (() => void) | undefined;
   let readyWait: { resolve: () => void; reject: () => void } | undefined;
   const now = options.now ?? Date.now;
   let movement = now(), visible = false, observed = '', wasLoaded = false;
+  let started = false, advanced = false, commandPosition = view.positionMs;
   const diagnostic = (event: string) => {
     try { options.diagnostic?.(event, generation, view.state); }
     catch { /* Development logging must never interrupt playback or teardown. */ }
@@ -51,7 +55,7 @@ export function createGitaPlayback(options: Options) {
     publish({ state: 'unavailable', readingAvailable: true, reason }); safePause();
   };
   const invalidate = () => {
-    generation++; intent = false; sample = null; seeking = false;
+    generation++; intent = false; sample = null; seeking = false; started = false; advanced = false;
     readyWait?.reject(); readyWait = undefined;
   };
   const cancel = () => {
@@ -68,15 +72,16 @@ export function createGitaPlayback(options: Options) {
     const command = ++generation;
     readyWait?.reject(); readyWait = undefined;
     diagnostic(restart ? 'replay' : 'play');
-    intent = true; movement = now(); sample = null; seeking = true; boundaryHandled = false;
+    intent = true; movement = now(); sample = null; seeking = true; boundaryHandled = false; started = false; advanced = false;
     publish({ state: 'loading' });
     try {
       await waitReady();
       if (!valid(command)) return;
-      const position = restart ? narration.segments[0]?.startMs ?? 0 : view.positionMs;
+      const atEnd = view.durationMs > 0 && view.positionMs >= view.durationMs;
+      const position = restart || atEnd ? 0 : view.positionMs;
       await options.player.seekTo(position / 1000);
       if (!valid(command)) return;
-      seeking = false; sample = null; publish({ positionMs: position, state: 'playing' });
+      seeking = false; sample = null; commandPosition = position; publish({ positionMs: position, state: 'playing' });
       options.player.play();
     } catch { if (valid(command)) fail(); }
   };
@@ -99,10 +104,10 @@ export function createGitaPlayback(options: Options) {
       options.player.replace(narration.audioSource);
       await waitReady();
       if (!valid(command)) return;
-      const position = narration.segments[0]?.startMs ?? 0;
+      const position = 0;
       await options.player.seekTo(position / 1000);
       if (!valid(command)) return;
-      seeking = false; sample = null; publish({ positionMs: position, state: 'playing', reason: '' });
+      seeking = false; sample = null; commandPosition = position; publish({ positionMs: position, state: 'playing', reason: '' });
       options.player.play();
     } catch (error) {
       if (valid(command)) {
@@ -127,28 +132,27 @@ export function createGitaPlayback(options: Options) {
     }
     if (!options.eligible()) { sample = null; return; }
     if (status.error && view.state !== 'unavailable') { fail(); return; }
-    const end = narration.completionMs;
-    if (status.isLoaded && status.duration > 0 && status.duration * 1000 < end - 150) {
-      publish({ readingAvailable: true, reason: 'This recording ends before the reviewed boundary. You can complete by reading.' });
+    if (status.isLoaded && Number.isFinite(status.duration) && status.duration > 0) {
+      const durationMs = Math.max(1, Math.round(status.duration * 1000));
+      publish({ durationMs, positionMs: Math.min(view.positionMs, durationMs), throughMs: Math.min(view.throughMs, durationMs) });
     }
     if (seeking || preparing || boundaryHandled || !intent) return;
+    if (!Number.isFinite(status.currentTime)) return;
+    const end = view.durationMs || Number.MAX_SAFE_INTEGER;
     const position = Math.min(end, Math.max(0, Math.round(status.currentTime * 1000)));
+    if (status.playing && !status.isBuffering && !status.didJustFinish) started = true;
+    if (started && position > commandPosition) advanced = true;
     const next = { positionMs: position, now: now(), playing: status.playing && !status.isBuffering, visible: true };
     if (position !== view.positionMs) movement = next.now;
     const through = advanceListening(view.throughMs, sample, next, end);
     sample = next;
     publish({ positionMs: position, throughMs: through, state: status.playing ? 'playing' : view.state });
-    if (position >= end || status.didJustFinish) {
-      // Latch before pause/seek can synchronously publish another status event.
+    if (status.didJustFinish && status.isLoaded && !status.isBuffering && started && advanced && view.durationMs > 0) {
+      // Latch before pause can synchronously publish another status event.
       boundaryHandled = true; intent = false; sample = null;
-      publish({ state: 'finished', ...(through < end ? { readingAvailable: true,
-        reason: 'Listening could not be verified to the reviewed boundary. You can complete by reading.' } : {}) });
+      publish({ state: 'finished', playbackFinished: true, reason: '' });
       diagnostic('boundary'); safePause();
-      if (position >= end) {
-        const command = generation;
-        try { void options.player.seekTo(end / 1000).catch(() => { if (valid(command)) fail(); }); } catch { if (valid(command)) fail(); }
-      }
-    } else if (!status.playing && !status.isBuffering && status.isLoaded && view.state === 'playing') {
+    } else if (started && !status.playing && !status.isBuffering && status.isLoaded && view.state === 'playing') {
       // An interruption is a pause, not a natural end or audio failure.
       intent = false; sample = null; publish({ state: 'paused' });
     }
@@ -173,6 +177,29 @@ export function createGitaPlayback(options: Options) {
       release = undefined;
       ownedRelease?.();
     } };
+}
+
+/** Reject unreliable synchronization while retaining the playable recording. */
+export function validPracticeCues(narration: GitaNarration | undefined, durationMs: number,
+  text: { sanskrit: string; transliteration: string; meaning: string }): boolean {
+  if (!narration || !Number.isFinite(durationMs) || durationMs <= 0 || !Array.isArray(narration.segments) || !narration.segments.length) return false;
+  let end = 0;
+  if (!narration.segments.every(segment => {
+    if (!segment || !['intro', 'sanskrit', 'meaning'].includes(segment.kind) || typeof segment.text !== 'string'
+      || !Number.isFinite(segment.startMs) || !Number.isFinite(segment.endMs)
+      || segment.startMs < end || segment.endMs <= segment.startMs || segment.endMs > durationMs) return false;
+    end = segment.endMs; return true;
+  })) return false;
+  return alignedCues(text.sanskrit, narration.segments.filter(s => s.kind === 'sanskrit'), text.transliteration)
+    && !!text.meaning.trim() && alignedCues(text.meaning, narration.segments.filter(s => s.kind === 'meaning'));
+}
+
+export function automaticGitaTab(manual: boolean, finished: boolean, playing: boolean,
+  cuesValid: boolean, positionMs: number, meaningStart?: number): 'shloka' | 'meaning' | null {
+  if (manual) return null;
+  if (finished) return 'meaning';
+  if (!playing || !cuesValid || meaningStart === undefined) return null;
+  return positionMs >= meaningStart ? 'meaning' : 'shloka';
 }
 
 /** Cue text must cover the entire frozen block; transliteration also needs one cue per line. */

@@ -17,7 +17,7 @@ export type GitaNarration = {
   audioSource: number | { uri: string };
   assetId?: string;
   asset?: AudioAsset;
-  /** The last reviewed spoken phrase. Playback stops here to avoid unreviewed file tails. */
+  /** Publisher's reviewed phrase boundary; playback completion uses the actual file end. */
   completionMs: number;
   segments: readonly GitaNarrationSegment[];
 };

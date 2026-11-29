@@ -6,7 +6,7 @@ import { useLanguage } from "@/i18n/provider";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
 import { getAlarmStartupState } from "@/services/alarm";
 import { Sun } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Animated,
   AppState,
@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   shouldSkipSplash,
+  setStartupOverlayVisible,
   type SplashPolicyParams,
 } from "./animated-splash-policy";
 export { shouldSkipSplash, type SplashPolicyParams };
@@ -59,6 +60,7 @@ export function AnimatedSplashScreen({
   });
 
   const [mounted, setMounted] = useState(!shouldSkip);
+  useLayoutEffect(() => { setStartupOverlayVisible(mounted && !shouldSkip); }, [mounted, shouldSkip]);
   const [fadeAnim] = useState(() => new Animated.Value(1));
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [textAnim] = useState(() => new Animated.Value(0));

@@ -25,6 +25,27 @@
     ],
     "rewrites": [
       {
+        "source": "/api/app-updates",
+        "function": {
+          "functionId": "appUpdatesApi",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/api/admin/app-updates",
+        "function": {
+          "functionId": "appUpdatesApi",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/api/reels/**",
+        "function": {
+          "functionId": "reelsApi",
+          "region": "asia-south1"
+        }
+      },
+      {
         "source": "/api/music/**",
         "function": {
           "functionId": "musicApi",

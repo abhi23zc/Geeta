@@ -73,7 +73,7 @@ export function MusicPlayerProvider({ children }: {
         })().catch(() => undefined).finally(() => { if(alive)setSessionReady(true); });
         return () => { alive = false; adapter.dispose(); };
     }, [adapter]);
-    useEffect(() => { const owner = presentation.active ? 'alarm' : pathname === '/gita' || pathname === '/breathe' || pathname === '/saved' ? 'ritual' : 'none'; adapter.setOwner(owner); }, [adapter, pathname, presentation.active]);
+    useEffect(() => { const owner = presentation.active ? 'alarm' : pathname === '/gita' || pathname === '/breathe' || pathname === '/saved' || pathname === '/reels' ? 'ritual' : 'none'; adapter.setOwner(owner); }, [adapter, pathname, presentation.active]);
     useEffect(() => { let lastEntry: string | null = null; const save = () => { if (!hydrated.current)
         return; repo.current = { ...repo.current, session: adapter.getSnapshot() }; void writeMusicRepository(repo.current).catch(() => undefined); }; let lastTransition = ''; const unsubscribe = adapter.subscribe(() => { const s = adapter.getSnapshot(); if (!s.entryId) acquireCurrentMusic(null); if (s.interruption === 'alarm' || s.interruption === 'ritual')
         setVisible(false); const transition = JSON.stringify([s.state, s.entryId, s.speed, s.repeat, s.shuffle, s.timer]); if (transition === lastTransition)

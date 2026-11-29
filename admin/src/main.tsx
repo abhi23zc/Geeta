@@ -4,12 +4,14 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { connectFirestoreEmulator, collection, doc, getDoc, getDocs, getFirestore, setDoc } from 'firebase/firestore';
 import { connectStorageEmulator, getBlob, getStorage, ref, uploadBytesResumable } from 'firebase/storage';
-import { dateWindow, validDate, parseAlarm, type AudioAsset, type PublishedPractice, type AlarmTone, type AlarmCycle, type AlarmImageCycle } from '../../shared/content';
+import { releaseTitle, releaseLabel, releaseDateLabel, releasePublishedLabel, type ReleaseDescription, dateWindow, validDate, parseAlarm, type AudioAsset, type PublishedPractice, type AlarmTone, type AlarmCycle, type AlarmImageCycle } from '../../shared/content';
 import { checkAudioFile, importPractice } from './practice-import';
 import './style.css';
 const MusicWorkspace = React.lazy(() => import('./music').then(module => ({ default: module.MusicWorkspace })));
+const ReelsWorkspace = React.lazy(() => import('./reels').then(module => ({ default: module.ReelsWorkspace })));
 import { AlarmImagesEditor } from './alarm-images';
 import { AlarmCyclesEditor } from './alarm-cycles';
+import { AppUpdatesWorkspace } from './app-updates';
 import { NotificationsWorkspace } from './notifications';
 const env = import.meta.env;
 const configured = !!env.VITE_FIREBASE_PROJECT_ID;
@@ -20,20 +22,22 @@ const blank = (): string => JSON.stringify({ id: crypto.randomUUID(), revision: 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const initialAlarms = (): AlarmTone[] => ['gita', 'shankh', 'pranayama'].map(key => ({ key: key as AlarmTone['key'], title: key, description: '', revision: crypto.randomUUID(), asset: {} as AudioAsset }));
 function Admin() {
-  const [workspace, setWorkspace] = useState<'content' | 'notifications' | 'music' | 'alarms' | 'images'>('content');
+  const [workspace, setWorkspace] = useState<'content' | 'notifications' | 'music' | 'alarms' | 'images' | 'reels' | 'updates'>('content');
   const [user, setUser] = useState<User | null>(null), [authorized, setAuthorized] = useState(false), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);
   const [start, setStart] = useState(localDate()), [selected, setSelected] = useState(0);
   const [buffers, setBuffers] = useState<string[]>(() => Array.from({ length: 7 }, blank));
   const [assets, setAssets] = useState<(AudioAsset | undefined)[]>(Array(7).fill(undefined));
   const [filenames, setFilenames] = useState<string[]>(Array(7).fill(''));
   const [alarms, setAlarms] = useState<AlarmTone[]>(initialAlarms);
-  const [release, setRelease] = useState<string | null>(null), [releases, setReleases] = useState<string[]>([]), [enabled, setEnabled] = useState(true), [coverage, setCoverage] = useState<string[]>([]);
+  const [release, setRelease] = useState<string | null>(null), [releases, setReleases] = useState<(ReleaseDescription & { id: string })[]>([]), [enabled, setEnabled] = useState(true), [coverage, setCoverage] = useState<string[]>([]);
   const [imageCycle, setImageCycle] = useState<AlarmImageCycle>();
   const [cycles, setCycles] = useState<AlarmCycle[]>([]);
   const [published, setPublished] = useState<Record<string, PublishedPractice>>({});
   const [preview, setPreview] = useState(''), [position, setPosition] = useState(0), [dirty, setDirty] = useState(false);
   const player = useRef<HTMLAudioElement>(null), locked = useRef(false);
   const text = buffers[selected], dates = dateWindow(start), date = dates[selected];
+  const currentRelease = releases.find(item => item.id === release);
+  const historyLabels = releases.map(item => releaseLabel(item));
   let practice: PublishedPractice | undefined, issue = '';
   try { practice = importPractice(text, assets[selected]); } catch (error) { issue = error instanceof Error ? error.message : String(error); }
   const setText = (value: string) => { setBuffers(rows => rows.map((row, i) => i === selected ? value : row)); setDirty(true); };
@@ -45,7 +49,7 @@ function Admin() {
   async function load() {
     if (!db) return;
     const current = (await getDoc(doc(db, 'delivery/current'))).data(); setRelease(current?.releaseId ?? null); setEnabled(current?.enabled !== false);
-    const ids = (await getDocs(collection(db, 'releases'))).docs.map(d => ({ id: d.id, at: d.data().publishedAt })).sort((a,b) => String(b.at).localeCompare(String(a.at))); setReleases(ids.map(d => d.id));
+    const history = (await getDocs(collection(db, 'releases'))).docs.map(d => ({ ...d.data(), id: d.id } as ReleaseDescription & { id: string })).sort((a,b) => String(b.publishedAt ?? '').localeCompare(String(a.publishedAt ?? '')) || a.id.localeCompare(b.id)); setReleases(history);
     const r = current?.releaseId ? (await getDoc(doc(db, `releases/${current.releaseId}`))).data() : undefined;
     setCycles(r?.alarmCycles ?? []); setImageCycle(r?.alarmImageCycle);
     setPublished(r?.schedule ?? {}); setCoverage(dateWindow(localDate(), 14).filter(date => !r?.schedule?.[date]));
@@ -88,11 +92,13 @@ function Admin() {
   if (!configured) return <main><h1>Geeta admin setup</h1><p>Copy .env.example to .env.local and enter the Firebase web app configuration, then restart the admin server.</p></main>;
   if (!user) return <main><h1>Geeta content admin</h1><button disabled={busy} onClick={() => void action(async () => { await signInWithPopup(auth!, new GoogleAuthProvider()); })}>Sign in with Google</button><p>{status}</p></main>;
   if (!authorized) return <main><h1>Admin access required</h1><p>Ask the project operator to assign the admin claim to {user.uid}, then sign in again.</p><button onClick={() => void signOut(auth!)}>Sign out</button></main>;
+  if (workspace === 'updates') return <main><AppUpdatesWorkspace user={user} onBack={() => setWorkspace('content')} /></main>;
+  if (workspace === 'reels') return <main><header><h1>Geeta Reels Studio</h1><button onClick={() => { if (confirm('Leave Reels? Save your draft first to keep edits.')) setWorkspace('content'); }}>Content workspace</button></header><React.Suspense fallback={<p role="status">Loading Reels Studio…</p>}><ReelsWorkspace user={user} /></React.Suspense></main>;
   if (workspace === 'images') return <main><header><h1>Alarm Images</h1></header><AlarmImagesEditor user={user} db={db!} storage={storage!} cycle={imageCycle} release={release} api={api} reload={load} onBack={() => setWorkspace('content')} /></main>;
   if (workspace === 'alarms') return <main><header><h1>Alarm Music Studio</h1></header><AlarmCyclesEditor onBack={() => setWorkspace('content')} user={user} db={db!} storage={storage!} release={release} cycles={cycles} api={api} reload={load} /></main>;
   if (workspace === 'music') return <main><header><h1>Geeta Music Studio</h1><button onClick={() => setWorkspace('content')}>Content workspace</button></header><React.Suspense fallback={<p role="status">Loading Music Studio…</p>}><MusicWorkspace user={user} storage={storage!} /></React.Suspense></main>;
   if (workspace === 'notifications') return <main><header><h1>Geeta Admin Studio</h1><button onClick={() => setWorkspace('content')}>Content workspace</button></header><NotificationsWorkspace user={user} /></main>;
-  return <main><header><div><h1>Geeta content studio</h1><p>Choose a date, paste your teaching, and upload its narration.</p></div><button disabled={busy} onClick={() => { if (!dirty || confirm('Sign out with unsaved changes?')) void signOut(auth!); }}>Sign out</button></header><nav aria-label="Workspaces"><button disabled={busy} onClick={() => setWorkspace('images')}>Alarm images</button><button disabled={busy} onClick={() => setWorkspace('alarms')}>Alarm music cycles</button><button disabled={busy} onClick={() => setWorkspace('music')}>Music workspace</button><button disabled={busy} onClick={() => setWorkspace('notifications')}>Notifications workspace</button></nav><p role="status">{status}</p>
+  return <main><header><div><h1>Geeta content studio</h1><p>Choose a date, paste your teaching, and upload its narration.</p></div><button disabled={busy} onClick={() => { if (!dirty || confirm('Sign out with unsaved changes?')) void signOut(auth!); }}>Sign out</button></header><nav aria-label="Workspaces"><button disabled={busy} onClick={() => { if (!dirty || confirm('Leave unsaved content edits?')) setWorkspace('updates'); }}>App Updates</button><button disabled={busy} onClick={() => setWorkspace('images')}>Alarm images</button><button disabled={busy} onClick={() => setWorkspace('alarms')}>Alarm music cycles</button><button disabled={busy} onClick={() => setWorkspace('music')}>Music workspace</button><button disabled={busy} onClick={() => { if (!dirty || confirm('Leave unsaved content edits?')) setWorkspace('reels'); }}>Reels workspace</button><button disabled={busy} onClick={() => setWorkspace('notifications')}>Notifications workspace</button></nav><p role="status">{status}</p>
     <section><h2>1. Choose the date</h2><label>Calendar starts on<input type="date" disabled={busy} value={start} onChange={e => { if(validDate(e.target.value)) { setStart(e.target.value); setDirty(true); resetPreview(); } }} /></label>
       <nav aria-label="Publication dates">{dates.map((d,i) => <button disabled={busy} key={d} aria-pressed={selected === i} onClick={() => { setSelected(i); resetPreview(); }}>{d}<small>{published[d] ? 'Published' : 'Not published'}</small></button>)}</nav>
       <p>Your content will be published for <strong>{date}</strong>. You can publish one date at a time.</p>
@@ -127,10 +133,10 @@ function Admin() {
         setStart(d.start);setBuffers(rows);setAssets(Array.from({length:7},(_,i)=>d.assets?.[i] ?? undefined));setFilenames(Array.from({length:7},(_,i)=>d.filenames?.[i] ?? ''));setAlarms(d.alarms ?? initialAlarms());setSelected(0);resetPreview();setDirty(false);setStatus('Draft loaded');
       }); }}>Load draft</button>
     </section>
-    <section><h2>Publication coverage</h2><p>{coverage.length ? `Unscheduled in next 14 days: ${coverage.join(', ')}` : 'Next 14 days are covered.'}</p><p>Current release: {release ?? 'None'}</p>
+    <section><h2>Publication coverage</h2><p>{coverage.length ? `Unscheduled in next 14 days: ${coverage.join(', ')}` : 'Next 14 days are covered.'}</p><div className="current-publication"><small>Current publication</small><h3>{currentRelease ? releaseTitle(currentRelease) : release ? 'Published content' : 'No publication yet'}</h3>{currentRelease && <><p>{releaseDateLabel(currentRelease)}</p><p>{releasePublishedLabel(currentRelease)}</p></>}</div>
       <button disabled={busy} onClick={()=>void action(async()=>{await load();setStatus('Publication state reloaded; your editor changes have been kept.');})}>Reload publication state</button>
       <button disabled={busy} onClick={()=>void action(async()=>{await api('delivery',{enabled:!enabled});await load();setStatus(enabled ? 'App refresh paused' : 'App refresh enabled');})}>{enabled ? 'Pause app refresh' : 'Enable app refresh'}</button>
-      <select aria-label="Restore release" defaultValue="" disabled={busy} onChange={e=>{const id=e.target.value;if(id && confirm('Restore this earlier release? Its dates and alarm music will replace the current publication.')) void action(async()=>{await api('restore',{restoreId:id,expectedReleaseId:release});await load();setStatus('Earlier release restored');});e.target.value='';}}><option value="">Restore an earlier release…</option>{releases.map(id=><option key={id}>{id}</option>)}</select>
+      <label htmlFor="restore-release">Restore an earlier publication</label><select id="restore-release" aria-label="Restore release" defaultValue="" disabled={busy} onChange={e=>{const id=e.target.value;if(id && confirm(`Restore “${releaseLabel(releases.find(item => item.id === id) ?? {})}”? Its dates and alarm music will replace the current publication.`)) void action(async()=>{await api('restore',{restoreId:id,expectedReleaseId:release});await load();setStatus('Earlier release restored');});e.target.value='';}}><option value="">Restore an earlier release…</option>{releases.map((item,index)=><option key={item.id} value={item.id}>{historyLabels[index]}{historyLabels.filter(label => label === historyLabels[index]).length > 1 ? ` · Version ${historyLabels.slice(index).filter(label => label === historyLabels[index]).length}` : ''}{item.id === release ? ' (Current)' : ''}</option>)}</select>
     </section>
     <details><summary>Alarm music and seven-day batch publication</summary><section><h2>Alarm music</h2><p>Single-date publication keeps the currently published alarm music. Use batch publication below when replacing alarm music.</p>{alarms.map((alarm,i)=><div key={alarm.key}><h3>{alarm.key}</h3><label>Title<input disabled={busy} value={alarm.title} onChange={e=>{setAlarms(rows=>rows.map((a,j)=>i===j ? {...a,title:e.target.value,revision:crypto.randomUUID()} : a));setDirty(true);}} /></label><label>Description<input disabled={busy} value={alarm.description} onChange={e=>{setAlarms(rows=>rows.map((a,j)=>i===j ? {...a,description:e.target.value,revision:crypto.randomUUID()} : a));setDirty(true);}} /></label><input aria-label={`Upload ${alarm.key} alarm`} type="file" accept=".mp3,.m4a" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f) void action(()=>upload(f,'alarm',i));e.target.value='';}} /><p>{alarm.asset.sha256 ? 'Verified audio available' : 'Audio required'}</p></div>)}</section>
       <section><h2>Publish all seven dates and alarm music</h2>{dates.map((d,i)=>{let label='Needs content and audio';try{label=importPractice(buffers[i],assets[i]).theme;}catch{}return <p key={d}>{d} · {label}</p>;})}

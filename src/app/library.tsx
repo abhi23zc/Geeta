@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AudioSpectrumVisualizer } from "@/components/audio-spectrum-visualizer";
 import { MusicArtwork } from "@/components/music/music-artwork";
+import { formatUserFriendlyCatalogError } from "@/components/music/music-player-error";
 import { Sacred3DTexture } from "@/components/music/sacred-3d-texture";
 import { SmoothSegmentedTabs } from "@/components/music/smooth-segmented-tabs";
 import { TactilePressable } from "@/components/music/tactile-pressable";
@@ -65,7 +66,6 @@ function BundledLibraryLayout() {
   const { text: translateText, language } = useLanguage();
   const {
     currentTrack,
-    error: playerError,
     isPlaying,
     activateTrack,
     playPlaylist,
@@ -204,19 +204,10 @@ function BundledLibraryLayout() {
               <View style={styles.alertBanner} accessibilityRole="alert">
                 <Flame size={14} color={C.primary} />
                 <TextR style={styles.alertText}>
-                  {translateText("Music catalog unavailable")} · {catalogError}
+                  {formatUserFriendlyCatalogError(catalogError, language)}
                 </TextR>
               </View>
             )}
-            {!!playerError && (
-              <View style={styles.alertBanner} accessibilityRole="alert">
-                <Flame size={14} color={C.primary} />
-                <TextR style={styles.alertText}>
-                  {translateText(playerError)}
-                </TextR>
-              </View>
-            )}
-
             {/* Illuminated Glass Search Bar */}
             <View style={styles.searchBarWrap}>
               <View style={styles.searchIconCircle}>
@@ -228,6 +219,8 @@ function BundledLibraryLayout() {
                 )}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                multiline={false}
+                numberOfLines={1}
                 placeholder={translateText(
                   "Search ragas, mantras, shlokas, deities...",
                 )}
@@ -539,32 +532,28 @@ function BundledLibraryLayout() {
                               iconSize={32}
                             />
                             {/* Track count pill */}
-                            <View style={styles.playlistBadgePill}>
-                              <TextR style={styles.playlistBadgeText}>
-                                {
-                                  pl.trackIds.filter((id) =>
-                                    SACRED_TRACKS.some(
-                                      (t) =>
-                                        t.id === id &&
-                                        t.availability === "available",
-                                    ),
-                                  ).length
-                                }{" "}
-                                {translateText("available")}
-                                {"\n"}
-                                {
-                                  pl.trackIds.filter(
-                                    (id) =>
-                                      !SACRED_TRACKS.some(
-                                        (t) =>
-                                          t.id === id &&
-                                          t.availability === "available",
-                                      ),
-                                  ).length
-                                }{" "}
-                                {translateText("Coming soon")}
-                              </TextR>
-                            </View>
+                            {(() => {
+                              const availableCount = pl.trackIds.filter((id) =>
+                                SACRED_TRACKS.some(
+                                  (t) =>
+                                    t.id === id &&
+                                    t.availability === "available",
+                                ),
+                              ).length;
+                              const soonCount =
+                                pl.trackIds.length - availableCount;
+                              const badgeText =
+                                soonCount > 0
+                                  ? `${availableCount} ${translateText("available")} · ${soonCount} ${translateText("soon")}`
+                                  : `${availableCount} ${availableCount === 1 ? translateText("track") : translateText("tracks")}`;
+                              return (
+                                <View style={styles.playlistBadgePill}>
+                                  <TextR style={styles.playlistBadgeText}>
+                                    {badgeText}
+                                  </TextR>
+                                </View>
+                              );
+                            })()}
 
                             {/* Floating Play Overlay Badge */}
                             <Pressable
@@ -609,7 +598,7 @@ function BundledLibraryLayout() {
                             <TextR
                               serif
                               style={styles.playlistTitle}
-                              numberOfLines={1}
+                              numberOfLines={2}
                             >
                               {pl.title}
                             </TextR>
@@ -617,7 +606,23 @@ function BundledLibraryLayout() {
                               style={styles.playlistSubtitle}
                               numberOfLines={2}
                             >
-                              {pl.subtitle || pl.description}
+                              {pl.subtitle ||
+                                pl.description ||
+                                (pl.id.includes("flute")
+                                  ? language === "hi"
+                                    ? "शांतिमय प्रातः बांसुरी"
+                                    : "Peaceful Morning Flute"
+                                  : pl.id.includes("mantra")
+                                    ? language === "hi"
+                                      ? "पवित्र वैदिक मंत्र और जाप"
+                                      : "Vedic Mantras & Sacred Jaap"
+                                    : pl.id.includes("gita")
+                                      ? language === "hi"
+                                        ? "भगवद्गीता चिंतन"
+                                        : "Sacred Gita Contemplation"
+                                      : language === "hi"
+                                        ? "पवित्र आध्यात्मिक संग्रह"
+                                        : "Sacred Contemplation")}
                             </TextR>
                           </View>
                         </TactilePressable>

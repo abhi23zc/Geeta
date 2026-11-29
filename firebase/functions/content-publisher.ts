@@ -1,3 +1,4 @@
+import { teachingTitle } from '../../shared/content';
 import type { Firestore } from 'firebase-admin/firestore';
 import type { Bucket } from '@google-cloud/storage';
 import { createHash, randomUUID } from 'node:crypto';
@@ -58,7 +59,7 @@ export async function publishDay(db: Firestore, storage: Bucket, actor: string, 
   if (keys.length > 60) for (const date of keys.slice(0, keys.length - 60)) delete schedule[date];
   if (!schedule[input.date]) throw new Error('This date is outside the retained publication schedule');
   const releaseId = randomUUID(), publishedAt = new Date().toISOString();
-  const release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule, alarms, ...(previous?.alarmImageCycle ? { alarmImageCycle: previous.alarmImageCycle } : {}), ...(previous?.alarmCycles ? { alarmCycles: previous.alarmCycles } : {}), actor };
+  const release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule, alarms, publication: { kind: 'teaching', title: teachingTitle(practice), dates: [input.date] }, ...(previous?.alarmImageCycle ? { alarmImageCycle: previous.alarmImageCycle } : {}), ...(previous?.alarmCycles ? { alarmCycles: previous.alarmCycles } : {}), actor };
   if (Buffer.byteLength(JSON.stringify(release)) > 900000) throw new Error('Release is too large; reduce text and timings');
   await db.runTransaction(async transaction => {
     const ref = db.doc('delivery/current'), latest = await transaction.get(ref);
@@ -81,7 +82,7 @@ export async function publishAlarmCycle(db: Firestore, storage: Bucket, actor: s
   // Keep a usable single-track catalogue for older app versions and first-time installations.
   const alarms = [...(previous?.alarms ?? []).filter((a: AlarmTone) => a.key !== cycle.key), { key: cycle.key, revision: cycle.revision, title: cycle.tracks[0].title, description: 'Repeating alarm music', asset: cycle.tracks[0].asset }];
   const releaseId = randomUUID(), publishedAt = new Date().toISOString();
-  const release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule: previous?.schedule ?? {}, alarms, alarmCycles, ...(previous?.alarmImageCycle ? { alarmImageCycle: previous.alarmImageCycle } : {}), actor };
+  const release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule: previous?.schedule ?? {}, publication: { kind: 'alarm-music', title: `Alarm music · ${cycle.tracks[0].title}`, dates: [cycle.startDate] }, alarms, alarmCycles, ...(previous?.alarmImageCycle ? { alarmImageCycle: previous.alarmImageCycle } : {}), actor };
   if (Buffer.byteLength(JSON.stringify(release)) > 900000) throw new Error('Release is too large');
   await db.runTransaction(async transaction => {
     const ref = db.doc('delivery/current'), latest = await transaction.get(ref);
@@ -123,7 +124,7 @@ export async function publishAlarmImages(db: Firestore, storage: Bucket, actor: 
     return verified;
   }));
   const releaseId = randomUUID(), publishedAt = new Date().toISOString();
-  const release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule: previous?.schedule ?? {}, alarms: previous?.alarms ?? [], alarmCycles: previous?.alarmCycles ?? [], alarmImageCycle: cycle, actor };
+  const release = { schemaVersion: 1, releaseId, publishedAt, enabled: true, locale: 'hi-IN', schedule: previous?.schedule ?? {}, alarms: previous?.alarms ?? [], alarmCycles: previous?.alarmCycles ?? [], alarmImageCycle: cycle, publication: { kind: 'alarm-images', title: 'Alarm images updated', dates: [cycle.startDate] }, actor };
   if (Buffer.byteLength(JSON.stringify(release)) > 900000) throw new Error('Release is too large');
   await db.runTransaction(async transaction => {
     const ref = db.doc('delivery/current'), latest = await transaction.get(ref);

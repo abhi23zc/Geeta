@@ -11,7 +11,7 @@ import { confirmAction } from '@/features/quiz/actions';
 import { createRitualRouteRestoration } from '@/navigation/ritual-route-restoration';
 import { getAlarmPresentationState } from '@/services/alarm';
 
-const deferrable = new Set(['today', 'progress', 'quiz', 'saved', 'downloads', 'language', 'jaap']);
+const deferrable = new Set(['today', 'progress', 'quiz', 'saved', 'downloads', 'language', 'jaap', 'reels']);
 export function OnboardingGate({ children }: PropsWithChildren) {
   const navigation = useNavigation(), route = useRoute();
   const focused = useIsFocused();

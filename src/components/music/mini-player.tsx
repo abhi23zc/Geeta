@@ -24,8 +24,8 @@ import { AudioSpectrumVisualizer } from '@/components/audio-spectrum-visualizer'
 const TAB_ROUTES = new Set([
   '/',
   '/index',
-  '/today',
   '/library',
+  '/reels',
   '/quiz',
   '/quiz/index',
   '/progress',
@@ -41,7 +41,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
   if (
     !p.currentTrack ||
     path.startsWith('/alarm') ||
-    ['/gita', '/breathe', '/saved'].includes(path)
+    ['/gita', '/breathe', '/saved', '/reels'].includes(path)
   ) {
     return null;
   }

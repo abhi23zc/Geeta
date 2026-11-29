@@ -1,5 +1,4 @@
 import { JaapHomeCard } from '@/features/jaap/home-card';
-import { MusicHomeGateway } from '@/components/music/music-home-gateway';
 import { StorageRecoveryNotice } from '@/components/storage-recovery-notice';
 import { useGrowthFocusTarget } from '@/features/progress/tree/focus-target';
 import { useLanguage } from '@/i18n/provider';
@@ -418,8 +417,6 @@ export default function Home() {
       </Pressable>
 
       <JaapHomeCard />
-
-      <MusicHomeGateway />
 
       {/* Quick Access Devotional Action Grid */}
       <View style={s.gatewaysSection}>

@@ -1,0 +1,1048 @@
+import { subscribeUpdateGate, updateGateVisible } from '@/features/app-updates/visibility';
+import {
+  startupOverlaySnapshot,
+  subscribeStartupOverlay,
+} from "@/components/animated-splash-policy";
+import { TextR, useDockHeight } from "@/components/ritual-ui";
+import { ActiveReelPlayer } from "@/features/reels/active-player";
+import { ReelsPager, type ReelsPagerHandle } from "@/features/reels/pager";
+import {
+  hydrateReels,
+  saveReelsCheckpoint,
+  reelsSnapshot,
+  refreshReels,
+  subscribeReels,
+  toggleSavedReel,
+} from "@/features/reels/repository";
+import type { YouTubePlayerHandle } from "@/features/reels/youtube-player";
+import { useLanguage } from "@/i18n/provider";
+import { useAlarmPresentation } from "@/navigation/alarm-presentation";
+import { useMusicPlayer } from "@/state/music-player-store";
+import * as Haptics from "expo-haptics";
+import { useFocusEffect, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  ArrowLeft,
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Play,
+  RotateCw,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react-native";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, {
+  Defs,
+  Rect,
+  Stop,
+  LinearGradient as SvgLinearGradient,
+} from "react-native-svg";
+import {
+  checkpointFor,
+  resolveReelsCheckpoint,
+  type ReelsCheckpoint,
+} from "@/features/reels/checkpoint";
+import { ReelShareCard } from "@/features/reels/share-card";
+import { useReelShare } from "@/features/reels/use-reel-share";
+
+export default function ReelsScreen() {
+  const router = useRouter(),
+    insets = useSafeAreaInsets(),
+    { text: t } = useLanguage();
+
+  const { catalog, saved, ready, loading, error, checkpoint, checkpointError } =
+    useSyncExternalStore(
+    subscribeReels,
+    reelsSnapshot,
+    reelsSnapshot,
+  );
+
+  const { adapter, closeFullPlayer } = useMusicPlayer(false),
+    closePlayer = useRef(closeFullPlayer);
+
+  useEffect(() => {
+    closePlayer.current = closeFullPlayer;
+  }, [closeFullPlayer]);
+
+  const alarm = useAlarmPresentation(),
+    pager = useRef<ReelsPagerHandle>(null),
+    player = useRef<YouTubePlayerHandle>(null);
+
+  const updateCovered = useSyncExternalStore(subscribeUpdateGate, updateGateVisible, updateGateVisible);
+  const startupCovered = useSyncExternalStore(
+    subscribeStartupOverlay,
+    startupOverlaySnapshot,
+    startupOverlaySnapshot,
+  );
+
+  const [focused, setFocused] = useState(false),
+    [foreground, setForeground] = useState(AppState.currentState === "active");
+  const [moving, setMoving] = useState(false),
+    [selection, setSelection] = useState<ReelsCheckpoint | null>(null),
+    [attempt, setAttempt] = useState(0);
+  const [playback, setPlayback] = useState({ id: "", status: "loading" }),
+    [failure, setFailure] = useState("");
+  const [showCategories, setShowCategories] = useState(false);
+  const [sharePaused, setSharePaused] = useState(false);
+
+  const restored = useRef(false);
+  const entryActive = useRef(false);
+  const livePager = useRef("");
+  const resolved =
+    ready && selection ? resolveReelsCheckpoint(catalog, saved, selection) : null;
+  const reels = resolved?.reels ?? [];
+  const index = resolved?.checkpoint.index ?? 0;
+  const current = reels[index];
+  const category = resolved?.checkpoint.feed ?? "all";
+  const savedOnly = category === "saved";
+  const completed = resolved?.checkpoint.completed ?? false;
+
+  const eligible =
+    focused && foreground && !alarm.active && !moving && !startupCovered && !updateCovered;
+  const sharing = useReelShare(`${current?.id}:${current?.videoId}:${category}`, focused && foreground && !alarm.active);
+  const { cancel: cancelShare } = sharing;
+  const playbackKey = `${current?.id}_${current?.videoId}_${attempt}`;
+  const status = completed
+    ? "ended"
+    : sharePaused ? "paused"
+    : playback.id === playbackKey ? playback.status : "loading";
+  const livePlayback = useRef("");
+  useLayoutEffect(() => {
+    livePlayback.current = eligible && !completed && !sharePaused ? playbackKey : "";
+    return () => {
+      livePlayback.current = "";
+    };
+  }, [eligible, completed, playbackKey, sharePaused]);
+
+  useEffect(() => {
+    if (!focused || !ready) return;
+    const next = resolveReelsCheckpoint(
+      catalog, saved, restored.current ? selection : checkpoint,
+    );
+    if (!next) return;
+    if (
+      !restored.current ||
+      JSON.stringify(next.checkpoint) !== JSON.stringify(selection)
+    ) {
+      restored.current = true;
+      setSelection(next.checkpoint);
+      void saveReelsCheckpoint(next.checkpoint);
+    }
+  }, [focused, ready, catalog, saved, selection, checkpoint]);
+
+  const setStatus = (value: string) =>
+    setPlayback({
+      id: `${current?.id}_${current?.videoId}_${attempt}`,
+      status: value,
+    });
+
+  const sequence = `${category}:${reels.map((r) => `${r.id}:${r.videoId}`).join("|")}`;
+  useLayoutEffect(() => {
+    livePager.current = sequence;
+    return () => {
+      livePager.current = "";
+    };
+  }, [sequence]);
+
+  useFocusEffect(
+    useCallback(() => {
+      entryActive.current = true;
+      restored.current = false;
+      setPlayback({ id: "", status: "loading" });
+      setSelection(null);
+      setMoving(false);
+      setFocused(true);
+      adapter.pause();
+      closePlayer.current();
+      void hydrateReels();
+      void refreshReels();
+      return () => {
+        cancelShare();
+        entryActive.current = false;
+        livePager.current = "";
+        livePlayback.current = "";
+        player.current?.pause();
+        setFocused(false);
+      };
+    }, [adapter, cancelShare]),
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        cancelShare();
+        livePlayback.current = "";
+        player.current?.pause();
+      }
+      setForeground(state === "active");
+      if (state === "active") void refreshReels();
+    });
+    return () => sub.remove();
+  }, [cancelShare]);
+
+  useEffect(() => {
+    if (alarm.active) {
+      cancelShare();
+      livePlayback.current = "";
+      player.current?.pause();
+    }
+  }, [alarm.active, cancelShare]);
+
+  function select(next: number) {
+    if (next < 0 || next >= reels.length || next === index) return;
+    cancelShare();
+    livePlayback.current = "";
+    player.current?.pause();
+    setMoving(true);
+    pager.current?.select(next);
+  }
+
+  function commit(next: ReelsCheckpoint) {
+    setSelection(next);
+    void saveReelsCheckpoint(next);
+  }
+
+  function filter(next: string, onlySaved: boolean) {
+    const feed = onlySaved ? "saved" : next;
+    const first = catalog.reels.find(r =>
+      feed === "all" || (feed === "saved" ? saved.includes(r.id) : r.categoryId === feed),
+    );
+    const target = first && resolveReelsCheckpoint(
+      catalog, saved, checkpointFor(first, 0, feed),
+    );
+    const fallback = target ?? resolveReelsCheckpoint(catalog, saved, null);
+    if (!fallback || fallback.checkpoint.feed === category) return;
+    cancelShare();
+    livePlayback.current = "";
+    livePager.current = "";
+    player.current?.pause();
+    commit(fallback.checkpoint);
+    setMoving(false);
+  }
+
+  const activeCategoryTitle = savedOnly
+    ? t("Saved")
+    : category === "all"
+      ? t("All")
+      : (catalog.categories.find((c) => c.id === category)?.title ?? t("All"));
+
+  const isSaved = current ? saved.includes(current.id) : false;
+  const dockHeight = useDockHeight();
+  const bottomInset = Math.max(
+    insets.bottom + dockHeight + 14,
+    dockHeight + 22,
+  );
+  const topScrimHeight = Math.max(insets.top + 75, 110);
+  const bottomScrimHeight = Math.max(bottomInset + 160, 260);
+
+  return (
+    <View style={s.screen}>
+      <StatusBar style="light" />
+      {sharing.request && <ReelShareCard key={sharing.request.token} request={sharing.request}
+        onReady={uri => void sharing.ready(sharing.request!.token, uri)}
+        onError={() => sharing.failed(sharing.request!.token)} /> }
+
+      {!ready || (catalog.reels.length > 0 && !selection) || (loading && !current) ? (
+        <View style={s.empty}>
+          <ActivityIndicator color="#f8ab6e" size="large" />
+          <TextR style={s.dim}>{t("Loading Reels…")}</TextR>
+        </View>
+      ) : !current ? (
+        <View style={s.empty}>
+          <Bookmark size={42} color="#b79073" />
+          <TextR style={s.heading}>
+            {t(savedOnly ? "No saved reels yet" : "No reels available yet")}
+          </TextR>
+          <TextR style={s.dim}>
+            {t(
+              savedOnly
+                ? "Bookmark a reel to find it here."
+                : "Come back soon for more wisdom.",
+            )}
+          </TextR>
+          {checkpointError && <TextR style={s.errorNotice}>{t(checkpointError)}</TextR>}
+          {checkpointError && <TextR style={s.errorNotice}>{t(checkpointError)}</TextR>}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Retry")}
+            onPress={() => void refreshReels()}
+            style={s.emptyRetryBtn}
+          >
+            <RotateCw size={18} color="#16110e" />
+            <TextR style={s.emptyRetryText}>{t("Retry")}</TextR>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          {/* Main Full-Screen Vertical Pager */}
+          <ReelsPager
+            ref={pager}
+            key={sequence}
+            count={reels.length}
+            initialIndex={index}
+            onMoving={(value) => {
+              if (!entryActive.current || livePager.current !== sequence) return;
+              if (value) {
+                cancelShare();
+                livePlayback.current = "";
+                player.current?.pause();
+              }
+              setMoving(value);
+            }}
+            onSelect={(next) => {
+              if (!entryActive.current || livePager.current !== sequence || !reels[next]) return;
+              if (next !== index) {
+                livePlayback.current = "";
+                player.current?.pause();
+                commit(checkpointFor(reels[next], next, category));
+              }
+            }}
+            renderPage={(i) => {
+              const reelItem = reels[i];
+              const isActive = i === index;
+              return (
+                <View style={s.pageContainer}>
+                  {/* Poster thumbnail always rendered in background */}
+                  <Image
+                    accessibilityLabel={reelItem.youtube.title}
+                    source={{ uri: reelItem.youtube.thumbnail }}
+                    style={StyleSheet.absoluteFill}
+                    resizeMode="cover"
+                  />
+                  <View
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: "rgba(0,0,0,0.22)" },
+                    ]}
+                  />
+
+                  {/* Active YouTube Player */}
+                  {isActive && eligible && !completed ? (
+                    <View style={StyleSheet.absoluteFill}>
+                      <ActiveReelPlayer
+                        key={`${current.id}_${current.videoId}_${attempt}`}
+                        ref={player}
+                        videoId={current.videoId}
+                        paused={sharePaused}
+                        onEvent={(event) => {
+                          if (livePlayback.current !== playbackKey) return;
+                          if (event.type === "ended") {
+                            livePlayback.current = "";
+                            if (index < reels.length - 1) {
+                              // Remember the successor before starting the advance animation.
+                              commit(checkpointFor(reels[index + 1], index + 1, category));
+                              select(index + 1);
+                            } else {
+                              commit(checkpointFor(current, index, category, true));
+                              setStatus("ended");
+                            }
+                          } else if (event.type === "error") {
+                            setStatus("error");
+                            setFailure(
+                              t(
+                                [100, 101, 150].includes(event.code ?? 0)
+                                  ? "This video is unavailable in the embedded player. Swipe to continue."
+                                  : "Video could not load. Check your connection and retry.",
+                              ),
+                            );
+                          } else if (event.type === "blocked")
+                            setStatus("blocked");
+                          else if (event.type === "playing")
+                            setStatus("playing");
+                          else if (event.type === "paused") setStatus("paused");
+                          else if (event.type === "ready") setStatus("loading");
+                        }}
+                      />
+                    </View>
+                  ) : null}
+
+                  {/* Poster overlay while video buffers so user never sees a black box */}
+                  {isActive && status === "loading" && (
+                    <View
+                      style={[StyleSheet.absoluteFill, s.bufferingOverlay]}
+                      pointerEvents="none"
+                    >
+                      <Image
+                        accessibilityLabel={reelItem.youtube.title}
+                        source={{ uri: reelItem.youtube.thumbnail }}
+                        style={StyleSheet.absoluteFill}
+                        resizeMode="cover"
+                      />
+                      <View
+                        style={[
+                          StyleSheet.absoluteFill,
+                          { backgroundColor: "rgba(0,0,0,0.38)" },
+                        ]}
+                      />
+                      <View style={s.centerSpinnerBox}>
+                        <ActivityIndicator color="#ffb36d" size="large" />
+                      </View>
+                    </View>
+                  )}
+                </View>
+              );
+            }}
+          />
+
+          {/* Top Gradient Scrim for Header Readability */}
+          <View
+            style={[s.topScrimContainer, { height: topScrimHeight }]}
+            pointerEvents="none"
+          >
+            <Svg height="100%" width="100%">
+              <Defs>
+                <SvgLinearGradient
+                  id="topScrimGrad"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <Stop offset="0%" stopColor="#000" stopOpacity="0.75" />
+                  <Stop offset="65%" stopColor="#000" stopOpacity="0.25" />
+                  <Stop offset="100%" stopColor="#000" stopOpacity="0" />
+                </SvgLinearGradient>
+              </Defs>
+              <Rect
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                fill="url(#topScrimGrad)"
+              />
+            </Svg>
+          </View>
+
+          {/* Bottom Gradient Scrim for Content Readability */}
+          <View
+            style={[s.bottomScrimContainer, { height: bottomScrimHeight }]}
+            pointerEvents="none"
+          >
+            <Svg height="100%" width="100%">
+              <Defs>
+                <SvgLinearGradient
+                  id="bottomScrimGrad"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <Stop offset="0%" stopColor="#000" stopOpacity="0" />
+                  <Stop offset="40%" stopColor="#000" stopOpacity="0.45" />
+                  <Stop offset="100%" stopColor="#000" stopOpacity="0.94" />
+                </SvgLinearGradient>
+              </Defs>
+              <Rect
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                fill="url(#bottomScrimGrad)"
+              />
+            </Svg>
+          </View>
+
+          {/* Floating Top Bar */}
+          <View
+            style={[s.floatingTopBar, { top: insets.top + 8 }]}
+            pointerEvents="box-none"
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Back")}
+              onPress={() => {
+                player.current?.pause();
+                if (router.canGoBack()) router.back();
+                else router.replace("/");
+              }}
+              style={s.topIconButton}
+            >
+              <ArrowLeft size={21} color="#fff" />
+            </Pressable>
+
+            {/* Category Selector Pill */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Select Category")}
+              onPress={() => {
+                void Haptics.impactAsync(
+                  Haptics.ImpactFeedbackStyle.Light,
+                ).catch(() => undefined);
+                setShowCategories(true);
+              }}
+              style={s.categoryPill}
+            >
+              <SlidersHorizontal size={13} color="#ffb36d" />
+              <TextR numberOfLines={1} style={s.categoryPillText}>
+                {activeCategoryTitle}
+              </TextR>
+              <ChevronDown size={13} color="#ffb36d" />
+            </Pressable>
+
+            {/* Sync Indicator or Symmetry Spacer (Counter hidden) */}
+            {loading ? (
+              <View style={s.topIconButton}>
+                <ActivityIndicator color="#ffb36d" size="small" />
+              </View>
+            ) : (
+              <View style={{ width: 42, height: 42 }} />
+            )}
+          </View>
+
+          {/* Right-Hand Floating Action Rail (Reference Style) */}
+          <View
+            style={[s.floatingRightRail, { bottom: bottomInset }]}
+            pointerEvents="box-none"
+          >
+            {/* Category Button */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Categories")}
+              onPress={() => {
+                void Haptics.impactAsync(
+                  Haptics.ImpactFeedbackStyle.Light,
+                ).catch(() => undefined);
+                setShowCategories(true);
+              }}
+              style={s.sideAction}
+            >
+              <View style={s.sideIconCircle}>
+                <SlidersHorizontal size={20} color="#ffb36d" />
+              </View>
+              <TextR style={s.sideActionLabel}>{t("Category")}</TextR>
+            </Pressable>
+
+            {/* Save / Bookmark Button */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(isSaved ? "Saved" : "Save")}
+              onPress={() => {
+                void Haptics.impactAsync(
+                  Haptics.ImpactFeedbackStyle.Medium,
+                ).catch(() => undefined);
+                void toggleSavedReel(current.id);
+              }}
+              style={s.sideAction}
+            >
+              <View
+                style={[s.sideIconCircle, isSaved && s.sideIconCircleActive]}
+              >
+                <Bookmark
+                  size={21}
+                  color={isSaved ? "#ffb36d" : "#fff"}
+                  fill={isSaved ? "#ffb36d" : "transparent"}
+                />
+              </View>
+              <TextR
+                style={[s.sideActionLabel, isSaved && { color: "#ffb36d" }]}
+              >
+                {t(isSaved ? "Saved" : "Save")}
+              </TextR>
+            </Pressable>
+
+            {/* Share Button */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Share")}
+              disabled={sharing.busy}
+              accessibilityState={{ disabled: sharing.busy, busy: sharing.busy }}
+              onPress={() => sharing.start({
+                thumbnail: current.youtube.thumbnail,
+                tagline: t("Discover spiritual wisdom on Aarambh."),
+                unavailable: t("Thumbnail unavailable"),
+              }, () => {
+                livePlayback.current = "";
+                player.current?.pause();
+                setSharePaused(true);
+              })}
+              style={s.sideAction}
+            >
+              <View style={s.sideIconCircle}>
+                {sharing.busy ? <ActivityIndicator color="#fff" /> : <Share2 size={20} color="#fff" />}
+              </View>
+              <TextR style={s.sideActionLabel}>{t("Share")}</TextR>
+            </Pressable>
+
+            {/* Play / Replay / Retry Button */}
+            {!sharing.busy && ["blocked", "paused", "ended", "error"].includes(status) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  status === "ended"
+                    ? "Replay"
+                    : status === "error"
+                      ? "Retry"
+                      : "Play",
+                )}
+                onPress={() => {
+                  setSharePaused(false);
+                  if (status === "ended") {
+                    commit(checkpointFor(current, index, category));
+                    setAttempt((v) => v + 1);
+                  } else if (status === "error") setAttempt((v) => v + 1);
+                  else player.current?.play();
+                }}
+                style={s.sideAction}
+              >
+                <View
+                  style={[
+                    s.sideIconCircle,
+                    { backgroundColor: "rgba(255, 179, 109, 0.32)" },
+                  ]}
+                >
+                  {status === "error" ? (
+                    <RotateCw size={20} color="#ffb36d" />
+                  ) : (
+                    <Play size={20} color="#ffb36d" fill="#ffb36d" />
+                  )}
+                </View>
+                <TextR style={[s.sideActionLabel, { color: "#ffb36d" }]}>
+                  {t(
+                    status === "ended"
+                      ? "Replay"
+                      : status === "error"
+                        ? "Retry"
+                        : "Play",
+                  )}
+                </TextR>
+              </Pressable>
+            )}
+
+            {/* Discreet Up/Down Chevrons */}
+            <View style={s.chevronCol}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("Previous")}
+                disabled={index === 0}
+                onPress={() => select(index - 1)}
+                style={[s.chevronBtn, index === 0 && { opacity: 0.28 }]}
+              >
+                <ChevronUp size={20} color="#fff" />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("Next")}
+                disabled={index === reels.length - 1}
+                onPress={() => select(index + 1)}
+                style={[
+                  s.chevronBtn,
+                  index === reels.length - 1 && { opacity: 0.28 },
+                ]}
+              >
+                <ChevronDown size={20} color="#fff" />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Bottom-Left Content Overlay (Video Info) */}
+          <View
+            style={[s.floatingBottomContent, { bottom: bottomInset }]}
+            pointerEvents="box-none"
+          >
+            <View style={s.channelRow}>
+              <View style={s.ytBadge}>
+                <TextR style={s.ytBadgeText}>YouTube</TextR>
+              </View>
+            </View>
+
+            {/* Geeta Reflection / Summary */}
+            {!!current.summary && (
+              <View style={s.reflectionBox}>
+                <Sparkles
+                  size={12}
+                  color="#ffb36d"
+                  style={{ marginTop: 2, marginRight: 5 }}
+                />
+                <TextR numberOfLines={2} style={s.reflectionText}>
+                  {current.summary}
+                </TextR>
+              </View>
+            )}
+
+            {sharing.error && <TextR style={s.errorNotice}>{t("Could not share this reel.")}</TextR>}
+            {/* Error Message Notice */}
+            {status === "error" && !!failure && (
+              <TextR style={s.errorNotice}>{failure}</TextR>
+            )}
+            {error && <TextR style={s.errorNotice}>{t(error)}</TextR>}
+            {checkpointError && <TextR style={s.errorNotice}>{t(checkpointError)}</TextR>}
+          </View>
+
+          {/* Category Selector Bottom Sheet Modal */}
+          <Modal
+            visible={showCategories}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowCategories(false)}
+          >
+            <Pressable
+              style={s.modalOverlay}
+              onPress={() => setShowCategories(false)}
+            >
+              <Pressable
+                style={[
+                  s.modalSheet,
+                  { paddingBottom: Math.max(insets.bottom + 16, 28) },
+                ]}
+                onPress={(e) => e.stopPropagation()}
+              >
+                <View style={s.modalHeader}>
+                  <TextR style={s.modalTitle}>
+                    {t("Spiritual Categories")}
+                  </TextR>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("Close")}
+                    onPress={() => setShowCategories(false)}
+                    style={s.modalCloseBtn}
+                  >
+                    <X size={18} color="#fff" />
+                  </Pressable>
+                </View>
+
+                <View style={s.categoriesGrid}>
+                  {[
+                    { id: "all", title: t("All") },
+                    { id: "saved", title: t("Saved") },
+                    ...catalog.categories,
+                  ].map((c) => {
+                    const active =
+                      c.id === "saved"
+                        ? savedOnly
+                        : !savedOnly && category === c.id;
+                    const count =
+                      c.id === "all"
+                        ? catalog.reels.length
+                        : c.id === "saved"
+                          ? saved.length
+                          : catalog.reels.filter((r) => r.categoryId === c.id)
+                              .length;
+
+                    return (
+                      <Pressable
+                        key={c.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => {
+                          void Haptics.impactAsync(
+                            Haptics.ImpactFeedbackStyle.Light,
+                          ).catch(() => undefined);
+                          filter(
+                            c.id === "saved" ? "all" : c.id,
+                            c.id === "saved",
+                          );
+                          setShowCategories(false);
+                        }}
+                        style={[s.categoryCard, active && s.categoryCardActive]}
+                      >
+                        <TextR
+                          style={[
+                            s.categoryCardTitle,
+                            active && s.categoryCardTitleActive,
+                          ]}
+                        >
+                          {c.title}
+                        </TextR>
+                        <View style={s.categoryCardMeta}>
+                          <TextR
+                            style={[
+                              s.categoryCardCount,
+                              active && { color: "#332218" },
+                            ]}
+                          >
+                            {count}
+                          </TextR>
+                          {active && <Check size={16} color="#16110e" />}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Pressable>
+            </Pressable>
+          </Modal>
+        </>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#000" },
+  pageContainer: {
+    width: "100%",
+    height: "100%",
+    backgroundColor: "#080b0e",
+    overflow: "hidden",
+  },
+  bufferingOverlay: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  centerSpinnerBox: {
+    padding: 16,
+    borderRadius: 30,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  topScrimContainer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  bottomScrimContainer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  floatingTopBar: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    zIndex: 10,
+  },
+  topIconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(22, 22, 26, 0.65)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  categoryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 20,
+    backgroundColor: "rgba(22, 22, 26, 0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 179, 109, 0.28)",
+    maxWidth: "52%",
+  },
+  categoryPillText: {
+    color: "#fff4ea",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  floatingRightRail: {
+    position: "absolute",
+    right: 12,
+    alignItems: "center",
+    gap: 16,
+    zIndex: 10,
+  },
+  sideAction: {
+    alignItems: "center",
+    gap: 4,
+  },
+  sideIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(22, 22, 26, 0.72)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sideIconCircleActive: {
+    backgroundColor: "rgba(255, 179, 109, 0.28)",
+    borderColor: "#ffb36d",
+  },
+  sideActionLabel: {
+    color: "#e8d8cc",
+    fontSize: 10,
+    fontWeight: "500",
+    textShadowColor: "rgba(0,0,0,0.85)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  chevronCol: {
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+  },
+  chevronBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(22, 22, 26, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  floatingBottomContent: {
+    position: "absolute",
+    left: 16,
+    right: 76,
+    gap: 7,
+    zIndex: 10,
+  },
+  channelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  ytBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: "rgba(255, 50, 50, 0.8)",
+  },
+  ytBadgeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  reflectionBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: "rgba(28, 22, 19, 0.72)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255, 179, 109, 0.22)",
+    marginTop: 2,
+  },
+  reflectionText: {
+    color: "#f0d5be",
+    fontSize: 12,
+    lineHeight: 16,
+    flex: 1,
+  },
+  errorNotice: {
+    color: "#ff9d73",
+    fontSize: 12,
+    backgroundColor: "rgba(35, 18, 14, 0.8)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginTop: 3,
+  },
+  empty: {
+    flex: 1,
+    padding: 32,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 16,
+  },
+  heading: {
+    color: "#fff4e9",
+    fontSize: 20,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  dim: {
+    color: "#bfae9f",
+    fontSize: 13,
+    textAlign: "center",
+  },
+  emptyRetryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 22,
+    backgroundColor: "#ffb36d",
+    marginTop: 10,
+  },
+  emptyRetryText: {
+    color: "#16110e",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: "#19191d",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  modalTitle: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  modalCloseBtn: {
+    padding: 6,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  categoriesGrid: {
+    gap: 9,
+  },
+  categoryCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 16,
+    backgroundColor: "#25252b",
+  },
+  categoryCardActive: {
+    backgroundColor: "#ffb36d",
+  },
+  categoryCardTitle: {
+    color: "#e2d6cd",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  categoryCardTitleActive: {
+    color: "#16110e",
+    fontWeight: "700",
+  },
+  categoryCardMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  categoryCardCount: {
+    color: "#9e9188",
+    fontSize: 12,
+  },
+});
