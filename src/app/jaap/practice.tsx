@@ -1,5 +1,6 @@
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import { posthog } from "@/config/posthog";
 import { JaapSoundButton, useJaapAudio } from "@/features/jaap/audio";
 import { Bead, MalaCounter, materialNames } from "@/features/jaap/mala";
 import {
@@ -206,8 +207,13 @@ export default function FullScreenJaapPractice() {
     audio.suspend();
     void jaap.finish().then((value) => {
       const finished = value?.sessions.find((item) => item.id === session?.id);
-      if (finished)
+      if (finished) {
         setSummary({ count: finished.total, activeMs: finished.activeMs });
+        posthog?.capture('jaap_session_completed', {
+          active_minutes: Math.floor(finished.activeMs / 60000),
+          chant_count: finished.total,
+        });
+      }
     });
   };
 

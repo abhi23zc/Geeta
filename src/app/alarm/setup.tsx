@@ -35,6 +35,7 @@ import {
 
 import { MORNING_RITUAL_LOGO, Screen, TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import { posthog } from "@/config/posthog";
 import { pushAppRoute, replaceAppRoute } from "@/navigation/route-actions";
 import {
   openNotificationChannelSettings,
@@ -376,6 +377,10 @@ function SetupContent() {
         return;
       }
       setReadinessMessage("");
+      posthog?.capture('alarm_configured', {
+        awakening_mode: mode,
+        recurrence_day_count: selectedDayIds.length,
+      });
       let isFirstTime = false;
       try {
         const seen = await AsyncStorage.getItem(ALARM_FIRST_SAVED_KEY);

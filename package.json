@@ -36,6 +36,7 @@
     "expo-web-browser": "~57.0.3",
     "firebase": "^12.19.0",
     "lucide-react-native": "^1.45.0",
+    "posthog-react-native": "^4.87.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",

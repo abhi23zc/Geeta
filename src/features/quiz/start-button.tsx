@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { posthog } from '@/config/posthog';
 import { startSession } from './engine';
 import { useQuiz } from './provider';
 import type { StartOptions } from './types';
@@ -9,7 +10,19 @@ export function StartButton({ label, options }: { label: string; options: StartO
   const { bank, progress, busy, commit } = useQuiz(), router = useRouter(), t = useCopy();
   const start = async () => {
     if (!bank) return;
-    if (await commit(p => ({ ...p, active: startSession(bank, { ...p, active: null }, options) }))) router.push('/quiz/play');
+    let startedSession: ReturnType<typeof startSession> | null = null;
+    const saved = await commit(p => {
+      const session = startSession(bank, { ...p, active: null }, options);
+      startedSession = session;
+      return { ...p, active: session };
+    });
+    if (saved && startedSession) {
+      posthog?.capture('quiz_started', {
+        question_count: startedSession.questions.length,
+        quiz_mode: startedSession.mode,
+      });
+      router.push('/quiz/play');
+    }
   };
   return <Button primary label={label} disabled={busy} onPress={() => {
     if (progress?.active && progress.active.phase !== 'results') {

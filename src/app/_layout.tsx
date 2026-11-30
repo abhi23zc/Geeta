@@ -32,6 +32,7 @@ import { MusicPlayerProvider } from '@/state/music-player-store';
 import { MiniPlayer } from '@/components/music/mini-player';
 import { FullScreenPlayer } from '@/components/music/full-screen-player';
 import { ScreenTourOverlay, ScreenTourProvider } from '@/features/screen-tour';
+import { PostHogAppProvider } from '@/config/posthog';
 
 const alarmScreenLayout: NonNullable<React.ComponentProps<typeof Stack>['screenLayout']> =
   ({ children }) => <AlarmNavigationGuard><OnboardingGate>{children}</OnboardingGate></AlarmNavigationGuard>;
@@ -99,22 +100,24 @@ function AppChrome() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <OnboardingProvider><LanguageProvider><ScreenTourProvider>
-        <ProgressProvider><TreeSessionProvider>
-          <DockLayoutProvider>
-            <RitualProvider>
-              <TasksProvider>
-                <GitaProvider>
-                  <ContentProvider><JaapProvider><NotificationProvider><MusicPlayerProvider>
-                    <PracticeWidgetSnapshots />
-                    {__DEV__ ? <SubscriptionProvider><AppChrome /></SubscriptionProvider> : <AppChrome />}
-                  </MusicPlayerProvider></NotificationProvider></JaapProvider></ContentProvider>
-                </GitaProvider>
-              </TasksProvider>
-            </RitualProvider>
-          </DockLayoutProvider>
-        </TreeSessionProvider></ProgressProvider>
-      </ScreenTourProvider></LanguageProvider></OnboardingProvider>
+      <PostHogAppProvider>
+        <OnboardingProvider><LanguageProvider><ScreenTourProvider>
+          <ProgressProvider><TreeSessionProvider>
+            <DockLayoutProvider>
+              <RitualProvider>
+                <TasksProvider>
+                  <GitaProvider>
+                    <ContentProvider><JaapProvider><NotificationProvider><MusicPlayerProvider>
+                      <PracticeWidgetSnapshots />
+                      {__DEV__ ? <SubscriptionProvider><AppChrome /></SubscriptionProvider> : <AppChrome />}
+                    </MusicPlayerProvider></NotificationProvider></JaapProvider></ContentProvider>
+                  </GitaProvider>
+                </TasksProvider>
+              </RitualProvider>
+            </DockLayoutProvider>
+          </TreeSessionProvider></ProgressProvider>
+        </ScreenTourProvider></LanguageProvider></OnboardingProvider>
+      </PostHogAppProvider>
     </GestureHandlerRootView>
   );
 }
