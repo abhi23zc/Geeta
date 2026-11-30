@@ -2,11 +2,18 @@ import { AruMascot } from "@/components/aru-mascot";
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
 import { releaseStartupSplash } from "@/features/onboarding/startup-splash";
+import { useDecorativeMotion } from "@/hooks/use-motion-environment";
 import { useLanguage } from "@/i18n/provider";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
 import { getAlarmStartupState } from "@/services/alarm";
 import { Sun } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   AppState,
@@ -16,11 +23,22 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import Reanimated, {
+  cancelAnimation,
+  Easing as ReanimatedEasing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
 import {
-  shouldSkipSplash,
   setStartupOverlayVisible,
+  shouldSkipSplash,
   type SplashPolicyParams,
 } from "./animated-splash-policy";
 export { shouldSkipSplash, type SplashPolicyParams };
@@ -42,12 +60,237 @@ export interface AnimatedSplashScreenProps {
  * featuring the Aru streak celebration mascot, glowing golden aura, and smooth
  * fade-out transition. Automatically yields immediately to active alarms.
  */
+const APP_TITLE_LETTERS = ["A", "A", "R", "A", "M", "B", "H"] as const;
+
+function WaveLetter({
+  letter,
+  index,
+  animated,
+}: {
+  letter: string;
+  index: number;
+  animated: boolean;
+}) {
+  const entrance = useSharedValue(animated ? 0 : 1);
+  const wave = useSharedValue(0);
+
+  useEffect(() => {
+    if (!animated) {
+      cancelAnimation(entrance);
+      cancelAnimation(wave);
+      entrance.value = 1;
+      wave.value = 0;
+      return;
+    }
+
+    const delayMs = 90 + index * 45;
+    entrance.value = 0;
+    wave.value = 0;
+
+    entrance.value = withDelay(
+      delayMs,
+      withTiming(1, {
+        duration: 320,
+        easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
+      }),
+    );
+
+    wave.value = withDelay(
+      delayMs + 180,
+      withRepeat(
+        withSequence(
+          withTiming(1, {
+            duration: 1100,
+            easing: ReanimatedEasing.inOut(ReanimatedEasing.sin),
+          }),
+          withTiming(-1, {
+            duration: 1100,
+            easing: ReanimatedEasing.inOut(ReanimatedEasing.sin),
+          }),
+        ),
+        -1,
+        true,
+      ),
+    );
+
+    return () => {
+      cancelAnimation(entrance);
+      cancelAnimation(wave);
+    };
+  }, [animated, entrance, index, wave]);
+
+  const animStyle = useAnimatedStyle(() => {
+    const enterY = (1 - entrance.value) * 10;
+    const floatY = wave.value * -4;
+    const scale = 0.96 + entrance.value * 0.04 + Math.max(0, wave.value) * 0.03;
+    return {
+      opacity: entrance.value,
+      transform: [{ translateY: enterY + floatY }, { scale }],
+    };
+  });
+
+  return (
+    <Reanimated.View style={animStyle}>
+      <TextR serif style={styles.appNameLetter}>
+        {letter}
+      </TextR>
+    </Reanimated.View>
+  );
+}
+
+function DawnAuraRipple({
+  size,
+  delayMs,
+  animated,
+}: {
+  size: number;
+  delayMs: number;
+  animated: boolean;
+}) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    if (!animated) {
+      cancelAnimation(progress);
+      progress.value = 0.35;
+      return;
+    }
+
+    progress.value = 0;
+    progress.value = withDelay(
+      delayMs,
+      withRepeat(
+        withTiming(1, {
+          duration: 2800,
+          easing: ReanimatedEasing.out(ReanimatedEasing.quad),
+        }),
+        -1,
+        false,
+      ),
+    );
+
+    return () => {
+      cancelAnimation(progress);
+    };
+  }, [animated, delayMs, progress]);
+
+  const rippleStyle = useAnimatedStyle(() => {
+    const scale = 0.68 + progress.value * 0.6;
+    const opacity = animated ? (1 - progress.value) * 0.42 : 0.16;
+    return {
+      opacity,
+      transform: [{ scale }],
+    };
+  });
+
+  return (
+    <Reanimated.View
+      pointerEvents="none"
+      style={[
+        styles.auraRipple,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+        },
+        rippleStyle,
+      ]}
+    />
+  );
+}
+
+function DawnWavesBackdrop({ animated }: { animated: boolean }) {
+  const backDrift = useSharedValue(0);
+  const frontDrift = useSharedValue(0);
+
+  useEffect(() => {
+    if (!animated) {
+      cancelAnimation(backDrift);
+      cancelAnimation(frontDrift);
+      backDrift.value = 0;
+      frontDrift.value = 0;
+      return;
+    }
+
+    backDrift.value = withRepeat(
+      withTiming(1, {
+        duration: 4600,
+        easing: ReanimatedEasing.inOut(ReanimatedEasing.sin),
+      }),
+      -1,
+      true,
+    );
+    frontDrift.value = withRepeat(
+      withTiming(1, {
+        duration: 3600,
+        easing: ReanimatedEasing.inOut(ReanimatedEasing.sin),
+      }),
+      -1,
+      true,
+    );
+
+    return () => {
+      cancelAnimation(backDrift);
+      cancelAnimation(frontDrift);
+    };
+  }, [animated, backDrift, frontDrift]);
+
+  const backStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: -36 + backDrift.value * 36 },
+      { translateY: Math.sin(backDrift.value * Math.PI) * -5 },
+    ],
+  }));
+
+  const frontStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: -frontDrift.value * 40 },
+      { translateY: Math.cos(frontDrift.value * Math.PI) * 4 },
+    ],
+  }));
+
+  return (
+    <View style={styles.wavesContainer} pointerEvents="none">
+      <Reanimated.View style={[styles.waveLayer, backStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 460 150" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="dawnWaveBack" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor="#F4B942" stopOpacity="0.16" />
+              <Stop offset="100%" stopColor="#FFF9F5" stopOpacity="0.02" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M0 58 C 70 22, 145 92, 230 56 C 315 20, 390 88, 460 52 L 460 150 L 0 150 Z"
+            fill="url(#dawnWaveBack)"
+          />
+        </Svg>
+      </Reanimated.View>
+
+      <Reanimated.View style={[styles.waveLayer, frontStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 460 130" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="dawnWaveFront" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor="#E56B27" stopOpacity="0.13" />
+              <Stop offset="100%" stopColor="#FFF9F5" stopOpacity="0.03" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M0 56 C 85 90, 165 24, 250 56 C 335 88, 405 32, 460 56 L 460 130 L 0 130 Z"
+            fill="url(#dawnWaveFront)"
+          />
+        </Svg>
+      </Reanimated.View>
+    </View>
+  );
+}
+
 export function AnimatedSplashScreen({
-  duration = 2200,
+  duration = 2600,
   onFinish,
 }: AnimatedSplashScreenProps) {
   const alarm = useAlarmPresentation();
   const { t } = useLanguage();
+  const decorativeMotion = useDecorativeMotion();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
@@ -60,7 +303,9 @@ export function AnimatedSplashScreen({
   });
 
   const [mounted, setMounted] = useState(!shouldSkip);
-  useLayoutEffect(() => { setStartupOverlayVisible(mounted && !shouldSkip); }, [mounted, shouldSkip]);
+  useLayoutEffect(() => {
+    setStartupOverlayVisible(mounted && !shouldSkip);
+  }, [mounted, shouldSkip]);
   const [fadeAnim] = useState(() => new Animated.Value(1));
   const [scaleAnim] = useState(() => new Animated.Value(1));
   const [textAnim] = useState(() => new Animated.Value(0));
@@ -118,14 +363,17 @@ export function AnimatedSplashScreen({
     }, duration);
 
     // Handle backgrounding during splash
+    let resumeTimer: ReturnType<typeof setTimeout> | null = null;
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active" && !dismissed.current) {
-        setTimeout(dismiss, 250);
+        if (resumeTimer) clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(dismiss, 250);
       }
     });
 
     return () => {
       clearTimeout(timer);
+      if (resumeTimer) clearTimeout(resumeTimer);
       subscription.remove();
     };
   }, [shouldSkip, duration, dismiss, textAnim]);
@@ -156,6 +404,8 @@ export function AnimatedSplashScreen({
         },
       ]}
     >
+      <DawnWavesBackdrop animated={decorativeMotion} />
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("Continue")}
@@ -163,8 +413,18 @@ export function AnimatedSplashScreen({
         onPress={dismiss}
       >
         <View style={styles.centerContent}>
-          {/* Aru Mascot Stage with Sunburst Aura */}
+          {/* Aru Mascot Stage with Expanding Dawn Aura Ripples */}
           <View style={[styles.mascotStage, { height: mascotSize + 24 }]}>
+            <DawnAuraRipple
+              size={mascotSize + 44}
+              delayMs={0}
+              animated={decorativeMotion}
+            />
+            <DawnAuraRipple
+              size={mascotSize + 44}
+              delayMs={1400}
+              animated={decorativeMotion}
+            />
             <AruMascot
               clip="streak_celebration"
               size={mascotSize}
@@ -196,9 +456,21 @@ export function AnimatedSplashScreen({
               <TextR style={styles.kickerText}>{t("Wake with purpose")}</TextR>
             </View>
 
-            <TextR serif accessibilityRole="header" style={styles.appName}>
-              GEETA
-            </TextR>
+            <View
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel="Aarambh"
+              style={styles.appNameRow}
+            >
+              {APP_TITLE_LETTERS.map((letter, index) => (
+                <WaveLetter
+                  key={`${letter}-${index}`}
+                  letter={letter}
+                  index={index}
+                  animated={decorativeMotion}
+                />
+              ))}
+            </View>
 
             <TextR style={styles.tagline}>
               {t("A calmer morning, a little wisdom every day.")}
@@ -231,6 +503,28 @@ const styles = StyleSheet.create({
     zIndex: 99999,
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
+  },
+  wavesContainer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 170,
+    overflow: "hidden",
+  },
+  waveLayer: {
+    position: "absolute",
+    left: 0,
+    right: -60,
+    bottom: 0,
+    height: 150,
+  },
+  auraRipple: {
+    position: "absolute",
+    borderWidth: 1.5,
+    borderColor: "rgba(229, 107, 39, 0.24)",
+    backgroundColor: "rgba(244, 185, 66, 0.06)",
   },
   touchArea: {
     flex: 1,
@@ -275,12 +569,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
-  appName: {
+  appNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+    paddingVertical: 4,
+  },
+  appNameLetter: {
     fontSize: 34,
     fontWeight: "800",
     color: "#2C221A",
-    letterSpacing: 3,
-    marginTop: 2,
+    letterSpacing: 3.5,
   },
   tagline: {
     fontSize: 14,

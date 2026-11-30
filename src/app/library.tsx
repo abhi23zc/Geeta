@@ -1,6 +1,6 @@
 import { ConfiguredMusicLibrary } from "@/components/music/configured-music-library";
 import { libraryStyles as styles } from "@/components/music/library-styles";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import {
   BookOpen,
   Clock,
@@ -17,6 +17,7 @@ import {
 import React, { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
+  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -41,6 +42,7 @@ import {
 import { C } from "@/constants/ritual-theme";
 import { SACRED_CATEGORIES, unavailableMusicTrack } from "@/data/music-catalog";
 import { useLanguage } from "@/i18n/provider";
+import { useAlarmPresentation } from "@/navigation/alarm-presentation";
 import { refreshMusicCatalog } from "@/services/music/catalog";
 import { notificationPlayerAction } from "@/services/music/model";
 import { useMusicCatalog, useMusicPlayer } from "@/state/music-player-store";
@@ -630,20 +632,12 @@ function BundledLibraryLayout() {
                               {pl.subtitle ||
                                 pl.description ||
                                 (pl.id.includes("flute")
-                                  ? language === "hi"
-                                    ? "शांतिमय प्रातः बांसुरी"
-                                    : "Peaceful Morning Flute"
+                                  ? translateText("Morning flute music")
                                   : pl.id.includes("mantra")
-                                    ? language === "hi"
-                                      ? "पवित्र वैदिक मंत्र और जाप"
-                                      : "Vedic Mantras & Sacred Jaap"
+                                    ? translateText("Vedic mantras and jaap")
                                     : pl.id.includes("gita")
-                                      ? language === "hi"
-                                        ? "भगवद्गीता चिंतन"
-                                        : "Sacred Gita Contemplation"
-                                      : language === "hi"
-                                        ? "पवित्र आध्यात्मिक संग्रह"
-                                        : "Sacred Contemplation")}
+                                      ? translateText("Gita recordings")
+                                      : translateText("Music for quiet moments"))}
                             </TextR>
                           </View>
                         </TactilePressable>
@@ -835,11 +829,27 @@ class MusicPageBoundary extends React.Component<
   }
 }
 export default function MusicLibraryRoute() {
-  const { releaseId } = useMusicCatalog();
-  const { player: request } = useLocalSearchParams<{ player?: string }>();
+  const { releaseId, enabled } = useMusicCatalog();
+  const { player: request, listen } = useLocalSearchParams<{ player?: string; listen?: string }>();
   const router = useRouter();
-  const { sessionReady, currentTrack, interruption, openFullPlayer } =
+  const focused = useIsFocused();
+  const alarm = useAlarmPresentation();
+  const { sessionReady, currentTrack, interruption, openFullPlayer, adapter } =
     useMusicPlayer(false);
+  useEffect(() => {
+    if (!listen || !sessionReady || !focused ||
+        AppState.currentState !== "active" || alarm.active || alarm.loading) return;
+    router.setParams({ listen: undefined });
+    if (!enabled || listen !== currentTrack?.id || currentTrack.availability !== "available" ||
+        interruption === "alarm" || interruption === "ritual") return;
+    const playback = adapter.getSnapshot();
+    if (playback.queue.find(entry => entry.entryId === playback.entryId)?.track.id !== listen ||
+        playback.interruption === "alarm" || playback.interruption === "ritual") return;
+    openFullPlayer();
+    if (playback.state !== "playing" && playback.state !== "loading" && !playback.buffering) {
+      void adapter.play().catch(() => undefined);
+    }
+  }, [listen, sessionReady, focused, alarm.active, alarm.loading, enabled, currentTrack, interruption, openFullPlayer, adapter, router]);
   useEffect(() => {
     const action = notificationPlayerAction(
       request,

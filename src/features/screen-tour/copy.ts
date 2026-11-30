@@ -56,14 +56,14 @@ export const tourStepCopy = {
     hinglish: 'Kabhi bhi language badlein',
   },
   'home.language.body': {
-    en: 'Tap here anytime to switch the app between English, हिंदी, and Hinglish.',
-    hi: 'यहाँ टैप करके आप कभी भी ऐप की भाषा English, हिंदी या Hinglish में बदल सकते हैं।',
-    hinglish: 'Yahan tap karke aap kabhi bhi app ko English, हिंदी ya Hinglish mein switch kar sakte hain.',
+    en: 'Tap here to change the app language at any time.',
+    hi: 'ऐप की भाषा बदलने के लिए यहाँ दबाएँ।',
+    hinglish: 'App ki language badalne ke liye yahan dabayein.',
   },
   'home.growth.title': {
-    en: 'Your 30-Day Growth Tree',
-    hi: 'आपका 30-दिवसीय विकास वृक्ष',
-    hinglish: 'Aapka 30-Day Growth Tree',
+    en: 'Your tree',
+    hi: 'आपका पेड़',
+    hinglish: 'Aapka ped',
   },
   'home.growth.body': {
     en: 'Your tree grows 1 level every day you complete both daily habits. Reach Level 30 to plant a real tree in your name—tap below to view your full calendar.',
@@ -76,14 +76,14 @@ export const tourStepCopy = {
     hinglish: 'Daily Goal (2 / 2)',
   },
   'home.dailyGoal.body': {
-    en: 'Complete your Morning Alarm Ritual (+10 pts) and a daily Quiz Round (+10 pts) to earn 20 permanent Lotus Points and grow your tree.',
-    hi: 'सुबह की अलार्म साधना (+10 अंक) और दैनिक क्विज़ (+10 अंक) पूरा करके 20 स्थायी कमल अंक पाएं और वृक्ष बढ़ाएं।',
-    hinglish: 'Morning Alarm Ritual (+10 pts) aur daily Quiz Round (+10 pts) poora karke 20 permanent Lotus Points paayein aur tree grow karein.',
+    en: 'Finish your morning practice from the alarm and play one quiz. Each gives you 10 Lotus Points.',
+    hi: 'अलार्म से शुरू किया सुबह का अभ्यास पूरा करें और एक क्विज़ खेलें। दोनों से 10-10 कमल अंक मिलेंगे।',
+    hinglish: 'Alarm se shuru kiya subah ka abhyas poora karein aur ek quiz khelein. Dono se 10-10 Lotus Points milenge.',
   },
   'home.alarm.title': {
-    en: 'Morning Sankalpa Alarm',
-    hi: 'प्रातः संकल्प अलार्म',
-    hinglish: 'Morning Sankalpa Alarm',
+    en: 'Morning alarm',
+    hi: 'सुबह का अलार्म',
+    hinglish: 'Subah ka alarm',
   },
   'home.alarm.body': {
     en: 'Use the switch to toggle your alarm on or off, or tap this card to pick your wake-up time, repeat days, and sacred wake tone.',
@@ -91,31 +91,31 @@ export const tourStepCopy = {
     hinglish: 'Switch se alarm on/off karein, ya wake-up time, days aur sacred wake tone set karne ke liye is card par tap karein.',
   },
   'home.jaap.title': {
-    en: 'My Jaap Counter',
-    hi: 'मेरा जाप काउंटर',
-    hinglish: 'My Jaap Counter',
+    en: 'My Jaap',
+    hi: 'मेरा जप',
+    hinglish: 'Mera Jaap',
   },
   'home.jaap.body': {
-    en: 'Tap here to enter your quiet chanting space with a 108-bead mala and track your daily mantra repetitions.',
-    hi: '108 मनकों की माला के साथ शांत मंत्र जाप करने और दैनिक गिनती देखने के लिए यहाँ टैप करें।',
-    hinglish: '108-bead mala ke saath shant mantra jaap karne aur daily count track karne ke liye yahan tap karein.',
+    en: 'Open My Jaap. The first time, you’ll choose a mala and a mantra.',
+    hi: 'मेरा जप खोलें। पहली बार अपनी माला और मंत्र चुनें।',
+    hinglish: 'Mera Jaap kholein. Pehli baar apni mala aur mantra chunein.',
   },
   'home.gateways.title': {
-    en: 'Sacred Gateways & Tabs',
-    hi: 'पवित्र द्वार और टैब',
-    hinglish: 'Sacred Gateways & Tabs',
+    en: 'Find your activities',
+    hi: 'अपने अभ्यास खोलें',
+    hinglish: 'Apne abhyas kholein',
   },
   'home.gateways.body': {
-    en: 'Jump straight into Today’s Intentions, Breathing Sadhana, Daily Gita, or Quizzes—or use the bottom bar for Sacred Audio and Bhakti Reels.',
-    hi: 'यहाँ से आज के संकल्प, श्वास साधना, दैनिक गीता या क्विज़ खोलें—या नीचे से पवित्र संगीत और भक्ति रील्स देखें।',
-    hinglish: 'Yahan se Today Intentions, Sadhana, Daily Gita ya Quiz kholein—ya neeche bar se Music Library aur Bhakti Reels dekhein.',
+    en: 'Open Today, Breathing, Gita or Quiz here. Use the bottom bar for music and Reels.',
+    hi: 'यहाँ से आज, साँस का अभ्यास, गीता या क्विज़ खोलें। संगीत और रील्स के लिए नीचे देखें।',
+    hinglish: 'Yahan se Aaj, saans ka abhyas, Gita ya Quiz kholein. Music aur Reels ke liye neeche dekhein.',
   },
 
   // ── Progress ────────────────────────────────────────────────────────────────
   'progress.tree.title': {
-    en: 'Living Tree Sanctuary',
-    hi: 'जीवंत वृक्ष साधना',
-    hinglish: 'Living Tree Sanctuary',
+    en: 'Your tree',
+    hi: 'आपका पेड़',
+    hinglish: 'Aapka ped',
   },
   'progress.tree.body': {
     en: 'See your current tree cycle and level out of 30. Tap Replay growth anytime to rewatch your tree growing.',
@@ -143,9 +143,9 @@ export const tourStepCopy = {
     hinglish: 'Level 7 par +40 aur Level 30 par +100 bonus points paayein—saath hi aapke naam ek real tree plant hota hai.',
   },
   'progress.calendar.title': {
-    en: 'Interactive Sadhana Calendar',
-    hi: 'साधना कैलेंडर',
-    hinglish: 'Interactive Sadhana Calendar',
+    en: 'Practice calendar',
+    hi: 'अभ्यास का कैलेंडर',
+    hinglish: 'Abhyas ka calendar',
   },
   'progress.calendar.body': {
     en: 'Tap any date on the calendar to inspect what you completed that day, and use the arrows to browse earlier months.',
@@ -175,19 +175,19 @@ export const tourStepCopy = {
     hinglish: 'Apne din ki shuruaat aaj ke Gita insight aur quick Jaap shortcut ke saath karein.',
   },
   'today.rhythm.title': {
-    en: 'Daily Rhythm Meter',
-    hi: 'दैनिक लय प्रगति',
-    hinglish: 'Daily Rhythm Meter',
+    en: 'Tasks done today',
+    hi: 'आज पूरे हुए काम',
+    hinglish: 'Aaj poore hue kaam',
   },
   'today.rhythm.body': {
-    en: 'This bar fills as you complete today’s intentions—whether one-time goals or repeating daily habits.',
-    hi: 'जैसे-जैसे आप आज के संकल्प या दैनिक आदतें पूरी करते हैं, यह प्रगति पट्टी भरती जाती है।',
-    hinglish: 'Jaise-jaise aap aaj ke intentions ya daily habits complete karte hain, yeh progress bar bharti hai.',
+    en: 'This bar fills as you finish today’s tasks.',
+    hi: 'आज के काम पूरे करने पर यह पट्टी भरती है।',
+    hinglish: 'Aaj ke kaam poore karne par yeh bar bharti hai.',
   },
   'today.tasks.title': {
-    en: 'Check Off or Edit Intentions',
-    hi: 'संकल्प पूरा करें या बदलें',
-    hinglish: 'Intentions Complete ya Edit Karein',
+    en: 'Finish or edit tasks',
+    hi: 'काम पूरे करें या बदलें',
+    hinglish: 'Kaam poore karein ya badlein',
   },
   'today.tasks.body': {
     en: 'Tap the circle on any card to mark it complete. Tap the pencil icon on the right to change its category, schedule time, or reminder.',
@@ -195,21 +195,21 @@ export const tourStepCopy = {
     hinglish: 'Complete mark karne ke liye circle box par tap karein, ya category, time aur reminder badalne ke liye pencil icon dabayein.',
   },
   'today.add.title': {
-    en: 'Add a Mindful Task',
-    hi: 'नया सचेत संकल्प जोड़ें',
-    hinglish: 'Naya Mindful Task Jodein',
+    en: 'Add a task',
+    hi: 'काम जोड़ें',
+    hinglish: 'Kaam jodein',
   },
   'today.add.body': {
-    en: 'Tap here to create a one-time intention or a repeating daily habit with quick time presets and optional reminders.',
-    hi: 'एक बार का संकल्प या रोज़ दोहराने वाली आदत जोड़ने के लिए यहाँ टैप करें—समय और रिमाइंडर के साथ।',
-    hinglish: 'One-time intention ya daily habit banane ke liye yahan tap karein—time presets aur optional reminder ke saath.',
+    en: 'Add a task for one day or every day. You can set a time and turn on a reminder.',
+    hi: 'एक दिन या हर दिन के लिए काम जोड़ें। आप समय चुन सकते हैं और रिमाइंडर चालू कर सकते हैं।',
+    hinglish: 'Ek din ya har din ke liye kaam jodein. Aap samay chun sakte hain aur reminder on kar sakte hain.',
   },
 
   // ── Alarm Setup ─────────────────────────────────────────────────────────────
   'alarm.time.title': {
-    en: 'Scrollable Wake-Up Wheel',
-    hi: 'जागने का समय चुनें',
-    hinglish: 'Wake-Up Time Wheel',
+    en: 'Choose the alarm time',
+    hi: 'अलार्म का समय चुनें',
+    hinglish: 'Alarm ka samay chunein',
   },
   'alarm.time.body': {
     en: 'Scroll the hour and minute wheels and choose AM or PM. The badge below tells you exactly how soon the alarm will ring.',
@@ -217,14 +217,14 @@ export const tourStepCopy = {
     hinglish: 'Hour aur minute wheels scroll karke AM/PM chunein. Neeche badge batata hai ki alarm kitni der mein bajega.',
   },
   'alarm.days.title': {
-    en: 'Weekly Repeat Days',
-    hi: 'साप्ताहिक पुनरावृत्ति',
-    hinglish: 'Weekly Repeat Days',
+    en: 'Choose the days',
+    hi: 'दिन चुनें',
+    hinglish: 'Din chunein',
   },
   'alarm.days.body': {
-    en: 'Tap any weekday pill to select which mornings this ritual alarm should repeat.',
-    hi: 'वे दिन चुनें जिन सुबहों को आप यह प्रातः साधना अलार्म बजाना चाहते हैं।',
-    hinglish: 'Din select karein jin mornings par aap yeh ritual alarm bajana chahte hain.',
+    en: 'Tap the days when you want your alarm to ring.',
+    hi: 'जिन दिनों अलार्म बजाना है, उन पर दबाएँ।',
+    hinglish: 'Jin dinon alarm bajana hai, un par dabayein.',
   },
   'alarm.modes.title': {
     en: 'Choose Awakening Mode',
@@ -237,31 +237,31 @@ export const tourStepCopy = {
     hinglish: 'Chunein kaise jaagna hai: Gita shloka aur bansuri, gentle Shankh chants, ya seedha Pranayama breathwork.',
   },
   'alarm.save.title': {
-    en: 'Save & Alarm Reliability',
-    hi: 'अलार्म सहेजें और सहायता',
-    hinglish: 'Save & Alarm Reliability',
+    en: 'Save your alarm',
+    hi: 'अलार्म सेव करें',
+    hinglish: 'Alarm save karein',
   },
   'alarm.save.body': {
-    en: 'Tap Save Alarm & Morning Ritual to activate your schedule. If alarms ever get delayed on your phone, open Alarm help above.',
-    hi: 'अलार्म सक्रिय करने के लिए नीचे सेव बटन दबाएं। यदि फ़ोन पर अलार्म देर से बजे, तो ऊपर Alarm help देखें।',
-    hinglish: 'Schedule activate karne ke liye Save button dabayein. Agar phone par alarm delay ho, to upar Alarm help check karein.',
+    en: 'Save your alarm. If it rings late or does not ring, open Alarm help.',
+    hi: 'अलार्म सेव करें। देर से बजे या न बजे तो अलार्म की मदद खोलें।',
+    hinglish: 'Alarm save karein. Der se baje ya na baje toh Alarm help kholein.',
   },
 
   // ── Breathe (Manual Entry) ──────────────────────────────────────────────────
   'breathe.orb.title': {
-    en: '4-4-6 Guided Pranayama',
-    hi: '4-4-6 निर्देशित प्राणायाम',
-    hinglish: '4-4-6 Guided Pranayama',
+    en: 'Follow your breath',
+    hi: 'साँस का अभ्यास करें',
+    hinglish: 'Saans ka abhyas karein',
   },
   'breathe.orb.body': {
-    en: 'After a brief 3-second countdown, follow Aru and the glowing ring: Inhale 4s, Hold 4s, and Exhale 6s with gentle haptic cues.',
-    hi: '3 सेकंड की तैयारी के बाद अरु और चमकते घेरे के साथ अभ्यास करें: 4 सेकंड श्वास लें, 4 सेकंड रोकें, 6 सेकंड छोड़ें।',
-    hinglish: '3-second countdown ke baad Aru aur glowing ring ko follow karein: 4s Inhale, 4s Hold, 6s Exhale.',
+    en: 'After the countdown, breathe in for 4 seconds, hold for 4, and breathe out for 6. A gentle vibration helps you follow along.',
+    hi: 'गिनती खत्म होने पर 4 सेकंड साँस लें, 4 सेकंड रोकें और 6 सेकंड में छोड़ें। फ़ोन का हल्का कंपन आपको इशारा देगा।',
+    hinglish: 'Ginti khatam hone par 4 second saans lein, 4 second rokein aur 6 second mein chhodein. Phone ka halka vibration aapko ishaara dega.',
   },
   'breathe.ribbon.title': {
-    en: 'Track Phases & Rounds',
-    hi: 'चरण और चक्र देखें',
-    hinglish: 'Phases aur Rounds Track Karein',
+    en: 'See where you are',
+    hi: 'देखें अभी क्या करना है',
+    hinglish: 'Dekhein abhi kya karna hai',
   },
   'breathe.ribbon.body': {
     en: 'This ribbon highlights your live breathing phase across 3 calm rounds, and you can tap Skip breathing at the top if you want to jump to Gita.',
@@ -281,9 +281,9 @@ export const tourStepCopy = {
     hinglish: 'Morning blessing ke liye Aru par tap karein! Upar buttons se shloka offline save ya share kar sakte hain.',
   },
   'gita.tabs.title': {
-    en: 'Shloka, Meaning & Padartha',
-    hi: 'श्लोक, अर्थ और पदार्थ',
-    hinglish: 'Shloka, Meaning aur Padartha',
+    en: 'Read the shloka and its meaning',
+    hi: 'श्लोक और उसका अर्थ पढ़ें',
+    hinglish: 'Shlok aur uska matlab padhein',
   },
   'gita.tabs.body': {
     en: 'Switch tabs to read the Sanskrit verse, its clear meaning, or tap individual Sanskrit root words in Padartha to reveal deeper wisdom.',
@@ -357,19 +357,19 @@ export const tourStepCopy = {
     hinglish: 'Sacred art, synced shlokas/meaning (kisi bhi line par tap karke seek karein!) aur upcoming queue ke beech switch karein.',
   },
   'player.scrubber.title': {
-    en: 'Scrubber & Transport',
-    hi: 'ऑडियो नियंत्रण',
-    hinglish: 'Scrubber aur Controls',
+    en: 'Music controls',
+    hi: 'संगीत के बटन',
+    hinglish: 'Music ke button',
   },
   'player.scrubber.body': {
-    en: 'Drag the glowing bar to seek anywhere in the chant, and control Shuffle, Skip, Play/Pause, and Repeat.',
-    hi: 'आगे-पीछे जाने के लिए पट्टी को खींचें, और शफ़ल, अगला/पिछला व दोहराव नियंत्रित करें।',
-    hinglish: 'Seek karne ke liye bar drag karein, aur Shuffle, Skip, Play/Pause aur Repeat control karein.',
+    en: 'Move the bar to a different spot in the recording. Use the buttons to play, pause, skip or repeat.',
+    hi: 'रिकॉर्डिंग में आगे या पीछे जाने के लिए पट्टी सरकाएँ। चलाने, रोकने, आगे जाने या दोहराने के लिए बटन दबाएँ।',
+    hinglish: 'Recording mein aage ya peeche jaane ke liye bar sarakayein. Play, pause, skip ya repeat ke liye button dabayein.',
   },
   'player.utilities.title': {
-    en: 'Speed, Sleep Timer & Offline Save',
-    hi: 'गति, स्लीप टाइमर और ऑफलाइन सेव',
-    hinglish: 'Speed, Sleep Timer aur Offline Save',
+    en: 'Speed, timer and downloads',
+    hi: 'रफ़्तार, टाइमर और डाउनलोड',
+    hinglish: 'Raftaar, timer aur download',
   },
   'player.utilities.body': {
     en: 'Adjust playback speed, set an automatic Sleep Timer before bed, or download this recording for offline listening.',
@@ -411,9 +411,9 @@ export const tourStepCopy = {
 
   // ── Quiz Hub ────────────────────────────────────────────────────────────────
   'quizHub.quest.title': {
-    en: 'Today’s 5-Minute Quest',
-    hi: 'आज की 5-मिनट प्रश्नोत्तरी',
-    hinglish: 'Aaj ka 5-Minute Quest',
+    en: 'Today’s quiz',
+    hi: 'आज की क्विज़',
+    hinglish: 'Aaj ki quiz',
   },
   'quizHub.quest.body': {
     en: 'Play a quick quiz round every day to earn +10 Lotus Points toward your Daily Goal and grow your tree.',
@@ -431,9 +431,9 @@ export const tourStepCopy = {
     hinglish: 'Learning Journey mein 120 lessons padhein, Family mode mein ek phone par saath khelein, ya missed questions revise karein.',
   },
   'quizHub.treasury.title': {
-    en: 'Your Wisdom Treasury',
-    hi: 'आपका ज्ञान संग्रह',
-    hinglish: 'Aapka Wisdom Treasury',
+    en: 'What you’ve learned',
+    hi: 'आपने क्या सीखा',
+    hinglish: 'Aapne kya seekha',
   },
   'quizHub.treasury.body': {
     en: 'Collect 30 Knowledge Cards as you finish lessons, revisit explanations you saved, and check your full Quiz History.',
@@ -470,9 +470,9 @@ export const tourStepCopy = {
     hinglish: 'Option Chunein aur Check Karein',
   },
   'quizPlay.options.body': {
-    en: 'Tap one of the four choices, then tap Check answer below to reveal the full scriptural explanation.',
-    hi: 'चार विकल्पों में से एक चुनें, फिर उसकी पूरी शास्त्र व्याख्या देखने के लिए नीचे उत्तर जांचें दबाएं।',
-    hinglish: '4 options mein se ek chunein, phir scriptural explanation dekhne ke liye neeche Check answer tap karein.',
+    en: 'Choose one answer. Tap Check answer to see if you got it right and find out why.',
+    hi: 'एक जवाब चुनें। सही जवाब और उसकी वजह देखने के लिए ‘जवाब जाँचें’ दबाएँ।',
+    hinglish: 'Ek jawab chunein. Sahi jawab aur uski wajah dekhne ke liye ‘Jawab check karein’ dabayein.',
   },
   'quizPlay.reset.title': {
     en: 'Restart Round Anytime',
@@ -506,16 +506,6 @@ export const tourStepCopy = {
     hi: 'एक साथ 10 प्रश्न खेलें, या बारी-बारी चुनें जिसमें 2–4 सदस्य फोन आगे बढ़ाकर 5-5 संतुलित प्रश्न खेलते हैं।',
     hinglish: 'Together mein 10 shared Qs khelein, ya Take Turns chunein jahan 2–4 players phone pass karke 5-5 balanced Qs khelte hain.',
   },
-  'quizCollection.cards.title': {
-    en: 'Unlockable Knowledge Cards',
-    hi: 'अनलॉक होने वाले ज्ञान कार्ड',
-    hinglish: 'Unlockable Knowledge Cards',
-  },
-  'quizCollection.cards.body': {
-    en: 'Complete 4 lessons in any subject to unlock its collectible card and read its full Vedic lore here.',
-    hi: 'किसी विषय के 4 पाठ पूरे करके उसका ज्ञान कार्ड खोलें और उसकी पूरी कथा व दर्शन यहाँ पढ़ें।',
-    hinglish: 'Kisi bhi subject ke 4 lessons poore karke uska Knowledge Card unlock karein aur uski lore yahan padhein.',
-  },
   'quizSaved.list.title': {
     en: 'Your Saved Explanations',
     hi: 'सहेजी हुई व्याख्याएं',
@@ -532,19 +522,19 @@ export const tourStepCopy = {
     hinglish: 'Completed Rounds Dekhein',
   },
   'quizHistory.filters.body': {
-    en: 'Switch between All, Solo, and Family rounds to check your accuracy, dates, and unlocked cards across your latest 50 rounds.',
-    hi: 'अपनी पिछली 50 क्विज़ की सटीकता, तारीखें और खुले कार्ड देखने के लिए सभी, एकल या परिवार टैब बदलें।',
-    hinglish: 'Apni latest 50 rounds ki accuracy, dates aur unlocked cards dekhne ke liye All, Solo ya Family filter use karein.',
+    en: 'Switch between All, Solo, and Family rounds to check your accuracy and dates across your latest 50 rounds.',
+    hi: 'अपनी पिछली 50 क्विज़ की सटीकता और तारीखें देखने के लिए सभी, एकल या परिवार टैब बदलें।',
+    hinglish: 'Apni latest 50 rounds ki accuracy aur dates dekhne ke liye All, Solo ya Family filter use karein.',
   },
   'quizSettings.options.title': {
-    en: 'Comfortable Reading & Haptics',
-    hi: 'पढ़ने की सुविधा और कंपन',
-    hinglish: 'Text Size aur Haptics',
+    en: 'Text size and vibration',
+    hi: 'अक्षरों का आकार और कंपन',
+    hinglish: 'Text size aur vibration',
   },
   'quizSettings.options.body': {
-    en: 'Change language, enlarge quiz text for effortless reading, or toggle vibration feedback on answers.',
-    hi: 'आरामदायक पठन के लिए भाषा या अक्षर आकार बदलें, और उत्तर पर हल्का कंपन चालू या बंद करें।',
-    hinglish: 'Aasaan reading ke liye language ya text size badlein, aur answers par haptics on/off karein.',
+    en: 'Change the language or make the text bigger. You can also turn answer vibration on or off.',
+    hi: 'भाषा बदलें या अक्षर बड़े करें। जवाब देते समय फ़ोन का कंपन चालू या बंद भी कर सकते हैं।',
+    hinglish: 'Language badlein ya text bada karein. Jawab dete waqt phone ka vibration on ya off bhi kar sakte hain.',
   },
 
   // ── Jaap Hub ────────────────────────────────────────────────────────────────
@@ -554,9 +544,9 @@ export const tourStepCopy = {
     hinglish: 'Mala aur Jaap Settings',
   },
   'jaapHub.header.body': {
-    en: 'Tap the bead pill to switch between Rudraksha, Tulsi, Sandalwood, or Crystal—and tap the gear to set your daily mala goal or reminders.',
-    hi: 'रुद्राक्ष, तुलसी, चंदन या स्फटिक माला बदलने के लिए मनका बटन दबाएं, और दैनिक लक्ष्य व रिमाइंडर के लिए सेटिंग खोलें।',
-    hinglish: 'Rudraksha, Tulsi, Sandalwood ya Crystal mala badalne ke liye bead pill tap karein, aur daily target/reminder ke liye Settings kholein.',
+    en: 'Tap the mala name to change it. Open Settings for your daily goal and reminder.',
+    hi: 'माला बदलने के लिए उसके नाम पर टैप करें। रोज़ का लक्ष्य और रिमाइंडर सेटिंग में मिलेंगे।',
+    hinglish: 'Mala badalne ke liye uske naam par tap karein. Roz ka goal aur reminder Settings mein milega.',
   },
   'jaapHub.mantra.title': {
     en: 'Switch or Add Your Mantra',
@@ -564,19 +554,19 @@ export const tourStepCopy = {
     hinglish: 'Apna Mantra Chunein ya Likhein',
   },
   'jaapHub.mantra.body': {
-    en: 'Tap your mantra anytime to pick another sacred chant or write your own personal mantra.',
-    hi: 'कोई दूसरा पवित्र मंत्र चुनने या अपना निजी मंत्र जोड़ने के लिए यहाँ टैप करें।',
-    hinglish: 'Koi aur sacred mantra select karne ya apna custom mantra add karne ke liye yahan tap karein.',
+    en: 'To change or add a mantra, open Settings and tap Choose your mantra.',
+    hi: 'मंत्र बदलने या जोड़ने के लिए सेटिंग खोलें और अपना मंत्र चुनें पर टैप करें।',
+    hinglish: 'Mantra badalne ya jodne ke liye Settings kholein aur Apna mantra chunein par tap karein.',
   },
   'jaapHub.mala.title': {
-    en: 'Begin & Pull Beads Down',
-    hi: 'शुरू करें और मनका नीचे खींचें',
-    hinglish: 'Shuru Karein aur Bead Neeche Pull Karein',
+    en: 'Start or continue Jaap',
+    hi: 'जप शुरू करें या जारी रखें',
+    hinglish: 'Jaap shuru karein ya jaari rakhein',
   },
   'jaapHub.mala.body': {
-    en: 'Tap Begin practice (or Resume) below first, then slide a bead downward to count each repetition toward a 108-bead mala.',
-    hi: 'पहले नीचे "अभ्यास शुरू करें" दबाएं, फिर 108 मनकों की माला गिनने के लिए हर बार मनके को नीचे की ओर स्वाइप करें।',
-    hinglish: 'Pehle neeche Begin/Resume practice dabayein, phir 108-bead mala count karne ke liye har baar bead ko neeche slide karein.',
+    en: 'Tap the card to start or continue your jaap.',
+    hi: 'जप शुरू करने या जारी रखने के लिए कार्ड पर टैप करें।',
+    hinglish: 'Jaap shuru karne ya jaari rakhne ke liye card par tap karein.',
   },
   'jaapHub.daily.title': {
     en: 'Daily Jaap Intention',
@@ -591,14 +581,24 @@ export const tourStepCopy = {
 
   // ── Jaap Practice ───────────────────────────────────────────────────────────
   'jaapPractice.mala.title': {
-    en: 'Distraction-Free Mala',
-    hi: 'एकाग्र माला साधना',
-    hinglish: 'Distraction-Free Mala',
+    en: 'Count each Jaap',
+    hi: 'हर जप गिनें',
+    hinglish: 'Har jaap ginein',
   },
   'jaapPractice.mala.body': {
-    en: 'Pull beads downward smoothly to count. Use Undo below if you slipped a bead, or tap Finish for now to log your session.',
-    hi: 'गिनती के लिए मनके को नीचे खींचें। गलती होने पर Undo दबाएं, या सत्र सहेजने के लिए नीचे "अभी समाप्त करें" चुनें।',
-    hinglish: 'Count karne ke liye bead ko neeche slide karein. Galti se ginti ho jaaye to Undo dabayein, ya save karne ke liye Finish for now tap karein.',
+    en: 'After each chant, tap a bead or pull it down once. Tap Undo if you counted by mistake. Tap Finish for now when you’re done.',
+    hi: 'हर जप के बाद मनके पर एक बार टैप करें या उसे नीचे खींचें। गलती हो जाए तो वापस करें दबाएँ। जप पूरा हो जाए तो अभी के लिए पूरा करें दबाएँ।',
+    hinglish: 'Har jaap ke baad manke par ek baar tap karein ya use neeche kheenchein. Galti ho jaaye to Wapas karein dabayein. Jaap ho jaaye to Abhi ke liye poora karein dabayein.',
+  },
+  'jaap.sound.title': {
+    en: 'Jaap sound',
+    hi: 'जप की आवाज़',
+    hinglish: 'Jaap ki awaaz',
+  },
+  'jaap.sound.body': {
+    en: 'Tanpura plays while you do Jaap. Tap Mute Jaap sound to turn off the music and recorded voice.',
+    hi: 'जप करते समय तानपुरा बजता है। संगीत और रिकॉर्डिंग रोकने के लिए जप की आवाज़ बंद करें दबाएँ।',
+    hinglish: 'Jaap karte waqt tanpura bajta hai. Music aur recording band karne ke liye Jaap ki awaaz band karein dabayein.',
   },
 
   // ── Jaap Sub-Screens ────────────────────────────────────────────────────────
@@ -608,19 +608,19 @@ export const tourStepCopy = {
     hinglish: 'Apni Sacred Mala Chunein',
   },
   'jaapMala.grid.body': {
-    en: 'Tap any of the four sacred materials to read its qualities, then tap Use this mala below.',
-    hi: 'चारों पवित्र सामग्रियों में से किसी एक पर टैप करके उसका महत्व देखें, फिर नीचे "इस माला का उपयोग करें" दबाएं।',
-    hinglish: 'Charon sacred materials mein se kisi par tap karke details padhein, phir neeche Use this mala dabayein.',
+    en: 'Tap a mala to pick it. Then tap Use this mala to choose your mantra.',
+    hi: 'अपनी पसंद की माला पर टैप करें। फिर मंत्र चुनने के लिए यह माला चुनें दबाएँ।',
+    hinglish: 'Apni pasand ki mala par tap karein. Phir mantra chunne ke liye Yeh mala chunein dabayein.',
   },
   'jaapMantras.list.title': {
-    en: 'Preset & Custom Mantras',
-    hi: 'मंत्र चुनें या स्वयं लिखें',
-    hinglish: 'Preset aur Custom Mantras',
+    en: 'Choose your mantra',
+    hi: 'अपना मंत्र चुनें',
+    hinglish: 'Apna mantra chunein',
   },
   'jaapMantras.list.body': {
-    en: 'Tap any mantra card to chant it, or scroll down to Your own mantra to save a personal mantra.',
-    hi: 'किसी भी मंत्र पर टैप करके उसे चुनें, या नीचे स्क्रॉल करके अपना स्वयं का मंत्र सहेजें।',
-    hinglish: 'Kisi bhi mantra card par tap karke select karein, ya neeche scroll karke apna custom mantra save karein.',
+    en: 'Tap a mantra to choose it. If it has a recording, it plays as you count. Scroll down to add your own mantra.',
+    hi: 'मंत्र चुनने के लिए उस पर टैप करें। रिकॉर्डिंग हो तो गिनते समय मंत्र सुनाई देगा। अपना मंत्र जोड़ने के लिए नीचे जाएँ।',
+    hinglish: 'Mantra chunne ke liye us par tap karein. Recording hogi to ginte waqt mantra sunai dega. Apna mantra jodne ke liye neeche jaayein.',
   },
   'jaapHistory.calendar.title': {
     en: 'Your Jaap History',
@@ -638,9 +638,9 @@ export const tourStepCopy = {
     hinglish: 'Targets, History aur Reminders',
   },
   'jaapPrefs.controls.body': {
-    en: 'Switch your mala, open full practice history, set how many 108-bead malas you aim for daily, or turn on a gentle daily reminder.',
-    hi: 'यहाँ से माला बदलें, अभ्यास इतिहास देखें, रोज़ की माला का लक्ष्य तय करें या दैनिक रिमाइंडर चालू करें।',
-    hinglish: 'Yahan se mala badlein, history dekhein, daily mala target set karein, ya optional daily reminder on karein.',
+    en: 'Change your mala or mantra, see your past Jaap, or set a daily goal and reminder.',
+    hi: 'माला या मंत्र बदलें, पिछला जप देखें या रोज़ का लक्ष्य और रिमाइंडर लगाएँ।',
+    hinglish: 'Mala ya mantra badlein, pichhla jaap dekhein ya roz ka goal aur reminder lagaayein.',
   },
 } as const satisfies Record<string, LocalizedTourText>;
 

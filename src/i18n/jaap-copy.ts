@@ -1,21 +1,30 @@
 export const jaapCopy = {
+  "Choose a mala. You’ll pick your mantra next.": [
+    "माला चुनें। इसके बाद अपना मंत्र चुनें।",
+    "Mala chunein. Iske baad apna mantra chunein.",
+  ],
+  "Tap a mantra to choose it. If it has a recording, you’ll hear it as you count.": [
+    "मंत्र चुनने के लिए उस पर टैप करें। रिकॉर्डिंग हो तो गिनते समय मंत्र सुनाई देगा।",
+    "Mantra chunne ke liye us par tap karein. Recording hogi to ginte waqt mantra sunai dega.",
+  ],
+  "Open Jaap practice": ["जप की स्क्रीन खोलें", "Jaap ki screen kholein"],
+  "Mute Jaap sound": ["जप की आवाज़ बंद करें", "Jaap ki awaaz band karein"],
+  "Turn Jaap sound on": ["जप की आवाज़ चालू करें", "Jaap ki awaaz chalu karein"],
+  "No voice recording": ["आवाज़ की रिकॉर्डिंग नहीं है", "Awaaz ki recording nahi hai"],
   "THIS MALA": ["इस माला में", "Is mala mein"],
   "YOUR MANTRA": ["आपका मंत्र", "AAPKA MANTRA"],
   "of {count}": ["कुल {count} में से", "kul {count} mein se"],
   "One bead.\nOne moment.": ["एक मनका।\nएक पल।", "Ek manka.\nEk pal."],
   "One touch for each complete chant.": ["हर पूरे जप पर एक बार छुएँ।", "Har poore jaap par ek baar chhuyein."],
   "Pull down or tap the beads": ["मनके नीचे खींचें या छुएँ", "Manke neeche kheenchein ya chhuyein"],
-  "Practice paused": ["साधना में विराम", "Sadhana mein viraam"],
+  "Practice paused": ["जप अभी रुका है", "Jaap abhi ruka hai"],
   "Your quiet moment": ["आपका शांत पल", "Aapka shaant pal"],
   "In your own rhythm": ["अपनी लय में", "Apni lay mein"],
   "Your progress is saved. Take your time.": ["आपकी साधना सहेजी है। अपना समय लें।", "Aapki sadhana save hai. Apna samay lein."],
   "Begin when you feel ready.": ["जब मन हो, आरंभ करें।", "Jab mann ho, aarambh karein."],
-  "Begin practice": ["साधना शुरू करें", "Sadhana shuru karein"],
-  "Resume practice": ["साधना फिर शुरू करें", "Sadhana phir shuru karein"],
-  "Practice is paused. Tap 'Resume practice' to continue.": [
-    "साधना में विराम है। जप जारी रखने के लिए 'साधना फिर शुरू करें' पर टैप करें।",
-    "Sadhana paused hai. Jaap jaari rakhne ke liye 'Resume practice' par tap karein."
-  ],
+  "Begin practice": ["जप शुरू करें", "Jaap shuru karein"],
+  "Continue jaap": ["जप जारी रखें", "Jaap jaari rakhein"],
+  "Practice is paused. Tap 'Resume practice' to continue.": ["फिर से गिनने के लिए ‘जप जारी रखें’ दबाएँ।", "Phir se ginne ke liye ‘Jaap jaari rakhein’ dabayein."],
   "Tap to resume": ["शुरू करने के लिए टैप करें", "Tap to resume"],
   "jaap today": ["जप आज", "jaap aaj"],
   "{count} malas today": ["आज {count} मालाएँ", "Aaj {count} malayein"],
@@ -146,10 +155,7 @@ export const jaapCopy = {
     "माला पूरी हुई। अपनी गति से जारी रखें।",
     "Mala poori hui. Apni gati se jaari rakhein."
   ],
-  "Daily intention: {count} jaap": [
-    "दैनिक संकल्प: {count} जप",
-    "Roz ka sankalp: {count} jaap"
-  ],
+  "Daily intention: {count} jaap": ["आज का लक्ष्य: {count} जप", "Aaj ka goal: {count} jaap"],
   "Last count undone.": [
     "पिछला जप वापस किया गया।",
     "Pichhla jaap wapas kiya gaya."
@@ -162,10 +168,7 @@ export const jaapCopy = {
     "यह माला रीसेट करें?",
     "Yeh mala reset karein?"
   ],
-  "Your current count will return to zero. Earned points stay yours.": [
-    "आपकी वर्तमान गिनती शून्य हो जाएगी। अर्जित अंक आपके ही रहेंगे।",
-    "Aapki current ginti zero ho jayegi. Mile hue points aapke hi rahenge."
-  ],
+  "Your current count will return to zero. Earned points stay yours.": ["इस माला की गिनती फिर से शून्य होगी। आपके अंक बने रहेंगे।", "Is mala ki ginti phir se zero hogi. Aapke points bane rahenge."],
   "Count reset to zero.": [
     "गिनती शून्य पर रीसेट हो गई।",
     "Ginti zero par reset ho gayi."
@@ -198,10 +201,7 @@ export const jaapCopy = {
     "अपने लिए बिताया एक सुंदर पल",
     "Apne liye bitaya ek sundar pal"
   ],
-  "Your daily intention is complete": [
-    "आज का संकल्प पूरा हुआ",
-    "Aaj ka sankalp poora hua"
-  ],
+  "Your daily intention is complete": ["आज का जप पूरा हुआ", "Aaj ka jaap poora hua"],
   "{count} jaap · {minutes} active minutes": [
     "{count} जप · {minutes} सक्रिय मिनट",
     "{count} jaap · {minutes} sakriya minute"
@@ -247,8 +247,8 @@ export const jaapCopy = {
     "Mantra ke shabd"
   ],
   "Transliteration (optional)": [
-    "लिप्यंतरण (वैकल्पिक)",
-    "Roman mein mantra (vaikalpik)"
+    "मंत्र अंग्रेज़ी अक्षरों में (ज़रूरी नहीं)",
+    "Mantra English aksharon mein (zaroori nahi)"
   ],
   "Save mantra": [
     "मंत्र सहेजें",
@@ -258,10 +258,7 @@ export const jaapCopy = {
     "इस स्थान को अपना बनाएँ।",
     "Is jagah ko apna banayein."
   ],
-  "Daily mala target": [
-    "दैनिक माला लक्ष्य",
-    "Roz ka mala lakshya"
-  ],
+  "Daily mala target": ["रोज़ कितनी मालाएँ", "Roz kitni malayein"],
   "Choose how many malas you aim to complete each day. One mala is 108 jaap, so 2 malas means 216 jaap. You can keep chanting after reaching your goal.": [
     "तय करें कि आप हर दिन कितनी मालाएँ पूरी करना चाहते हैं। एक माला में 108 जप होते हैं, इसलिए 2 मालाएँ यानी 216 जप। लक्ष्य पूरा होने के बाद भी आप जप जारी रख सकते हैं।",
     "Tay karein ki aap har din kitni malayein poori karna chahte hain. Ek mala mein 108 jaap hote hain, toh 2 malayein yaani 216 jaap. Lakshya poora hone ke baad bhi aap jaap jaari rakh sakte hain."
@@ -279,21 +276,15 @@ export const jaapCopy = {
     "Notifications ki anumati nahi hai. Aap kabhi bhi jaap kar sakte hain."
   ],
   "Reminder could not be updated. Please retry.": [
-    "स्मरण अपडेट नहीं हुआ। फिर प्रयास करें।",
-    "Reminder update nahi hua. Phir try karein."
+    "स्मरण अपडेट नहीं हुआ। फिर कोशिश करें।",
+    "Reminder update nahi hua. Phir koshish karein."
   ],
-  "Reminder time (24-hour HH:MM)": [
-    "स्मरण का समय (24 घंटे HH:MM)",
-    "Reminder ka samay (24 ghante HH:MM)"
-  ],
+  "Reminder time (24-hour HH:MM)": ["रिमाइंडर का समय (जैसे 18:30)", "Reminder ka samay (jaise 18:30)"],
   "Save reminder time": [
     "स्मरण का समय सहेजें",
     "Reminder ka samay save karein"
   ],
-  "Reminders are optional. Your practice is always available offline.": [
-    "स्मरण वैकल्पिक है। आपकी साधना हमेशा ऑफलाइन उपलब्ध है।",
-    "Reminder vaikalpik hai. Aapki sadhana hamesha offline uplabdh hai."
-  ],
+  "Reminders are optional. Your practice is always available offline.": ["रिमाइंडर बंद कर सकते हैं। बिना इंटरनेट के भी जप कर सकते हैं।", "Reminder band kar sakte hain. Bina internet ke bhi jaap kar sakte hain."],
   "Saved": [
     "सहेजा गया",
     "Save ho gaya"
@@ -346,14 +337,8 @@ export const jaapCopy = {
     "आज: {count} जप",
     "Aaj: {count} jaap"
   ],
-  "A moment for your jaap": [
-    "आपके जप का एक पल",
-    "Aapke jaap ka ek pal"
-  ],
-  "Your mala is ready whenever you are.": [
-    "जब आप तैयार हों, आपकी माला तैयार है।",
-    "Jab aap taiyar hon, aapki mala taiyar hai."
-  ],
+  "A moment for your jaap": ["जप का समय", "Jaap ka samay"],
+  "Your mala is ready whenever you are.": ["जब मन हो, अपनी माला खोलें।", "Jab mann ho, apni mala kholein."],
   "Your practice could not be saved. Your saved data is safe.": [
     "साधना सहेजी नहीं जा सकी। सहेजा गया डेटा सुरक्षित है।",
     "Sadhana save nahi ho saki. Save kiya gaya data surakshit hai."

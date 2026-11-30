@@ -49,10 +49,10 @@ const templates: [RegExp, (...args: string[]) => string][] = [
   [/^(\d+) players$/, n => `${n} khiladi`], [/^Player (\d+) name$/, n => `Khiladi ${n} ka naam`], [/^Player (\d+)$/, n => `Khiladi ${n}`],
   [/^(\d+) explored • (\d+) mastered$/, (a,b) => `${a} dekhe • ${b} achhe se seekhe`],
   [/^(\d+)\/120 lessons completed$/, n => `${n}/120 lessons poore hue`], [/^(\d+) questions$/, n => `${n} questions`],
-  [/^Knowledge collection \((\d+)\/30\)$/, n => `Gyaan collection (${n}/30)`], [/^Lesson (\d+)$/, n => `Lesson ${n}`],
+  [/^Lesson (\d+)$/, n => `Lesson ${n}`],
   [/^Completed • Best (\d+)\/5$/, n => `Poora hua • Best ${n}/5`], [/^(\d+) of (\d+) correct$/, (a,b) => `${b} mein ${a} sahi`],
   [/^Personal best for this selection: (\d+)\/(\d+)$/, (a,b) => `Is selection ka personal best: ${a}/${b}`],
-  [/^Knowledge cards collected: (\d+)\/30$/, n => `Knowledge cards mile: ${n}/30`], [/^Your question (\d+) of 5$/, n => `Aapka question ${n}/5`],
+  [/^Your question (\d+) of 5$/, n => `Aapka question ${n}/5`],
   [/^Question (\d+) of (\d+)$/, (a,b) => `Question ${a}/${b}`],
   [/^(\d+) questions available for this round\. No timer\.$/, n => `Is round ke liye ${n} questions available hain. Koi timer nahi.`],
 ];

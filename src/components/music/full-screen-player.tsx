@@ -87,7 +87,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
-  const tr = (en: string, hi: string) => (language === 'hi' ? hi : en);
+  const tr = (en: string, hi: string, hinglish: string) => ({ en, hi, hinglish })[language];
 
   const [sheet, setSheet] = useState<'speed' | 'timer' | null>(null);
   const [barWidth, setBarWidth] = useState(1);
@@ -172,7 +172,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
   const downloadBusy = downloadPending || !!download?.saved && ['queued', 'downloading', 'verifying'].includes(download.status);
   const downloadDisabled = Platform.OS === 'web' || downloadSaved || downloadBusy || !p.currentTrack?.asset;
   const percentage = download ? Math.min(99, Math.floor(download.bytesWritten / download.totalBytes * 100)) : 0;
-  const downloadLabel = p.currentTrack?.bundledId ? tr('Included with app', 'ऐप में शामिल') : downloadSaved ? tr('Downloaded ✓', 'डाउनलोड हो गया ✓') : downloadBusy ? `${tr('Downloading…', 'डाउनलोड हो रहा है…')} ${percentage}%` : downloadError || download?.saved && ['failed','paused','cancelled'].includes(download.status) ? tr('Retry download', 'फिर डाउनलोड करें') : tr('Download', 'डाउनलोड');
+  const downloadLabel = p.currentTrack?.bundledId ? tr("Included with app", "ऐप में शामिल", "App ke saath milta hai") : downloadSaved ? tr("Downloaded ✓", "डाउनलोड हो गया ✓", "Download ho gaya ✓") : downloadBusy ? `${tr("Downloading…", "डाउनलोड हो रहा है…", "Download ho raha hai…")} ${percentage}%` : downloadError || download?.saved && ['failed','paused','cancelled'].includes(download.status) ? tr("Retry download", "फिर डाउनलोड करें", "Phir download karein") : tr("Download", "डाउनलोड", "Download karein");
   const { scrollRef: playerScrollRef, onScroll: onPlayerScroll, scrollBy: playerScrollBy } = useScrollViewTourBridge();
   useScreenTour('player', { enabled: p.isFullPlayerVisible && !!track && !sheet });
 
@@ -224,7 +224,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             <View style={styles.topBar}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={tr('Close player', 'प्लेयर बंद करें')}
+                accessibilityLabel={tr("Close player", "प्लेयर बंद करें", "Player band karein")}
                 onPress={p.closeFullPlayer}
                 hitSlop={12}
                 style={({ pressed }) => [
@@ -238,7 +238,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               <View style={styles.topHeaderPill}>
                 <Flame size={12} color={C.saffron} fill={C.saffron} />
                 <TextR style={styles.topHeaderPillText}>
-                  {tr('SACRED AUDIO', 'पवित्र संगीत')}
+                  {tr("SACRED AUDIO", "पवित्र संगीत", "Bhakti music")}
                 </TextR>
               </View>
 
@@ -248,8 +248,8 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                   accessibilityRole="button"
                   accessibilityLabel={
                     isFav
-                      ? tr('Remove favorite', 'पसंदीदा हटाएँ')
-                      : tr('Add favorite', 'पसंदीदा बनाएँ')
+                      ? tr("Remove favorite", "पसंदीदा हटाएँ", "Pasand se hatayein")
+                      : tr("Add favorite", "पसंदीदा बनाएँ", "Pasand mein rakhein")
                   }
                   onPress={() => p.toggleFavorite(track.id)}
                   hitSlop={12}
@@ -273,11 +273,11 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             <TourTarget id="player.tabs">
               <SmoothSegmentedTabs
                 tabs={[
-                  { id: 'art' as const, label: tr('Sacred Art', 'चित्र'), icon: Music },
+                  { id: 'art' as const, label: tr("Sacred Art", "चित्र", "Bhakti ki tasveer"), icon: Music },
                   ...(track.lyrics?.length
-                    ? [{ id: 'lyrics' as const, label: tr('Shlokas & Meaning', 'श्लोक व अर्थ'), icon: BookOpen }]
+                    ? [{ id: 'lyrics' as const, label: tr("Shlokas & Meaning", "श्लोक व अर्थ", "Shlok aur matlab"), icon: BookOpen }]
                     : []),
-                  { id: 'queue' as const, label: `${tr('Queue', 'सूची')} (${p.queue.length})`, icon: ListMusic },
+                  { id: 'queue' as const, label: `${tr("Playing next", "इसके बाद क्या बजेगा", "Aage kya bajega")} (${p.queue.length})`, icon: ListMusic },
                 ]}
                 activeTab={tab}
                 onSelectTab={setTab}
@@ -333,7 +333,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                       }}
                       onPress={() => run(() => p.seekTo(l.startMs))}
                       accessibilityRole="button"
-                      accessibilityLabel={`${tr('Seek to', 'यहाँ जाएँ')} ${time(
+                      accessibilityLabel={`${tr("Go to", "यहाँ जाएँ", "Yahan jaayein")} ${time(
                         l.startMs,
                       )}`}
                       style={[
@@ -364,7 +364,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                 >
                   <BookOpen size={12} color="#FFFFFF" />
                   <TextR style={styles.followPillText}>
-                    {tr('Follow shlokas', 'बोल के साथ चलें')}
+                    {tr("Follow shlokas", "बोल के साथ चलें", "Saath mein shlok padhein")}
                   </TextR>
                 </Pressable>
               )}
@@ -412,12 +412,12 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                         {t.title}
                       </TextR>
                       <TextR style={styles.queueTrackArtist} numberOfLines={1}>
-                        {t.subtitle || t.artist || (isAvail ? tr('Available', 'उपलब्ध') : tr('Coming soon', 'शीघ्र आ रहा है'))}
+                        {t.subtitle || t.artist || (isAvail ? tr("Available", "उपलब्ध", "Mil sakta hai") : tr("Coming soon", "शीघ्र आ रहा है", "Jald aayega"))}
                       </TextR>
                     </View>
 
                     <TextR style={styles.queueTrackDuration}>
-                      {isAvail ? time(t.durationMs) : tr('Preview', 'पूर्वावलोकन')}
+                      {isAvail ? time(t.durationMs) : tr("Preview", "पूर्वावलोकन", "Thoda sunein")}
                     </TextR>
                   </Pressable>
                 );
@@ -431,7 +431,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               {track.title}
             </TextR>
             <TextR style={styles.trackArtist}>
-              {track.subtitle || track.artist || (track.raga ? `${track.raga} · ` : '') + tr('Daily Meditation', 'दैनिक ध्यान')}
+              {track.subtitle || track.artist || (track.raga ? `${track.raga} · ` : '') + tr("Daily Meditation", "दैनिक ध्यान", "Roz ka dhyan")}
             </TextR>
           </View>
 
@@ -446,7 +446,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                 style={styles.retryBtn}
                 accessibilityRole="button"
               >
-                <TextR style={styles.retryBtnText}>{tr('Retry', 'फिर प्रयास करें')}</TextR>
+                <TextR style={styles.retryBtnText}>{tr("Retry", "फिर प्रयास करें", "Phir koshish karein")}</TextR>
               </Pressable>
             </View>
           )}
@@ -460,7 +460,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               style={styles.scrubTrack}
               accessible
               accessibilityRole="adjustable"
-              accessibilityLabel={tr('Playback position', 'चलने का स्थान')}
+              accessibilityLabel={tr("Position in the recording", "रिकॉर्डिंग में अभी कहाँ हैं", "Recording mein abhi kahan hain")}
               accessibilityValue={{
                 min: 0,
                 max: Math.round(p.durationMs / 1000),
@@ -469,8 +469,8 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               }}
               accessibilityState={{ disabled: !p.seekable }}
               accessibilityActions={[
-                { name: 'increment', label: tr('Forward 15 seconds', '15 सेकंड आगे') },
-                { name: 'decrement', label: tr('Back 15 seconds', '15 सेकंड पीछे') },
+                { name: 'increment', label: tr("Forward 15 seconds", "15 सेकंड आगे", "15 second aage") },
+                { name: 'decrement', label: tr("Back 15 seconds", "15 सेकंड पीछे", "15 second peeche") },
               ]}
               onAccessibilityAction={(e) =>
                 run(() =>
@@ -511,7 +511,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             {/* Shuffle */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr('Shuffle', 'फेरबदल')}
+              accessibilityLabel={tr("Mix up the order", "आगे-पीछे के क्रम में चलाएँ", "Mile-jule kram mein bajayein")}
               accessibilityState={{ selected: p.shuffle }}
               onPress={p.toggleShuffle}
               style={({ pressed }) => [
@@ -530,7 +530,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             {/* Previous */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr('Previous', 'पिछला')}
+              accessibilityLabel={tr("Previous", "पिछला", "Pichhla")}
               disabled={!p.canPrevious}
               accessibilityState={{ disabled: !p.canPrevious }}
               onPress={() => run(p.prevTrack)}
@@ -547,7 +547,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
-                p.isLoading ? tr('Cancel loading', 'लोड करना रद्द करें') : p.isPlaying ? tr('Pause', 'रोकें') : tr('Play', 'चलाएँ')
+                p.isLoading ? tr("Cancel loading", "लोड करना रद्द करें", "Load karna rokein") : p.isPlaying ? tr("Pause", "रोकें", "Rokein") : tr("Play", "चलाएँ", "Chalayein")
               }
               accessibilityState={{ busy: p.isLoading || p.isBuffering || p.isSeeking }}
               onPress={p.togglePlayPause}
@@ -571,7 +571,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             {/* Next */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr('Next', 'अगला')}
+              accessibilityLabel={tr("Next", "अगला", "Agla")}
               disabled={!p.canNext}
               accessibilityState={{ disabled: !p.canNext }}
               onPress={() => run(p.nextTrack)}
@@ -587,9 +587,10 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             {/* Repeat */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${tr('Repeat', 'दोहराएँ')}: ${tr(
-                p.repeatMode,
-                { off: 'बंद', all: 'सभी', one: 'एक' }[p.repeatMode],
+              accessibilityLabel={`${tr("Repeat", "दोहराएँ", "Dobara bajayein")}: ${tr(
+                { off: 'Off', all: 'All recordings', one: 'This recording' }[p.repeatMode],
+                { off: 'बंद', all: 'सभी रिकॉर्डिंग', one: 'यह रिकॉर्डिंग' }[p.repeatMode],
+                { off: 'Band', all: 'Saari recordings', one: 'Yeh recording' }[p.repeatMode],
               )}`}
               onPress={p.cycleRepeatMode}
               style={({ pressed }) => [
@@ -611,13 +612,13 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             </View>
           </TourTarget>
 
-          {!!p.persistenceError && <View style={styles.alertNotice} accessibilityRole="alert"><TextR style={styles.alertNoticeText}>{tr('Listening progress or favorites could not be saved.', 'सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।')}</TextR></View>}
+          {!!p.persistenceError && <View style={styles.alertNotice} accessibilityRole="alert"><TextR style={styles.alertNoticeText}>{tr("Listening progress or favorites could not be saved.", "सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।", "Sune hue hisse ya pasand ki list save nahi hui.")}</TextR></View>}
           {/* Secondary Utilities Bar (Speed / Timer / Downloads) */}
           <TourTarget id="player.utilities" style={styles.utilitiesRow}>
             {/* Speed Pill */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr('Playback speed', 'चलाने की गति')}
+              accessibilityLabel={tr("Listening speed", "सुनने की रफ़्तार", "Sunne ki raftaar")}
               onPress={() => setSheet('speed')}
               style={({ pressed }) => [
                 styles.utilityPill,
@@ -633,7 +634,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             {/* Sleep Timer Pill */}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr('Sleep timer', 'स्लीप टाइमर')}
+              accessibilityLabel={tr("Stop music after a set time", "तय समय बाद संगीत बंद करें", "Music band hone ka samay")}
               onPress={() => setSheet('timer')}
               style={({ pressed }) => [
                 styles.utilityPill,
@@ -653,10 +654,10 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                 ]}
               >
                 {p.sleepTimer === 'end-of-track'
-                  ? tr('End of track', 'ट्रैक अंत')
+                  ? tr("End of track", "ट्रैक अंत", "Recording ka ant")
                   : p.sleepRemainingMs !== null
                   ? time(p.sleepRemainingMs)
-                  : tr('Sleep timer', 'स्लीप टाइमर')}
+                  : tr("Stop music after a set time", "तय समय बाद संगीत बंद करें", "Music band hone ka samay")}
               </TextR>
             </Pressable>
 
@@ -669,7 +670,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               onPress={() => {
                 setDownloadError('');setDownloadPending(true);
                 const selected = recordingKey;
-                void downloadTrack(track).catch(() => { if (recordingRef.current === selected) setDownloadError(tr('Could not download. Tap Retry.', 'डाउनलोड नहीं हुआ। फिर प्रयास करें।')); }).finally(() => { if (recordingRef.current === selected) setDownloadPending(false); });
+                void downloadTrack(track).catch(() => { if (recordingRef.current === selected) setDownloadError(tr("Could not download. Tap Retry.", "डाउनलोड नहीं हुआ। फिर प्रयास करें।", "Download nahi hua. Phir koshish karein.")); }).finally(() => { if (recordingRef.current === selected) setDownloadPending(false); });
               }}
               style={({ pressed }) => [styles.utilityPill, pressed && { opacity: 0.8 }]}
             >
@@ -702,13 +703,13 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               <View style={styles.sheetHeaderRow}>
                 <TextR serif style={styles.sheetTitle}>
                   {sheet === 'speed'
-                    ? tr('Playback Speed', 'चलाने की गति')
-                    : tr('Sleep Timer', 'स्लीप टाइमर')}
+                    ? tr("Listening speed", "सुनने की रफ़्तार", "Sunne ki raftaar")
+                    : tr("Stop music after a set time", "तय समय बाद संगीत बंद करें", "Music band hone ka samay")}
                 </TextR>
 
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={tr('Close options', 'विकल्प बंद करें')}
+                  accessibilityLabel={tr("Close options", "विकल्प बंद करें", "Options band karein")}
                   onPress={() => setSheet(null)}
                   hitSlop={10}
                   style={styles.sheetCloseBtn}
@@ -769,10 +770,10 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                     const isSelected = p.sleepTimer === opt;
                     const label =
                       opt === null
-                        ? tr('Off', 'बंद')
+                        ? tr("Off", "बंद", "Band")
                         : opt === 'end-of-track'
-                        ? tr('End of track', 'ट्रैक के अंत में')
-                        : `${opt} ${tr('minutes', 'मिनट')}`;
+                        ? tr("End of track", "ट्रैक के अंत में", "Recording ka ant")
+                        : `${opt} ${tr("minutes", "मिनट", "minute")}`;
 
                     return (
                       <Pressable

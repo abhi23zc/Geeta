@@ -10,6 +10,7 @@ import {
   ViewStyle,
   TextStyle,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -32,15 +33,14 @@ import { TourScrollProvider, useScrollViewTourBridge } from '@/features/screen-t
 import { useQuiz } from './provider';
 import { confirmAction } from './actions';
 import { useLanguage } from '@/i18n/provider';
-import { quizHinglishCopy } from '@/i18n/quiz-copy';
+import { quizScreenCopy } from '@/i18n/quiz-screen-copy';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function useCopy() {
   const { language } = useLanguage();
   return useCallback(
-    (en: string, hi: string) =>
-      language === 'en' ? en : language === 'hi' ? hi : quizHinglishCopy(en),
+    (en: string, hi: string) => quizScreenCopy(en, hi, language),
     [language]
   );
 }
@@ -137,6 +137,8 @@ export function Button({
   primary = false,
   readOnly = false,
   radio = false,
+  compact = false,
+  numberOfLines,
   variant = 'default',
   icon,
   style,
@@ -148,6 +150,8 @@ export function Button({
   primary?: boolean;
   readOnly?: boolean;
   radio?: boolean;
+  compact?: boolean;
+  numberOfLines?: number;
   variant?: 'default' | 'primary' | 'secondary' | 'outline' | 'danger';
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -185,6 +189,7 @@ export function Button({
       }}
       style={[
         styles.button,
+        compact && styles.buttonCompact,
         isPrimary && styles.buttonPrimary,
         selected && !isPrimary && styles.buttonSelected,
         isOutline && styles.buttonOutline,
@@ -197,6 +202,9 @@ export function Button({
       <View style={styles.buttonContentRow}>
         {icon && <View style={styles.buttonIconWrap}>{icon}</View>}
         <Text
+          numberOfLines={numberOfLines}
+          adjustsFontSizeToFit={numberOfLines === 1}
+          minimumFontScale={0.82}
           style={[
             styles.buttonText,
             isPrimary && styles.buttonTextPrimary,
@@ -209,8 +217,15 @@ export function Button({
           ]}
         >
           {label}
-          {selected && !radio ? '  ✓' : ''}
         </Text>
+        {selected && !radio && (
+          <Check
+            size={Math.round(14 * Math.min(scale, 1.15))}
+            color={isPrimary ? '#FFFFFF' : C.primary}
+            strokeWidth={2.75}
+            style={{ flexShrink: 0 }}
+          />
+        )}
       </View>
     </AnimatedPressable>
   );
@@ -360,6 +375,8 @@ export function QuizScreen({
   const t = useCopy();
   const { busy, error, bank, progress, retry, reset } = useQuiz();
   const { scrollRef, onScroll, scrollBy } = useScrollViewTourBridge();
+  const { width } = useWindowDimensions();
+  const horizontalPadding = width < 360 ? 12 : width >= 768 ? 24 : 16;
 
   const handleBack = useCallback(() => {
     if (onBack) onBack();
@@ -368,7 +385,7 @@ export function QuizScreen({
   }, [onBack, router]);
 
   const content = (
-    <View style={[styles.content, !scroll && { flex: 1 }]}>
+    <View style={[styles.content, { paddingHorizontal: horizontalPadding }, !scroll && { flex: 1 }]}>
       {/* Top Header Bar */}
       <View style={styles.headerRow}>
         {showBack ? (
@@ -388,11 +405,11 @@ export function QuizScreen({
         )}
 
         <View style={styles.headerTitleWrap}>
-          <Text numberOfLines={1} style={styles.headerTitle}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.headerTitle}>
             {title}
           </Text>
           {subtitle && (
-            <Text numberOfLines={1} style={styles.headerSubtitle}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.headerSubtitle}>
               {subtitle}
             </Text>
           )}
@@ -595,6 +612,11 @@ export const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
+  buttonCompact: {
+    minHeight: 46,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
   buttonPrimary: {
     backgroundColor: C.saffron,
     borderColor: '#F88448',
@@ -628,16 +650,19 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
+    maxWidth: '100%',
   },
   buttonIconWrap: {
     marginRight: 2,
+    flexShrink: 0,
   },
   buttonText: {
     fontSize: 15,
     fontWeight: '700',
     color: C.ink,
     textAlign: 'center',
+    flexShrink: 1,
   },
   buttonTextPrimary: {
     color: '#FFFFFF',

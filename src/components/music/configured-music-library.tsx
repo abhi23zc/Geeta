@@ -597,16 +597,16 @@ export function ConfiguredMusicLibrary() {
                 : section.theme);
       const defaultSubtitle =
         artworkTheme === "flute"
-          ? (language === "hi" ? "शांतिमय प्रातः बांसुरी" : "Peaceful Morning Flute")
+          ? t("Morning flute music")
           : artworkTheme === "mantra"
-            ? (language === "hi" ? "पवित्र वैदिक मंत्र और जाप" : "Vedic Mantras & Sacred Jaap")
+            ? t("Vedic mantras and jaap")
             : artworkTheme === "raga"
-              ? (language === "hi" ? "प्रातःकालीन ध्यान राग" : "Classical Dawn Ragas")
+              ? t("Morning ragas")
               : artworkTheme === "pranayama"
-                ? (language === "hi" ? "प्राणायाम और श्वास संगीत" : "Pranayama & Deep Breath Flow")
+                ? t("Music for breathing practice")
                 : artworkTheme === "soundscape"
-                  ? (language === "hi" ? "पवित्र मंदिर अनुनाद" : "Sacred Temple Atmospheres")
-                  : (language === "hi" ? "पवित्र आध्यात्मिक संग्रह" : "Sacred Contemplation");
+                  ? t("Temple sounds")
+                  : t("Music for quiet moments");
       const resolvedSubtitle =
         playlist.subtitle &&
         !playlist.subtitle.includes("tracks") &&
@@ -789,9 +789,7 @@ export function ConfiguredMusicLibrary() {
               {!!player.persistenceError && (
                 <View style={S.alertBanner} accessibilityRole="alert">
                   <TextR style={S.alertText}>
-                    {language === "hi"
-                      ? "सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।"
-                      : "Listening progress or favorites could not be saved."}
+                    {t("Could not save where you stopped or what you liked.")}
                   </TextR>
                 </View>
               )}

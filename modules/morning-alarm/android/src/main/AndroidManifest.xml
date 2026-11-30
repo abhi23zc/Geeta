@@ -9,6 +9,106 @@
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
   <application>
+    <receiver
+      android:name="expo.modules.morningalarm.ContinueListeningWidget"
+      android:exported="false"
+      android:label="@string/activity_listening_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/activity_listening_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.DailyQuizWidget"
+      android:exported="false"
+      android:label="@string/activity_quiz_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/activity_quiz_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.TodayIntentionsWidget"
+      android:exported="false"
+      android:label="@string/ritual_widget_intentions">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/ritual_intentions_widget_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.NextMorningAlarmWidget"
+      android:exported="false"
+      android:label="@string/ritual_widget_alarm">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/ritual_alarm_widget_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.OneMinutePauseWidget"
+      android:exported="false"
+      android:label="@string/ritual_widget_pause">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/ritual_pause_widget_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.MyJaapWidget"
+      android:exported="false"
+      android:label="@string/widget_my_jaap">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/jaap_widget_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.MyGrowthTreeWidget"
+      android:exported="false"
+      android:label="@string/widget_my_growth">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/growth_widget_provider" />
+    </receiver>
+    <receiver
+      android:name="expo.modules.morningalarm.DailyShlokaWidget"
+      android:exported="false"
+      android:label="@string/daily_shloka_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/daily_shloka_provider" />
+    </receiver>
     <service android:name=".MusicService" android:exported="true" android:foregroundServiceType="mediaPlayback">
       <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
     </service>

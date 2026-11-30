@@ -38,6 +38,14 @@ object AlarmScheduler {
       "scheduleError" to p.getString("error", null))
   }
 
+  @Synchronized fun confirmedWidgetTime(context: Context, config: AlarmConfig): Long? {
+    val p = prefs(context)
+    if (p.getString("status", null) != "scheduled" || p.getLong("revision", -1L) != config.revision) return null
+    val operation = PendingIntent.getBroadcast(context, REQUEST_ALARM, Intent(context, AlarmReceiver::class.java),
+      PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+    return if (operation == null) null else p.getLong("at", 0L).takeIf { it > 0L }
+  }
+
   @Synchronized fun scheduleNext(context: Context, config: AlarmConfig, force: Boolean = false): Long? {
     val at = nextOccurrence(config, Instant.now())?.toEpochMilli()
     if (!config.enabled || at == null) { cancel(context); return null }
@@ -50,6 +58,7 @@ object AlarmScheduler {
       scheduleAt(context, config, at)
       check(p.edit().putString("status", "scheduled").putLong("at", at)
         .putLong("revision", config.revision).putLong("updatedAt", System.currentTimeMillis()).remove("error").commit())
+      runCatching { RitualWidgets.alarmChanged(context) }
       return at
     } catch (error: Exception) {
       cancel(context, "failed")
@@ -105,6 +114,7 @@ object AlarmScheduler {
     }
     check(prefs(context).edit().putString("status", status).remove("at").remove("revision")
       .remove("error").putLong("updatedAt", System.currentTimeMillis()).commit())
+    if (status != "unknown") runCatching { RitualWidgets.alarmChanged(context) }
   }
 
   fun canScheduleExact(context: Context): Boolean {

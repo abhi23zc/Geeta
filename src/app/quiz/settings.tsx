@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   Globe,
   Type,
@@ -11,7 +11,7 @@ import {
 
 import { useQuiz } from '@/features/quiz/provider';
 import { confirmAction } from '@/features/quiz/actions';
-import { Button, Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
+import { Button, Copy, Panel, QuizScreen, useCopy, useQuizTextScale } from '@/features/quiz/ui';
 import { LanguagePicker } from '@/i18n/language-picker';
 import { C } from '@/constants/ritual-theme';
 import { TourTarget, useScreenTour } from '@/features/screen-tour';
@@ -19,7 +19,11 @@ import { TourTarget, useScreenTour } from '@/features/screen-tour';
 export default function Settings() {
   const { progress, busy, commit, reset } = useQuiz();
   const t = useCopy();
+  const { width } = useWindowDimensions();
+  const textScale = useQuizTextScale();
   useScreenTour('quiz-settings', { enabled: !!progress });
+  const useThreeColTextSize = width >= 440 && textScale <= 1.05;
+  const stackTextSize = width < 340;
 
   return (
     <QuizScreen
@@ -47,10 +51,12 @@ export default function Settings() {
             {t('Text Size', 'अक्षर आकार')}
           </Copy>
         </View>
-        <View style={s.textSizeRow}>
+        <View style={[s.textSizeRow, !useThreeColTextSize && s.textSizeWrapRow]}>
           {(['standard', 'large', 'extra'] as const).map(textSize => (
             <Button
               key={textSize}
+              compact
+              numberOfLines={1}
               label={
                 {
                   standard: t('Standard', 'सामान्य'),
@@ -60,7 +66,13 @@ export default function Settings() {
               }
               selected={progress?.settings.textSize === textSize}
               disabled={busy}
-              style={{ flex: 1, minHeight: 46 }}
+              style={
+                useThreeColTextSize
+                  ? s.flexTextSizeBtn
+                  : stackTextSize
+                  ? s.fullTextSizeBtn
+                  : s.wrapTextSizeBtn
+              }
               onPress={() => {
                 void commit(p => ({
                   ...p,
@@ -91,8 +103,8 @@ export default function Settings() {
         <Button
           label={
             progress?.settings.haptics
-              ? t('✓ Haptic Vibration: On', '✓ कंपन प्रतिक्रिया: चालू')
-              : t('✕ Haptic Vibration: Off', '✕ कंपन प्रतिक्रिया: बंद')
+              ? t('Haptic Vibration: On', 'कंपन प्रतिक्रिया: चालू')
+              : t('Haptic Vibration: Off', 'कंपन प्रतिक्रिया: बंद')
           }
           selected={!!progress?.settings.haptics}
           disabled={busy}
@@ -138,8 +150,8 @@ export default function Settings() {
         </View>
         <Copy small style={{ color: '#7F1D1D' }}>
           {t(
-            'This will clear your quiz mastery, scores, and saved question cards. Your morning ritual alarms and other app data will remain untouched.',
-            'यह केवल क्विज़ की प्रगति, अंक और सहेजे कार्ड हटाएगा। आपका अलार्म व अन्य ऐप डेटा सुरक्षित रहेगा।'
+            'This will clear your quiz mastery, scores, and saved questions. Your morning ritual alarms and other app data will remain untouched.',
+            'यह केवल क्विज़ की प्रगति, अंक और सहेजे प्रश्न हटाएगा। आपका अलार्म व अन्य ऐप डेटा सुरक्षित रहेगा।'
           )}
         </Copy>
         <Button
@@ -179,10 +191,28 @@ const s = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     lineHeight: 20,
+    flexShrink: 1,
   },
   textSizeRow: {
     flexDirection: 'row',
     gap: 8,
+  },
+  textSizeWrapRow: {
+    flexWrap: 'wrap',
+  },
+  flexTextSizeBtn: {
+    flex: 1,
+    minHeight: 46,
+  },
+  wrapTextSizeBtn: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    minHeight: 46,
+  },
+  fullTextSizeBtn: {
+    flexGrow: 1,
+    flexBasis: '100%',
+    minHeight: 46,
   },
   infoPanel: {
     backgroundColor: '#F0FDF4',

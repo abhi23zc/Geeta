@@ -411,9 +411,9 @@ export default function OnboardingScreen() {
                     <Lock size={18} color="#854D0E" />
                   </View>
                   <View style={s.featureCopy}>
-                    <TextR style={s.featureHeading}>100% Private & Free</TextR>
+                    <TextR style={s.featureHeading}>{t("No account needed")}</TextR>
                     <TextR style={s.featureSub}>
-                      No account or personal details needed
+                      {t("Start without sharing personal details.")}
                     </TextR>
                   </View>
                 </View>
@@ -427,7 +427,7 @@ export default function OnboardingScreen() {
               <View style={s.titleGroup}>
                 <View style={s.kickerPill}>
                   <Globe size={13} color={C.primary} />
-                  <TextR style={s.kickerText}>SACRED TONGUE</TextR>
+                  <TextR style={s.kickerText}>{t("App language")}</TextR>
                 </View>
                 <TextR serif accessibilityRole="header" style={s.title}>
                   {t("Choose your language")}
@@ -447,7 +447,7 @@ export default function OnboardingScreen() {
               <View style={s.titleGroup}>
                 <View style={s.kickerPill}>
                   <Flame size={13} color={C.saffron} />
-                  <TextR style={s.kickerText}>MORNING SADHANA</TextR>
+                  <TextR style={s.kickerText}>{t("Morning Ritual")}</TextR>
                 </View>
                 <TextR serif accessibilityRole="header" style={s.title}>
                   {t("Your morning ritual")}
@@ -470,7 +470,7 @@ export default function OnboardingScreen() {
                       1. {t("Set up your morning alarm")}
                     </TextR>
                     <TextR style={s.pathwaySub}>
-                      Wake gently with flute & sacred chants
+                      {t("Wake up to flute music or chants")}
                     </TextR>
                   </View>
                 </View>
@@ -484,9 +484,9 @@ export default function OnboardingScreen() {
                     <Wind size={20} color={C.greenDark} />
                   </View>
                   <View style={s.pathwayInfo}>
-                    <TextR style={s.pathwayHeader}>2. 4-4-6 Pranayama</TextR>
+                    <TextR style={s.pathwayHeader}>2. {t("Breathe")}</TextR>
                     <TextR style={s.pathwaySub}>
-                      Guided breathwork to center the mind
+                      {t("Follow a simple breathing exercise")}
                     </TextR>
                   </View>
                 </View>
@@ -500,9 +500,9 @@ export default function OnboardingScreen() {
                     <BookOpen size={20} color="#854D0E" />
                   </View>
                   <View style={s.pathwayInfo}>
-                    <TextR style={s.pathwayHeader}>3. Daily Gita Wisdom</TextR>
+                    <TextR style={s.pathwayHeader}>3. {t("Daily Gita")}</TextR>
                     <TextR style={s.pathwaySub}>
-                      Meaningful verse narration & reflection
+                      {t("Read or listen to a shloka and its meaning")}
                     </TextR>
                   </View>
                 </View>

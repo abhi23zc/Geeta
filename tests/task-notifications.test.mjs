@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { parseOwnerPayload } from '../shared/notifications.ts';
+import { translate } from '../src/i18n/translations.ts';
 
 // Exercise the actual services with native/storage boundaries replaced.
 function load(path, dependencies, DateClass = Date) {
@@ -33,11 +34,12 @@ test('task reminders migrate to an audible channel and schedule through the alar
     scheduleNotificationAsync: async request => { events.push('schedule'); scheduled.push(request); return `new-${scheduled.length}`; },
   };
   const service = load('../src/services/engagement-notifications.ts', {
+    '@/i18n/translations': { translate },
     'expo-notifications': notifications,
     'react-native': { Platform: { OS: 'android' } },
     '@react-native-async-storage/async-storage': { getItem: async key => storage.get(key) ?? null, setItem: async (key, value) => storage.set(key, value) },
   }, FixedDate);
-  await service.syncEngagementNotifications({ practiceCompleted: false, quizCompleted: false, hasSavedTeaching: false, alarmEnabled: true, alarmTime: '15:00', tasks: [
+  await service.syncEngagementNotifications({ practiceCompleted: false, quizCompleted: false, hasSavedTeaching: false, language: 'hi', alarmEnabled: true, alarmTime: '15:00', tasks: [
     { id: 'once', title: 'One-off', recurrence: 'once', timeMinutes: 870, reminderEnabled: true, done: false },
     { id: 'daily', title: 'Daily', recurrence: 'daily', timeMinutes: 870, reminderEnabled: true, done: false },
     { id: 'done', title: 'Completed', recurrence: 'once', timeMinutes: 870, reminderEnabled: true, done: true },
@@ -45,6 +47,7 @@ test('task reminders migrate to an audible channel and schedule through the alar
   ] });
   assert.equal(service.TASK_CHANNEL, 'personal-tasks-v2');
   const channel = channels.get(service.TASK_CHANNEL);
+  assert.equal(channel.name, 'कामों के रिमाइंडर');
   assert.equal(channel.importance, 4);
   assert.equal(channel.enableVibrate, true);
   assert.ok(channel.vibrationPattern.some(duration => duration > 0));
@@ -58,6 +61,7 @@ test('task reminders migrate to an audible channel and schedule through the alar
   assert.equal(tasks.filter(request => request.content.title === 'Daily').length, 31);
   assert.equal(tasks.length, 32);
   for (const request of tasks) {
+    assert.equal(request.content.body, 'आपके काम का समय हो गया है।');
     assert.equal(request.trigger.channelId, service.TASK_CHANNEL);
     assert.equal(request.content.sound, 'default');
     assert.equal(request.content.data.url, '/today');

@@ -33,13 +33,17 @@ object AlarmSnooze {
       stop = { AlarmService.pauseForSnooze(c, occurrence) },
     )
     AlarmActivity.finishVisible()
+    runCatching { RitualWidgets.alarmChanged(c) }
     return at
   }
   fun accepts(c: Context, occurrence: Long, revision: Long): Boolean {
     val p = prefs(c)
     return SnoozePolicy.accepts(occurrence, revision, p.getLong("occurrence", -1), p.getLong("revision", -1), pendingAt(c), System.currentTimeMillis())
   }
-  fun delivered(c: Context) { check(prefs(c).edit().putString("phase", "delivered").commit()) }
+  fun delivered(c: Context) {
+    check(prefs(c).edit().putString("phase", "delivered").commit())
+    runCatching { RitualWidgets.alarmChanged(c) }
+  }
   fun restore(c: Context) = synchronized(AlarmScheduler) {
     val p = prefs(c); val at = pendingAt(c); if (at == 0L) return@synchronized
     val config = AlarmStore.get(c)

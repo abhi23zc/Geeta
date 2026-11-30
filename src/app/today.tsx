@@ -1,7 +1,46 @@
-import { JaapHomeCard } from '@/features/jaap/home-card';
-import { useLanguage } from '@/i18n/provider';
-import { taskDisplayTitle } from '@/i18n/task-copy';
-import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { AruMascot } from "@/components/aru-mascot";
+import {
+  DawnMeshBackdrop,
+  Header,
+  TextR,
+  useDockHeight,
+} from "@/components/ritual-ui";
+import { C } from "@/constants/ritual-theme";
+import { JaapHomeCard } from "@/features/jaap/home-card";
+import {
+  TourHelpButton,
+  TourScrollProvider,
+  TourTarget,
+  useListTourBridge,
+  useScreenTour,
+} from "@/features/screen-tour";
+import { useLanguage } from "@/i18n/provider";
+import { taskDisplayTitle } from "@/i18n/task-copy";
+import { useContent } from "@/state/content-store";
+import {
+  TASK_CATEGORIES,
+  type TaskCategory,
+  type TaskInput,
+} from "@/state/tasks-model";
+import { useTasks, type Task } from "@/state/tasks-store";
+import { useLocalSearchParams, usePathname, useRouter } from "expo-router";
+import {
+  Bell,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  Dumbbell,
+  Leaf,
+  Pencil,
+  PenLine,
+  Plus,
+  Repeat2,
+  Sparkles,
+  SunMedium,
+} from "lucide-react-native";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -17,21 +56,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { usePathname } from "expo-router";
-import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Clock3,
-  Dumbbell,
-  Leaf,
-  Pencil,
-  PenLine,
-  Plus,
-  Repeat2,
-  SunMedium,
-} from "lucide-react-native";
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -42,28 +66,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { AruMascot } from "@/components/aru-mascot";
-import {
-  DawnMeshBackdrop,
-  Header,
-  TextR,
-  useDockHeight,
-} from "@/components/ritual-ui";
-import { C } from "@/constants/ritual-theme";
-import {
-  TourHelpButton,
-  TourScrollProvider,
-  TourTarget,
-  useListTourBridge,
-  useScreenTour,
-} from "@/features/screen-tour";
-import { useContent } from "@/state/content-store";
-import { useTasks, type Task } from "@/state/tasks-store";
-import {
-  TASK_CATEGORIES,
-  type TaskCategory,
-  type TaskInput,
-} from "@/state/tasks-model";
 
 const CATEGORY_ICONS = {
   Pranayama: SunMedium,
@@ -71,6 +73,32 @@ const CATEGORY_ICONS = {
   Health: Dumbbell,
   Mind: BookOpen,
 };
+const STARTER_TASKS: TaskInput[] = [
+  {
+    title: "Morning Surya Namaskar",
+    category: "Pranayama",
+    timeMinutes: 405,
+    recurrence: "daily",
+  },
+  {
+    title: "10 min Meditation",
+    category: "Mind",
+    timeMinutes: 450,
+    recurrence: "daily",
+  },
+  {
+    title: "Read 1 Gita Verse",
+    category: "Mind",
+    timeMinutes: 510,
+    recurrence: "daily",
+  },
+  {
+    title: "Evening Walk",
+    category: "Health",
+    timeMinutes: 1080,
+    recurrence: "daily",
+  },
+];
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const TaskRow = memo(
@@ -112,7 +140,10 @@ const TaskRow = memo(
             ) : null}
           </View>
           <View style={s.taskCopy}>
-            <TextR style={[s.taskTitle, task.done && s.taskDone]} numberOfLines={2}>
+            <TextR
+              style={[s.taskTitle, task.done && s.taskDone]}
+              numberOfLines={2}
+            >
               {taskDisplayTitle(task, language)}
             </TextR>
             <View style={s.meta}>
@@ -120,12 +151,19 @@ const TaskRow = memo(
               <TextR style={s.metaText}>{translateText(task.time)}</TextR>
               <View style={s.categoryTag}>
                 <CategoryIcon size={11} color={C.greenDark} strokeWidth={2.2} />
-                <TextR style={s.categoryText}>{translateText(task.category)}</TextR>
+                <TextR style={s.categoryText}>
+                  {translateText(task.category)}
+                </TextR>
               </View>
               {task.recurrence === "daily" ? (
                 <View style={s.recurrenceTag}>
                   <Repeat2 size={11} color={C.muted} />
                   <TextR style={s.recurrenceText}>{translate("Daily")}</TextR>
+                </View>
+              ) : null}
+              {task.reminderEnabled ? (
+                <View style={s.reminderTag}>
+                  <Bell size={10} color={C.primary} strokeWidth={2.2} />
                 </View>
               ) : null}
             </View>
@@ -135,7 +173,9 @@ const TaskRow = memo(
         {/* Explicit and Prominent Edit Button */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={translate('editTask', { title: taskDisplayTitle(task, language) })}
+          accessibilityLabel={translate("editTask", {
+            title: taskDisplayTitle(task, language),
+          })}
           onPress={() => onEdit(task)}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           style={({ pressed }) => [s.editButton, pressed && s.pressed]}
@@ -156,7 +196,8 @@ const TaskRow = memo(
     previous.task.category === next.task.category &&
     previous.task.done === next.task.done &&
     previous.task.timeMinutes === next.task.timeMinutes &&
-    previous.task.recurrence === next.task.recurrence,
+    previous.task.recurrence === next.task.recurrence &&
+    previous.task.reminderEnabled === next.task.reminderEnabled,
 );
 
 function Choice({
@@ -168,7 +209,6 @@ function Choice({
   selected: boolean;
   onPress: () => void;
 }) {
-
   return (
     <Pressable
       accessibilityRole="radio"
@@ -210,7 +250,8 @@ function TimeSelector({
   ];
 
   const updateHour = (dir: 1 | -1) => {
-    const next = dir === 1 ? (hour === 12 ? 1 : hour + 1) : (hour === 1 ? 12 : hour - 1);
+    const next =
+      dir === 1 ? (hour === 12 ? 1 : hour + 1) : hour === 1 ? 12 : hour - 1;
     onHourChange(next);
   };
 
@@ -289,7 +330,12 @@ function TimeSelector({
                 onPress={() => onMeridiemChange(v)}
                 style={[s.modalMeridiemBtn, active && s.modalMeridiemBtnActive]}
               >
-                <TextR style={[s.modalMeridiemTxt, active && s.modalMeridiemTxtActive]}>
+                <TextR
+                  style={[
+                    s.modalMeridiemTxt,
+                    active && s.modalMeridiemTxtActive,
+                  ]}
+                >
                   {v}
                 </TextR>
               </Pressable>
@@ -329,7 +375,9 @@ function TaskEditor({
 }) {
   const { t: translate, text: translateText, language } = useLanguage();
   const { createTask, updateTask, archiveTask } = useTasks();
-  const [title, setTitle] = useState(task ? taskDisplayTitle(task, language) : "");
+  const [title, setTitle] = useState(
+    task ? taskDisplayTitle(task, language) : "",
+  );
   const [category, setCategory] = useState<TaskCategory>(
     task?.category ?? "Mind",
   );
@@ -337,7 +385,9 @@ function TaskEditor({
     task?.recurrence ?? "once",
   );
   const [anytime, setAnytime] = useState(task?.timeMinutes === undefined);
-  const [reminderEnabled, setReminderEnabled] = useState(Boolean(task?.reminderEnabled));
+  const [reminderEnabled, setReminderEnabled] = useState(
+    Boolean(task?.reminderEnabled),
+  );
 
   // Time picker state (hours, minutes, AM/PM)
   const initialMins = task?.timeMinutes ?? 540; // 9:00 AM
@@ -419,9 +469,13 @@ function TaskEditor({
             contentContainerStyle={s.editorScrollContent}
           >
             <TextR style={s.editorTitle}>
-              {task ? translate("Edit intention") : translate("A mindful intention")}
+              {task
+                ? translate("Edit intention")
+                : translate("A mindful intention")}
             </TextR>
-            <TextR style={s.label}>{translate("What would you like to do?")}</TextR>
+            <TextR style={s.label}>
+              {translate("What would you like to do?")}
+            </TextR>
             <TextInput
               accessibilityLabel={translate("Intention title")}
               value={title}
@@ -489,8 +543,30 @@ function TaskEditor({
               />
             ) : null}
 
-            {!anytime ? <><TextR style={s.label}>Reminder</TextR><View style={s.choices}><Choice label="Reminder on" selected={reminderEnabled} onPress={() => setReminderEnabled(true)} /><Choice label="Reminder off" selected={!reminderEnabled} onPress={() => setReminderEnabled(false)} /></View></> : null}
-            <TextR style={s.help}>{reminderEnabled && !anytime ? 'A reminder will appear at this time.' : translate('Times help organize your day. They do not create reminders.')}</TextR>
+            {!anytime && (
+              <>
+                <TextR style={s.label}>{translate("Reminder")}</TextR>
+                <View style={s.choices}>
+                  <Choice
+                    label={translate("Reminder on")}
+                    selected={reminderEnabled}
+                    onPress={() => setReminderEnabled(true)}
+                  />
+                  <Choice
+                    label={translate("Reminder off")}
+                    selected={!reminderEnabled}
+                    onPress={() => setReminderEnabled(false)}
+                  />
+                </View>
+              </>
+            )}
+            <TextR style={s.help}>
+              {translate(
+                reminderEnabled && !anytime
+                  ? "A reminder will appear at this time."
+                  : "Times help organize your day. They do not create reminders.",
+              )}
+            </TextR>
             {error ? (
               <TextR accessibilityLiveRegion="polite" style={s.error}>
                 {translateText(error)}
@@ -529,19 +605,30 @@ function TaskEditor({
 export default function Today() {
   const { formatDate, t: translate, text: translateText } = useLanguage();
   const store = useTasks();
+  const router = useRouter();
+  const { intentionId, addIntention } = useLocalSearchParams<{ intentionId?: string; addIntention?: string }>();
   const { tasks, today, done, toggleCompletion } = store;
   const focused = usePathname() === "/today";
   const reduceMotion = useReducedMotion();
   const [active, setActive] = useState(AppState.currentState === "active");
   const [expanded, setExpanded] = useState(false);
   const [editor, setEditor] = useState<{ task: Task | null } | null>(null);
+  useEffect(() => {
+    if (!focused || !active || !store.ready || (!intentionId && addIntention !== "1")) return;
+    const frame = requestAnimationFrame(() => {
+      const task = tasks.find(candidate => candidate.id === intentionId);
+      if (task || addIntention === "1") setEditor({ task: task ?? null });
+      router.setParams({ intentionId: undefined, addIntention: undefined });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focused, active, store.ready, intentionId, addIntention, tasks, router]);
   const dockHeight = useDockHeight();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isSmall = width < 360;
   const isTablet = width >= 768;
   const { listRef, onScroll, scrollBy } = useListTourBridge();
-  useScreenTour('today', { enabled: store.ready && !editor });
+  useScreenTour("today", { enabled: store.ready && !editor });
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) =>
@@ -552,8 +639,18 @@ export default function Today() {
 
   const edit = useCallback((task: Task) => setEditor({ task }), []);
   const renderTask = useCallback(
-    ({ item, index, section }: { item: Task; index: number; section: { completed: boolean } }) => {
-      const row = <TaskRow task={item} onToggle={toggleCompletion} onEdit={edit} />;
+    ({
+      item,
+      index,
+      section,
+    }: {
+      item: Task;
+      index: number;
+      section: { completed: boolean };
+    }) => {
+      const row = (
+        <TaskRow task={item} onToggle={toggleCompletion} onEdit={edit} />
+      );
       if (!section.completed && index === 0) {
         return <TourTarget id="today.tasks">{row}</TourTarget>;
       }
@@ -562,24 +659,21 @@ export default function Today() {
     [edit, toggleCompletion],
   );
 
-  const sections = useMemo(
-    () => {
-      if (tasks.length === 0) return [];
-      return [
-        {
-          title: translate("Your intentions"),
-          completed: false,
-          data: tasks.filter((task) => !task.done),
-        },
-        {
-          title: translate('completedSection', { count: done }),
-          completed: true,
-          data: expanded ? tasks.filter((task) => task.done) : [],
-        },
-      ];
-    },
-    [tasks, done, expanded, translate],
-  );
+  const sections = useMemo(() => {
+    if (tasks.length === 0) return [];
+    return [
+      {
+        title: translate("Your intentions"),
+        completed: false,
+        data: tasks.filter((task) => !task.done),
+      },
+      {
+        title: translate("completedSection", { count: done }),
+        completed: true,
+        data: expanded ? tasks.filter((task) => task.done) : [],
+      },
+    ];
+  }, [tasks, done, expanded, translate]);
 
   const [year, month, day] = today.split("-").map(Number);
   const date = new Date(year, month - 1, day);
@@ -589,7 +683,9 @@ export default function Today() {
   const confirmReset = () =>
     Alert.alert(
       translate("Reset saved intentions?"),
-      translate("Unreadable task data will be replaced with the four starter intentions. This cannot be undone."),
+      translate(
+        "Unreadable task data will be replaced with the four starter intentions. This cannot be undone.",
+      ),
       [
         { text: translate("Cancel"), style: "cancel" },
         {
@@ -609,7 +705,9 @@ export default function Today() {
       />
       <View style={s.hero}>
         <View style={s.heroCopy}>
-          <TextR style={[s.title, isSmall && s.titleSmall]}>{translate("Today")}</TextR>
+          <TextR style={[s.title, isSmall && s.titleSmall]}>
+            {translate("Today")}
+          </TextR>
           <TextR style={[s.subtitle, isSmall && s.subtitleSmall]}>
             {formatDate(date, {
               weekday: "long",
@@ -630,12 +728,17 @@ export default function Today() {
         />
       </View>
 
-      <TourTarget id="today.teaching" style={[s.teaching, isSmall && s.teachingSmall]}>
+      <TourTarget
+        id="today.teaching"
+        style={[s.teaching, isSmall && s.teachingSmall]}
+      >
         <TextR serif style={[s.teachingText, isSmall && s.teachingTextSmall]}>
           {verse.takeaway}
         </TextR>
         <TextR style={s.source}>
-          {verse.referenceLabel ?? `GITA ${verse.chapter}.${verse.verse}`}  {translate("· DAILY TEACHING")} </TextR>
+          {verse.referenceLabel ?? `GITA ${verse.chapter}.${verse.verse}`}{" "}
+          {translate("· DAILY TEACHING")}{" "}
+        </TextR>
       </TourTarget>
 
       <JaapHomeCard compact />
@@ -643,9 +746,13 @@ export default function Today() {
       {store.loadError ? (
         <View style={s.notice}>
           <TextR style={s.taskTitle}>
-             {translate("Saved intentions couldn’t be opened.")} </TextR>
+            {translate("Saved intentions couldn’t be opened.")}{" "}
+          </TextR>
           <TextR style={s.help}>
-             {translate("Your saved data has been kept. Retry, or reset to starter intentions.")} </TextR>
+            {translate(
+              "Your saved data has been kept. Retry, or reset to starter intentions.",
+            )}{" "}
+          </TextR>
           <View style={s.choices}>
             <Pressable
               accessibilityRole="button"
@@ -666,7 +773,9 @@ export default function Today() {
       ) : !store.ready ? (
         <View style={s.notice}>
           <ActivityIndicator color={C.saffron} />
-          <TextR style={s.help}>{translate("Preparing your intentions…")}</TextR>
+          <TextR style={s.help}>
+            {translate("Preparing your intentions…")}
+          </TextR>
         </View>
       ) : (
         <>
@@ -675,7 +784,7 @@ export default function Today() {
               <TextR style={s.progressTitle}>{translate("Daily rhythm")}</TextR>
               <TextR accessibilityLiveRegion="polite" style={s.progressCount}>
                 {tasks.length
-                  ? translate('completedCount', { done, total: tasks.length })
+                  ? translate("completedCount", { done, total: tasks.length })
                   : translate("No intentions yet")}
               </TextR>
             </View>
@@ -705,7 +814,10 @@ export default function Today() {
           {store.saveError ? (
             <View style={s.notice}>
               <TextR style={s.error}>
-                 {translate("Changes haven’t been saved on this device yet.")} </TextR>
+                {translate(
+                  "Changes haven’t been saved on this device yet.",
+                )}{" "}
+              </TextR>
               <Pressable
                 accessibilityRole="button"
                 onPress={store.retry}
@@ -753,26 +865,102 @@ export default function Today() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded }}
-                  accessibilityLabel={translateText(`${section.title}, ${expanded ? translate("collapse") : translate("expand")}`)}
+                  accessibilityLabel={translateText(
+                    `${section.title}, ${expanded ? translate("collapse") : translate("expand")}`,
+                  )}
                   onPress={() => setExpanded((value) => !value)}
                   style={s.sectionHeader}
                 >
-                  <TextR style={s.sectionTitle}>{translateText(section.title)}</TextR>
+                  <TextR style={s.sectionTitle}>
+                    {translateText(section.title)}
+                  </TextR>
                   <ChevronDown
                     size={18}
                     color={C.primary}
                     style={
-                      expanded ? { transform: [{ rotate: "180deg" }] } : undefined
+                      expanded
+                        ? { transform: [{ rotate: "180deg" }] }
+                        : undefined
                     }
                   />
                 </Pressable>
               ) : null
             ) : (
               <View style={s.sectionHeader}>
-                <TextR style={s.sectionTitle}>{translateText(section.title)}</TextR>
-                <TextR style={s.help}>{translate('pendingCount', { count: tasks.length - done })}</TextR>
+                <TextR style={s.sectionTitle}>
+                  {translateText(section.title)}
+                </TextR>
+                <View style={s.sectionHeaderRight}>
+                  <TextR style={s.help}>
+                    {translate("pendingCount", { count: tasks.length - done })}
+                  </TextR>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={translate("Add mindful task")}
+                    onPress={() => setEditor({ task: null })}
+                    style={({ pressed }) => [
+                      s.headerAddPill,
+                      pressed && s.pressed,
+                    ]}
+                  >
+                    <Plus size={13} color={C.primary} strokeWidth={2.8} />
+                    <TextR style={s.headerAddText}>{translate("Add")}</TextR>
+                  </Pressable>
+                </View>
               </View>
             )
+          }
+          renderSectionFooter={({ section }) =>
+            !section.completed && tasks.length > 0 && done === tasks.length ? (
+              <View style={s.celebrationCard}>
+                <View style={s.celebrationIcon}>
+                  <Sparkles size={18} color={C.greenDark} strokeWidth={2.2} />
+                </View>
+                <View style={s.celebrationCopy}>
+                  <TextR style={s.celebrationTitle}>
+                    {translate("All intentions fulfilled for today")}
+                  </TextR>
+                  <TextR style={s.celebrationSub}>
+                    {translate(
+                      "Enjoy the stillness, or add another intention.",
+                    )}
+                  </TextR>
+                </View>
+              </View>
+            ) : null
+          }
+          ListEmptyComponent={
+            store.ready && !store.loadError ? (
+              <View style={s.emptyCard}>
+                <TextR style={s.emptyTitle}>
+                  {translate("Start your daily rhythm")}
+                </TextR>
+                <TextR style={s.emptySub}>
+                  {translate(
+                    "Tap a suggestion below for 1-tap setup, or create your own mindful task.",
+                  )}
+                </TextR>
+                <View style={s.starterWrap}>
+                  {STARTER_TASKS.map((starter) => (
+                    <Pressable
+                      key={starter.title}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${translate("Add")} ${translateText(starter.title)}`}
+                      onPress={() => store.createTask(starter)}
+                      style={({ pressed }) => [
+                        s.starterChip,
+                        pressed && s.pressed,
+                      ]}
+                    >
+                      <Plus size={13} color={C.primary} strokeWidth={2.6} />
+                      <TextR style={s.starterChipText}>
+                        {translateText(starter.title)}
+                      </TextR>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null
           }
           ListFooterComponent={
             store.ready ? (
@@ -789,8 +977,11 @@ export default function Today() {
                     ]}
                   >
                     <Plus size={20} color="white" strokeWidth={2.5} />
-                    <TextR style={[s.primaryText, isSmall && s.primaryTextSmall]}>
-                       {translate("Add mindful task")} </TextR>
+                    <TextR
+                      style={[s.primaryText, isSmall && s.primaryTextSmall]}
+                    >
+                      {translate("Add mindful task")}{" "}
+                    </TextR>
                   </Pressable>
                 </TourTarget>
               </View>
@@ -857,7 +1048,12 @@ const s = StyleSheet.create({
     elevation: 2,
   },
   teachingSmall: { padding: 14, borderRadius: 18 },
-  teachingText: { color: C.ink, fontSize: 17, lineHeight: 25, letterSpacing: -0.2 },
+  teachingText: {
+    color: C.ink,
+    fontSize: 17,
+    lineHeight: 25,
+    letterSpacing: -0.2,
+  },
   teachingTextSmall: { fontSize: 15, lineHeight: 22 },
   source: {
     color: C.primary,
@@ -948,7 +1144,12 @@ const s = StyleSheet.create({
   },
   checkboxDone: { backgroundColor: "#5C9D68", borderColor: "#5C9D68" },
   taskCopy: { flex: 1, minWidth: 0 },
-  taskTitle: { color: C.ink, fontSize: 14.5, fontWeight: "700", lineHeight: 20 },
+  taskTitle: {
+    color: C.ink,
+    fontSize: 14.5,
+    fontWeight: "700",
+    lineHeight: 20,
+  },
   taskDone: { textDecorationLine: "line-through", color: C.muted },
   meta: {
     flexDirection: "row",
@@ -1228,5 +1429,117 @@ const s = StyleSheet.create({
   presetTextActive: {
     color: C.primary,
     fontWeight: "800",
+  },
+  reminderTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(229, 107, 39, 0.1)",
+    borderRadius: 8,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
+  },
+  sectionHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  headerAddPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#FFF0E2",
+    borderWidth: 1,
+    borderColor: "rgba(229, 107, 39, 0.25)",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  headerAddText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: C.primary,
+  },
+  emptyCard: {
+    backgroundColor: "#FFFCF8",
+    borderRadius: 22,
+    padding: 18,
+    marginTop: 10,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderTopColor: "#FFFFFF",
+    borderBottomColor: "rgba(215, 150, 100, 0.25)",
+    borderBottomWidth: 2,
+    shadowColor: "#8C4010",
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  emptyTitle: {
+    color: C.ink,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  emptySub: {
+    color: C.muted,
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  starterWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 14,
+  },
+  starterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FFF3E8",
+    borderWidth: 1,
+    borderColor: "rgba(229, 107, 39, 0.22)",
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  starterChipText: {
+    color: C.ink,
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+  celebrationCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#F2FAF2",
+    borderRadius: 20,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1.2,
+    borderColor: "rgba(92, 157, 104, 0.28)",
+  },
+  celebrationIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(92, 157, 104, 0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  celebrationCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  celebrationTitle: {
+    color: C.greenDark,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  celebrationSub: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 2,
   },
 });

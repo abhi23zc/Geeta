@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_my_jaap">My Jaap</string>
+    <string name="widget_my_growth">My Growth Tree</string>
+    <string name="widget_jaap_description">See today’s chant count and continue your Jaap.</string>
+    <string name="widget_growth_description">See your tree, streak, and daily goals.</string>
+    <string name="widget_resume_jaap">Continue Jaap ↗</string>
+    <string name="widget_start_jaap">Start Jaap ↗</string>
+    <string name="widget_setup_jaap">Set up Jaap ↗</string>
+    <string name="widget_open_growth">View growth ↗</string>
+    <string name="widget_open_geeta">Open Aarambh ↗</string>
+    <string name="widget_choose_mantra">Choose a mantra</string>
+    <string name="widget_open_for_progress">See your progress</string>
+    <string name="widget_open_to_refresh">Open to refresh</string>
+    <string name="widget_tree_level">Level %1$s / 30</string>
+    <string name="widget_tree_cycle_level">Tree %1$s · Level %2$s / 30</string>
+    <string name="widget_chant_count">%1$s / %2$s chants today</string>
+    <string name="widget_growth_stats">%1$s-day streak · %2$s/2 goals</string>
+    <string name="widget_week_summary">Last seven days. Daily goal reached on %1$d of seven days.</string>
+    <string name="widget_example_mantra">ॐ नमः शिवाय</string>
+    <string name="widget_example_chants">36 / 108 chants today</string>
+    <string name="widget_example_level">Level 7 / 30</string>
+    <string name="widget_example_growth">7-day streak · 1/2 goals</string>
+
+    <style name="PracticeWidgetSurface">
+        <item name="android:background">@drawable/widget_practice_surface</item>
+    </style>
+    <style name="PracticeWidgetTitle">
+        <item name="android:textColor">#C25314</item>
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="PracticeWidgetPrimary">
+        <item name="android:textColor">#2B180E</item>
+        <item name="android:textSize">15.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="PracticeWidgetSecondary">
+        <item name="android:textColor">#6E4E37</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="PracticeWidgetAction">
+        <item name="android:background">@drawable/widget_practice_cta</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

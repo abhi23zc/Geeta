@@ -7,7 +7,6 @@ import {
   Calendar,
   CheckCircle2,
   Compass,
-  Flower2,
   History,
   RotateCcw,
   Users,
@@ -256,18 +255,6 @@ export default function QuizHistory() {
                       </View>
                     ))}
                   </View>
-                </View>
-              )}
-
-              {/* Unlocked Knowledge Cards Pill */}
-              {round.unlockedCards.length > 0 && (
-                <View style={s.unlockedBanner}>
-                  <Flower2 size={14} color={C.goldDark} />
-                  <Copy small style={s.unlockedText}>
-                    {t('Knowledge cards unlocked: {count}', {
-                      count: formatNumber(round.unlockedCards.length),
-                    })}
-                  </Copy>
                 </View>
               )}
             </Panel>
@@ -562,22 +549,6 @@ const s = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: C.primary,
-  },
-  unlockedBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: '#FFFDF0',
-    borderRadius: 12,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.3)',
-  },
-  unlockedText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: C.goldDark,
   },
   empty: {
     alignItems: 'center',

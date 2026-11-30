@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_growth_description"
+    android:initialLayout="@layout/practice_widget_compact"
+    android:minWidth="112dp"
+    android:minHeight="122dp"
+    android:minResizeWidth="112dp"
+    android:minResizeHeight="122dp"
+    android:previewImage="@drawable/widget_tree_preview"
+    android:previewLayout="@layout/growth_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

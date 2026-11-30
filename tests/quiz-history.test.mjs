@@ -10,7 +10,7 @@ const rounds = ['turns', 'quick', 'journey', 'together', 'revision'].map((mode, 
   id: `round-${5 - index}`, mode, topic: index ? 'all' : 'retired-topic', difficulty: 'any',
   score: mode === 'turns' ? 7 : 3, total: mode === 'turns' ? 10 : 5,
   date: '2026-10-07', players: mode === 'turns' ? ['दादी', 'My Family'] : [],
-  playerScores: mode === 'turns' ? [4, 3] : [], unlockedCards: [],
+  playerScores: mode === 'turns' ? [4, 3] : [],
 }));
 
 test('filters partition every mode without sorting same-day rounds or mutating summaries', () => {
@@ -66,7 +66,7 @@ test('existing summary-only storage remains compatible and presentation leaves a
 });
 
 test('all history labels and score templates have authored Hindi and Hinglish copy', () => {
-  const labels = [...Object.values(HISTORY_MODE_LABELS), 'Quiz History', 'All rounds', 'Solo rounds', 'Family rounds', 'All Subjects', 'Subject unavailable', 'Balanced Easy + Medium', '{score} of {total} correct', 'Knowledge cards unlocked: {count}', 'No completed rounds yet', 'No rounds match this filter'];
+  const labels = [...Object.values(HISTORY_MODE_LABELS), 'Quiz History', 'All rounds', 'Solo rounds', 'Family rounds', 'All Subjects', 'Subject unavailable', 'Balanced Easy + Medium', '{score} of {total} correct', 'No completed rounds yet', 'No rounds match this filter'];
   for (const key of labels) {
     assert.ok(catalog[key], key);
     for (const language of ['en', 'hi', 'hinglish']) {

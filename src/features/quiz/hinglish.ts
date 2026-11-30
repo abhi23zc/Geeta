@@ -22,7 +22,7 @@ export const hinglishTemplates: Record<string, [string, string][]> = {
     ['Mahabharata mein yeh patra kaun hai: {s}?', 'Yeh description {a} ka hai: {s}.'],
     ['Mahabharata mein {s} ki sankhya kitni hai?', 'Katha mein {s} ki sankhya {a} hai.'],
   ],
-  gita: [['Bhagavad Gita {s} mein kaunsa updesh ya prasang hai?', 'Bhagavad Gita {s}: {a}. Is vichar ko Krishna aur Arjuna ke samvaad ke context mein samjhein.']],
+  gita: [['Bhagavad Gita {s} mein kaunsi seekh ya ghatna batayi gayi hai?', 'Bhagavad Gita {s}: {a}. Ise Krishna aur Arjuna ki baatcheet ke saath padhein.']],
   festivals: [
     ['{s} mein khaas taur par kis devta ya pavitra patra ka samman hota hai?', 'Is parampara mein {s} par khaas taur se {a} ka samman hota hai. Families aur regions mein aur bhi customs ho sakte hain.'],
     ['{s} ka khaas sambandh kis region ya state se hai?', '{s} ka khaas sambandh {a} se hai, lekin celebrations aur jagahon par bhi ho sakte hain.'],

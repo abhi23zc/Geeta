@@ -10,9 +10,9 @@ import { useLanguage } from './provider';
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const LANGUAGE_DESCRIPTIONS: Record<AppLanguage, { script: string; hint: string }> = {
-  en: { script: 'English', hint: 'Universal & English narration' },
-  hi: { script: 'हिंदी', hint: 'शुद्ध हिंदी एवं देवनागरी पाठ' },
-  hinglish: { script: 'Hinglish', hint: 'Natural conversational blend' },
+  en: { script: 'English', hint: 'Read in English' },
+  hi: { script: 'हिंदी', hint: 'हिंदी में पढ़ें' },
+  hinglish: { script: 'Hinglish', hint: 'Hindi aur English, English letters mein' },
 };
 
 function LanguageCard({
@@ -44,6 +44,7 @@ function LanguageCard({
     <AnimatedPressable
       accessibilityRole="radio"
       accessibilityLabel={LANGUAGE_NAMES[value]}
+      aria-checked={selected}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onSelect}

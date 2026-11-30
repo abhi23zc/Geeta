@@ -19,6 +19,7 @@ import { useLanguage } from '@/i18n/provider';
 import { useMotionEnvironment } from '@/hooks/use-motion-environment';
 import { beadPosition, MATERIALS, type MalaMaterial } from './model';
 import { validPull } from './gesture';
+import { useJaapAudio } from './audio';
 
 const atlas = require('../../../assets/jaap/mala-materials.png');
 const SPACING = 68;
@@ -90,7 +91,7 @@ const StrandBead = memo(function StrandBead({ material, index, travel, width, he
 export function MalaCounter({
   material,
   total,
-  disabled,
+  disabled: disabledProp,
   paused = false,
   onCount,
   onThreshold = noop,
@@ -103,7 +104,7 @@ export function MalaCounter({
   total: number;
   disabled: boolean;
   paused?: boolean;
-  onCount: () => Promise<boolean>;
+  onCount?: (onSaved: (total: number) => void) => Promise<boolean>;
   onThreshold?: () => void;
   onPausedAttempt?: () => void;
   size?: number;
@@ -111,7 +112,9 @@ export function MalaCounter({
   night?: boolean;
 }) {
   const { t, formatNumber } = useLanguage();
+  const audio = useJaapAudio();
   const { reduced } = useMotionEnvironment();
+  const disabled = disabledProp || !onCount;
   const bead = beadPosition(total);
   const height = propHeight ?? Math.min(380, Math.max(220, size * .84));
   const strandWidth = Math.min(size * .57, 215);
@@ -125,18 +128,21 @@ export function MalaCounter({
       if (onPausedAttempt) onPausedAttempt();
       return;
     }
-    if (disabled) return;
-    const saved = await onCount();
-    if (!saved) {
-      travel.set(withTiming(0, { duration: reduced ? 0 : 140 }));
-      return;
-    }
-    if (reduced) { travel.set(0); return; }
-    // At exactly one spacing the repeated strand is identical to its resting position.
-    travel.set(withTiming(SPACING, { duration: 180, easing: Easing.out(Easing.cubic) }, complete => {
-      if (complete) travel.set(0);
-    }));
-  }, [disabled, onCount, onPausedAttempt, paused, reduced, travel]);
+    if (disabled || !onCount) return;
+    const playCount = audio.captureCount();
+    const saved = await onCount(total => {
+      if (reduced) {
+        travel.set(0);
+      } else {
+        // At one bead spacing, the repeated strand looks like its resting position.
+        travel.set(withTiming(SPACING, { duration: 180, easing: Easing.out(Easing.cubic) }, complete => {
+          if (complete) travel.set(0);
+        }));
+      }
+      playCount(total);
+    });
+    if (!saved) travel.set(withTiming(0, { duration: reduced ? 0 : 140 }));
+  }, [audio, disabled, onCount, onPausedAttempt, paused, reduced, travel]);
 
   const notifyPausedAttempt = useCallback(() => {
     if (onPausedAttempt) onPausedAttempt();

@@ -77,7 +77,7 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
       if (!gita.ready || !tasks.ready || !ritual.alarmReady || !jaap.ready) return;
       const quiz = parseProgress(await AsyncStorage.getItem(QUIZ_STORAGE_KEY));
       const today = localDateKey();
-      await syncEngagementNotifications({ practiceCompleted: gita.completedDates.has(today), quizCompleted: quiz.history.some(round => round.date === today), hasSavedTeaching: content.snapshot.saved.length > 0, tasks: tasks.tasks, alarmEnabled: ritual.alarmEnabled, alarmTime: ritual.alarmTime, jaap: { enabled: jaap.state.preferences.reminderEnabled, minutes: jaap.state.preferences.reminderMinutes, completed: jaapCompleted, language } });
+      await syncEngagementNotifications({ practiceCompleted: gita.completedDates.has(today), quizCompleted: quiz.history.some(round => round.date === today), hasSavedTeaching: content.snapshot.saved.length > 0, tasks: tasks.tasks, alarmEnabled: ritual.alarmEnabled, alarmTime: ritual.alarmTime, language, jaap: { enabled: jaap.state.preferences.reminderEnabled, minutes: jaap.state.preferences.reminderMinutes, completed: jaapCompleted, language } });
     };
     void sync().catch(() => undefined);
     const app = AppState.addEventListener('change', state => { if (state === 'active') void sync().catch(() => undefined); });

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_my_jaap">मेरा जाप</string>
+    <string name="widget_my_growth">मेरा साधना वृक्ष</string>
+    <string name="widget_jaap_description">आज की जाप गिनती देखें और अपना जाप जारी रखें।</string>
+    <string name="widget_growth_description">अपना वृक्ष, लगातार साधना के दिन और आज का लक्ष्य देखें।</string>
+    <string name="widget_resume_jaap">जाप जारी रखें ↗</string>
+    <string name="widget_start_jaap">जाप शुरू करें ↗</string>
+    <string name="widget_setup_jaap">जाप सेट करें ↗</string>
+    <string name="widget_open_growth">प्रगति देखें ↗</string>
+    <string name="widget_open_geeta">आरंभ खोलें ↗</string>
+    <string name="widget_choose_mantra">मंत्र चुनें</string>
+    <string name="widget_open_for_progress">अपनी प्रगति देखें</string>
+    <string name="widget_open_to_refresh">नई प्रगति देखें</string>
+    <string name="widget_tree_level">स्तर %1$s / 30</string>
+    <string name="widget_tree_cycle_level">वृक्ष %1$s · स्तर %2$s / 30</string>
+    <string name="widget_chant_count">आज %1$s / %2$s जाप</string>
+    <string name="widget_growth_stats">%1$s दिन लगातार · %2$s/2 लक्ष्य</string>
+    <string name="widget_week_summary">पिछले सात दिनों में %1$d दिन लक्ष्य पूरा हुआ।</string>
+</resources>

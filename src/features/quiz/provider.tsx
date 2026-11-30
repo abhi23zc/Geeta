@@ -9,6 +9,7 @@ import { useProgress } from '@/features/progress/provider';
 import { progressTransaction } from '@/features/progress/transactions';
 import { withQuizReward } from '@/features/progress/quiz-receipts';
 import { notificationScheduleChanged } from '@/services/engagement-notifications';
+import { publishActivityWidget } from '@/features/home-widgets/activity';
 
 type ContextValue = { bank: QuizBank | null; progress: QuizProgress | null; busy: boolean; error: string | null; retry: () => void; commit: (update: (p: QuizProgress) => QuizProgress) => Promise<boolean>; reset: () => Promise<void> };
 const Context = createContext<ContextValue | null>(null);
@@ -74,6 +75,17 @@ export function QuizProvider({ children }: React.PropsWithChildren) {
     await load();
   }, [load, refreshRewards]);
   const displayed = React.useMemo(() => progress ? { ...progress, settings: { ...progress.settings, language } } : null, [progress, language]);
+  useEffect(() => {
+    if (!progress) return;
+    const active = progress.active;
+    publishActivityWidget('quiz', active ? {
+      phase: active.phase,
+      startedAt: Date.parse(active.startedAt),
+      resultDate: active.phase === 'results' ? progress.history.find(round => round.id === active.id)?.date : undefined,
+      question: active.index + 1,
+      total: active.questions.length,
+    } : {});
+  }, [progress]);
   return <Context.Provider value={{ bank, progress: displayed, busy, error, retry: () => { void load(); }, commit, reset }}>{children}</Context.Provider>;
 }
 export function useQuiz() { const value = useContext(Context); if (!value) throw new Error('QuizProvider missing'); return value; }

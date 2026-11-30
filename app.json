@@ -46,12 +46,12 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFF9F5",
-          "image": "./assets/images/aru-splash.png",
-          "imageWidth": 240,
+          "image": "./assets/images/aarambh-splash-logo.png",
+          "imageWidth": 220,
           "resizeMode": "contain",
           "dark": {
             "backgroundColor": "#FFF9F5",
-            "image": "./assets/images/aru-splash.png"
+            "image": "./assets/images/aarambh-splash-logo.png"
           }
         }
       ],

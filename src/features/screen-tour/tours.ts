@@ -483,20 +483,6 @@ export const SCREEN_TOURS: Record<ScreenTourId, ScreenTourDefinition> = {
     ],
   },
 
-  'quiz-collection': {
-    steps: [
-      {
-        id: 'quizCollection-cards',
-        targetId: 'quizCollection.cards',
-        titleKey: 'quizCollection.cards.title',
-        bodyKey: 'quizCollection.cards.body',
-        clip: 'streak_celebration',
-        padding: 6,
-        radius: 20,
-      },
-    ],
-  },
-
   'quiz-saved': {
     steps: [
       {
@@ -569,6 +555,14 @@ export const SCREEN_TOURS: Record<ScreenTourId, ScreenTourDefinition> = {
         radius: 24,
       },
       {
+        id: 'jaapHub-sound',
+        targetId: 'jaapHub.sound',
+        titleKey: 'jaap.sound.title',
+        bodyKey: 'jaap.sound.body',
+        padding: 6,
+        radius: 24,
+      },
+      {
         id: 'jaapHub-daily',
         targetId: 'jaapHub.daily',
         titleKey: 'jaapHub.daily.title',
@@ -588,6 +582,14 @@ export const SCREEN_TOURS: Record<ScreenTourId, ScreenTourDefinition> = {
         titleKey: 'jaapPractice.mala.title',
         bodyKey: 'jaapPractice.mala.body',
         clip: 'breathing_loop',
+        padding: 6,
+        radius: 24,
+      },
+      {
+        id: 'jaapPractice-sound',
+        targetId: 'jaapPractice.sound',
+        titleKey: 'jaap.sound.title',
+        bodyKey: 'jaap.sound.body',
         padding: 6,
         radius: 24,
       },

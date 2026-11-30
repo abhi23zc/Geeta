@@ -378,6 +378,19 @@ test('permission instructions are translated in every language', () => {
   }
 });
 
+test('vibration guidance stays on the optional alarm notification category page', () => {
+  const status = access(33, 'Xiaomi');
+  const pages = permissionPages(status);
+  assert.equal(pages.some(page => page.id === 'vibration'), false);
+  assert.equal(resolvePermissionPage(pages.map(page => page.id), 'vibration'), 'channel');
+  const channel = pages.find(page => page.id === 'channel');
+  assert.equal(permissionPageCanContinue(channel, { ...status, notificationChannelReady: false }), true);
+  const guide = GUIDE_EXAMPLES[guideExampleForSetting(status.manufacturer, channel.id)];
+  assert.match(translate(guide.instruction, {}, 'en'), /Vibration is optional/);
+  assert.match(translate(guide.instruction, {}, 'hi'), /इसे बंद भी रख सकते हैं/);
+  assert.match(translate(guide.instruction, {}, 'hinglish'), /Ise off bhi rakh sakte hain/);
+});
+
 test('all eligible offline screenshots fit half-height layouts with aligned highlights', async () => {
   const metadata = JSON.parse(await readFile(new URL('../assets/onboarding/guides/sources.json', import.meta.url), 'utf8'));
   for (const source of metadata.filter(item => item.eligible)) {

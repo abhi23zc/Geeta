@@ -72,5 +72,5 @@ test('mandatory offline launch has no Skip, Play failures retain popup, localize
   await p.evaluate(()=>window.h.failStore=true);await p.getByRole('button',{name:'अभी अपडेट करें',exact:true}).click();
   await p.waitForFunction(()=>window.h.urls.length===2);assert.equal(await p.getByRole('dialog').count(),1);
   assert.ok((await p.getByRole('dialog').textContent()).includes(settings.message));
-  await p.evaluate(()=>{window.h.offline=false;window.h.settings.enabled=false;});await p.getByRole('button',{name:'कनेक्शन फिर जाँचें'}).click();await p.waitForTimeout(40);assert.equal(await p.getByRole('dialog').count(),0);
+  await p.evaluate(()=>{window.h.offline=false;window.h.settings.enabled=false;});await p.getByRole('button',{name:'फिर कोशिश करें'}).click();await p.waitForTimeout(40);assert.equal(await p.getByRole('dialog').count(),0);
 });

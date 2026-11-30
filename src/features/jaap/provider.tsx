@@ -27,12 +27,13 @@ function useJaapController(){
     }catch(e){if(alive.current)setError(e instanceof Error?e.message:'Jaap could not be loaded.');}
   },[publish]);
   useEffect(()=>{alive.current=true;queueMicrotask(()=>{void load();});return()=>{alive.current=false;};},[load]);
-  const send=useCallback(async(action:JaapAction,settle=false)=>{
+  const send=useCallback(async(action:JaapAction,settle=false,afterSave?:(value:JaapState)=>void)=>{
     if(!ready)return undefined;
     setPending(n=>n+1);
     try{
       const value=await progressTransaction(async()=>{const next=await jaapRepository.dispatch(action);publish(next);return next;});
       if(alive.current)setError(null);
+      afterSave?.(value);
       if(settle&&value.pendingRewards.length)await progressRef.current.refresh();
       if(action.type!=='count'||value.pendingRewards.length)notificationScheduleChanged();
       return value;
@@ -42,8 +43,16 @@ function useJaapController(){
   const pause=useCallback(async()=>{stopped.current=true;return send({type:'pause',at:new Date().toISOString()});},[send]);
   useEffect(()=>{const sub=AppState.addEventListener('change',next=>{if(next!=='active')void pause();});return()=>sub.remove();},[pause]);
   return useMemo(()=>({state,ready,error,busy:pending>0,retry:load,timezone:timezone,
-    async begin(){const session=activeSession(current.current);if(!progress.ready||getAlarmPresentationState().active)return undefined;stopped.current=false;const value=await send(session?{type:'resume',at:new Date().toISOString()}:{type:'start',id:jaapId(),at:new Date().toISOString(),timezone:timezone});if(!value)stopped.current=true;return value;},
-    async count(){if(stopped.current||error||getAlarmPresentationState().active||!progress.ready)return undefined;return send({type:'count',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true);},
+    async begin(resumeOnly=false){const session=activeSession(current.current);if((resumeOnly&&!session)||!progress.ready||getAlarmPresentationState().active)return undefined;stopped.current=false;const value=await send(session?{type:'resume',at:new Date().toISOString()}:{type:'start',id:jaapId(),at:new Date().toISOString(),timezone:timezone});if(!value)stopped.current=true;return value;},
+    async count(onSaved?:(total:number)=>void){
+      if(stopped.current||error||getAlarmPresentationState().active||!progress.ready)return undefined;
+      return send({type:'count',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true,onSaved && (value=>{
+        const session=activeSession(value);
+        if(session){
+          try { onSaved(session.total); } catch { /* Feedback cannot fail a saved count. */ }
+        }
+      }));
+    },
     undo:()=>send({type:'undo',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true),pause,
     reset:()=>send({type:'reset',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true),
     async finish(){stopped.current=true;return send({type:'finish',at:new Date().toISOString()},true);},

@@ -1,24 +1,25 @@
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import { JaapSoundButton, useJaapAudio } from "@/features/jaap/audio";
 import { Bead, MalaCounter, materialNames } from "@/features/jaap/mala";
 import {
   activeSession,
+  beadPosition,
+  MALA_SIZE,
   selectedMantra,
   todayTarget,
 } from "@/features/jaap/model";
 import { useJaap } from "@/features/jaap/provider";
-import { JaapButton, JaapPage, j } from "@/features/jaap/ui";
+import { JaapPage } from "@/features/jaap/ui";
 import { TourTarget, useScreenTour } from "@/features/screen-tour";
 import { confirmAction } from "@/features/quiz/actions";
 import { dayKey } from "@/features/progress/model";
 import { useLanguage } from "@/i18n/provider";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
-import { useMusicPlayer } from "@/state/music-player-store";
-import { useAudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useKeepAwake } from "expo-keep-awake";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   Check,
@@ -33,18 +34,11 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
-  Modal,
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
 
 function Awake() {
   useKeepAwake("jaap-practice");
@@ -57,8 +51,8 @@ export default function JaapCounterScreen() {
     { t, formatNumber } = useLanguage();
   const { width, height } = useWindowDimensions(),
     alarm = useAlarmPresentation();
-  const music = useMusicPlayer(false),
-    bell = useAudioPlayer(require("../../../assets/jaap/mala-bell.wav"));
+  const audio = useJaapAudio();
+  const navigation = useNavigation();
   const session = activeSession(jaap.state),
     p = jaap.state.preferences;
   const mantra = session?.mantra ?? selectedMantra(jaap.state),
@@ -66,17 +60,11 @@ export default function JaapCounterScreen() {
   const [foreground, setForeground] = useState(
     AppState.currentState === "active",
   );
-  const [message, setMessage] = useState(""),
-    [goal, setGoal] = useState(false);
-  const [summary, setSummary] = useState<{
-    count: number;
-    activeMs: number;
-  } | null>(null);
+  const [message, setMessage] = useState("");
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
-  const goalShown = useRef(new Set<string>()),
-    pauseRef = useRef(jaap.pause);
+  const pauseRef = useRef(jaap.pause);
   const navigatingToPracticeRef = useRef(false);
-  const resumePulse = useSharedValue(0);
+  const startingPractice = useRef(false);
 
   useEffect(() => {
     pauseRef.current = jaap.pause;
@@ -90,17 +78,18 @@ export default function JaapCounterScreen() {
       navigatingToPracticeRef.current = false;
       return () => {
         if (!navigatingToPracticeRef.current) {
+          audio.suspend();
           void pauseRef.current();
         }
       };
-    }, []),
+    }, [audio]),
   );
 
   useEffect(() => {
     if (jaap.ready && !p.setupComplete) router.replace("/jaap/mala");
   }, [jaap.ready, p.setupComplete, router]);
   useScreenTour("jaap-hub", {
-    enabled: jaap.ready && p.setupComplete && !goal && !summary,
+    enabled: jaap.ready && p.setupComplete,
     night,
   });
   useEffect(() => {
@@ -118,84 +107,33 @@ export default function JaapCounterScreen() {
       void Haptics.selectionAsync().catch(() => undefined);
   };
 
-  const handlePausedAttempt = useCallback(() => {
-    if (p.haptics !== "off") {
-      void Haptics.notificationAsync(
-        Haptics.NotificationFeedbackType.Warning,
-      ).catch(() => undefined);
-    }
-    setMessage(t("Practice is paused. Tap 'Resume practice' to continue."));
-    resumePulse.value = withSequence(
-      withTiming(1, { duration: 160 }),
-      withTiming(0, { duration: 180 }),
-      withTiming(1, { duration: 160 }),
-      withTiming(0, { duration: 220 }),
-    );
-  }, [p.haptics, resumePulse, t]);
+  const openPractice = () => {
+    if (navigatingToPracticeRef.current || !navigation.isFocused() ||
+        AppState.currentState !== "active" || alarm.active) return;
+    navigatingToPracticeRef.current = true;
+    router.push("/jaap/practice");
+  };
 
-  const animatedResumeStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + resumePulse.value * 0.04 }],
-  }));
-  const count = async () => {
-    const value = await jaap.count();
-    if (!value) return false;
-    const updated = activeSession(value);
-    if (!updated) return false;
-    const malaComplete = updated.total > 0 && updated.total % 108 === 0;
-    if (p.haptics !== "off") {
-      if (malaComplete)
-        void Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Success,
-        ).catch(() => undefined);
-      else
-        void Haptics.impactAsync(
-          p.haptics === "strong"
-            ? Haptics.ImpactFeedbackStyle.Heavy
-            : p.haptics === "medium"
-              ? Haptics.ImpactFeedbackStyle.Medium
-              : Haptics.ImpactFeedbackStyle.Light,
-        ).catch(() => undefined);
-    }
-    setMessage(
-      malaComplete ? t("Mala complete. Continue at your own pace.") : "",
-    );
-    if (
-      malaComplete &&
-      p.bell &&
-      !music.isPlaying &&
-      !music.isLoading &&
-      !alarm.active
-    ) {
-      try {
-        void bell
-          .seekTo(0)
-          .then(() => bell.play())
-          .catch(() => undefined);
-      } catch {
-        /* Sound never blocks the practice. */
-      }
-    }
-    if (
-      target.count < target.target &&
-      todayTarget(value, today).count >= target.target &&
-      !goalShown.current.has(today)
-    ) {
-      goalShown.current.add(today);
-      setGoal(true);
-    }
-    return true;
+  const startPractice = () => {
+    if (startingPractice.current || navigatingToPracticeRef.current ||
+        jaap.busy || jaap.error || alarm.active || !foreground) return;
+    startingPractice.current = true;
+    void jaap.begin().then((value) => {
+      if (!value || !navigation.isFocused() || AppState.currentState !== "active") return;
+      threshold();
+      openPractice();
+    }).finally(() => { startingPractice.current = false; });
   };
-  const finish = () => {
-    void jaap.finish().then((value) => {
-      const finished = value?.sessions.find((item) => item.id === session?.id);
-      if (finished)
-        setSummary({ count: finished.total, activeMs: finished.activeMs });
-    });
-  };
+
   const paused = !session || session.paused;
   const disabled = paused || !!jaap.error || alarm.active || !foreground;
   const ink = night ? "#FFF1DC" : C.ink,
     muted = night ? "#C5C8B8" : "#756657";
+  const canOpenPractice =
+    jaap.ready && p.setupComplete && !jaap.busy && !jaap.error && !alarm.active && foreground;
+  const practiceCardLabel = t(paused
+    ? session ? "Continue jaap" : "Begin practice"
+    : "Open Jaap practice");
   const reachedTarget = target.count >= target.target;
   const strandSize = Math.min(
     380,
@@ -252,151 +190,134 @@ export default function JaapCounterScreen() {
       <StatusBar style={night ? "light" : "dark"} />
       {p.keepAwake && !disabled && foreground && <Awake />}
 
-      {/* 3D Tactile Sanctuary Card */}
-      <View style={[u.sanctuary, night && u.sanctuaryNight]}>
-        {p.background === "photo" &&
-          p.photoUri &&
-          failedPhoto !== p.photoUri && (
-            <Image
-              source={{ uri: p.photoUri }}
-              contentFit="cover"
-              style={StyleSheet.absoluteFill}
-              onError={() => setFailedPhoto(p.photoUri ?? null)}
-            />
-          )}
-        {p.background === "photo" && (
-          <View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: night
-                  ? "rgba(20,39,28,.90)"
-                  : "rgba(255,245,229,.94)",
-              },
-            ]}
-          />
-        )}
-        {p.background === "lotus" && (
-          <Flower2
-            pointerEvents="none"
-            size={250}
-            color={night ? "#D9BE87" : "#C09D62"}
-            opacity={0.08}
-            style={u.backgroundMark}
-          />
-        )}
-        {p.background === "diya" && (
-          <Flame
-            pointerEvents="none"
-            size={250}
-            color={night ? "#D9BE87" : "#C09D62"}
-            opacity={0.08}
-            style={u.backgroundMark}
-          />
-        )}
-
-        {/* Top Mantra Section */}
-        <TourTarget id="jaapHub.mantra">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("Choose your mantra")}
-            onPress={() => router.push("/jaap/mantras")}
-            style={u.mantra}
-          >
-            <TextR style={[u.eyebrow, { color: night ? "#D7BC87" : C.saffron }]}>
-              {t("YOUR MANTRA")}
-            </TextR>
-            <TextR serif style={[u.mantraText, { color: ink }]}>
-              {mantra.text}
-            </TextR>
-            {!!mantra.transliteration && (
-              <TextR style={[u.transliteration, { color: muted }]}>
-                {mantra.transliteration}
-              </TextR>
-            )}
-          </Pressable>
-        </TourTarget>
-
-        {/* Mala Bead Visual & Counter (Structure 100% Preserved) */}
-        <TourTarget id="jaapHub.mala">
-          <MalaCounter
-            material={p.material}
-            total={session?.total ?? 0}
-            disabled={disabled}
-            paused={paused}
-            onPausedAttempt={handlePausedAttempt}
-            onCount={count}
-            onThreshold={threshold}
-            size={strandSize}
-            night={night}
-          />
-        </TourTarget>
-
-        {/* Practice State Indicator */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(
-            paused
-              ? session
-                ? "Practice paused"
-                : "Your quiet moment"
-              : "In your own rhythm",
-          )}
-          disabled={!paused}
-          onPress={() => {
-            if (paused) {
-              navigatingToPracticeRef.current = true;
-              void jaap.begin().then((value) => {
-                if (value) {
-                  threshold();
-                  router.push("/jaap/practice?start=1");
-                }
-              });
-            }
-          }}
-          style={u.practiceState}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={practiceCardLabel}
+        accessibilityValue={{
+          text: `${mantra.text}, ${formatNumber(beadPosition(session?.total ?? 0))} / ${formatNumber(MALA_SIZE)}`,
+        }}
+        accessibilityState={{ disabled: !canOpenPractice }}
+        disabled={!canOpenPractice}
+        onPress={paused ? startPractice : openPractice}
+        style={({ pressed }) => [u.sanctuary, night && u.sanctuaryNight, pressed && u.sanctuaryPressed]}
+      >
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={u.preview}
         >
-          <View style={[u.stateBadge, paused && u.stateBadgePaused]}>
-            {paused ? (
-              <Pause size={12} color={night ? "#D6BA83" : C.primary} />
-            ) : (
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: "#3E9E54",
-                }}
+          {p.background === "photo" &&
+            p.photoUri &&
+            failedPhoto !== p.photoUri && (
+              <Image
+                source={{ uri: p.photoUri }}
+                contentFit="cover"
+                style={StyleSheet.absoluteFill}
+                onError={() => setFailedPhoto(p.photoUri ?? null)}
               />
             )}
-            <TextR
-              style={{
-                color: paused ? (night ? "#FADCA0" : C.saffron) : muted,
-                fontSize: 13,
-                fontWeight: paused ? "700" : "600",
-              }}
-            >
-              {t(
-                paused
-                  ? session
-                    ? "Practice paused"
-                    : "Your quiet moment"
-                  : "In your own rhythm",
-              )}
-            </TextR>
-            {paused && (
-              <View style={[u.resumeHintPill, night && u.resumeHintPillNight]}>
-                <TextR
-                  style={[u.resumeHintText, night && u.resumeHintTextNight]}
-                >
-                  {t("Tap to resume")}
+          {p.background === "photo" && (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: night
+                    ? "rgba(20,39,28,.90)"
+                    : "rgba(255,245,229,.94)",
+                },
+              ]}
+            />
+          )}
+          {p.background === "lotus" && (
+            <Flower2
+              pointerEvents="none"
+              size={250}
+              color={night ? "#D9BE87" : "#C09D62"}
+              opacity={0.08}
+              style={u.backgroundMark}
+            />
+          )}
+          {p.background === "diya" && (
+            <Flame
+              pointerEvents="none"
+              size={250}
+              color={night ? "#D9BE87" : "#C09D62"}
+              opacity={0.08}
+              style={u.backgroundMark}
+            />
+          )}
+
+          {/* Top Mantra Section */}
+          <TourTarget id="jaapHub.mantra">
+            <View style={u.mantra}>
+              <TextR style={[u.eyebrow, { color: night ? "#D7BC87" : C.saffron }]}>
+                {t("YOUR MANTRA")}
+              </TextR>
+              <TextR serif style={[u.mantraText, { color: ink }]}>
+                {mantra.text}
+              </TextR>
+              {!!mantra.transliteration && (
+                <TextR style={[u.transliteration, { color: muted }]}>
+                  {mantra.transliteration}
                 </TextR>
-              </View>
-            )}
+              )}
+            </View>
+          </TourTarget>
+
+          <TourTarget id="jaapHub.mala">
+            <MalaCounter
+              material={p.material}
+              total={session?.total ?? 0}
+              disabled
+              size={strandSize}
+              night={night}
+            />
+          </TourTarget>
+
+          <View style={u.practiceState}>
+            <View style={[u.stateBadge, paused && u.stateBadgePaused]}>
+              {paused ? (
+                <Pause size={12} color={night ? "#D6BA83" : C.primary} />
+              ) : (
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: "#3E9E54",
+                  }}
+                />
+              )}
+              <TextR
+                style={{
+                  color: paused ? (night ? "#FADCA0" : C.saffron) : muted,
+                  fontSize: 13,
+                  fontWeight: paused ? "700" : "600",
+                }}
+              >
+                {t(
+                  paused
+                    ? session
+                      ? "Practice paused"
+                      : "Your quiet moment"
+                    : "In your own rhythm",
+                )}
+              </TextR>
+              {paused && (
+                <View style={[u.resumeHintPill, night && u.resumeHintPillNight]}>
+                  <TextR
+                    style={[u.resumeHintText, night && u.resumeHintTextNight]}
+                  >
+                    {practiceCardLabel}
+                  </TextR>
+                </View>
+              )}
+            </View>
           </View>
-        </Pressable>
-      </View>
+        </View>
+      </Pressable>
 
       {/* 3D Tactile Controls Row */}
       <View style={u.controls}>
@@ -432,14 +353,14 @@ export default function JaapCounterScreen() {
           <TextR style={[u.undoText, { color: ink }]}>{t("Reset")}</TextR>
         </Pressable>
 
-        <Animated.View style={[{ flex: 1 }, animatedResumeStyle]}>
+        <View style={{ flex: 1 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(
               !session
                 ? "Begin practice"
                 : paused
-                  ? "Resume practice"
+                  ? "Continue jaap"
                   : "Pause",
             )}
             disabled={jaap.busy || !!jaap.error || alarm.active}
@@ -448,15 +369,10 @@ export default function JaapCounterScreen() {
             }}
             onPress={() => {
               if (!paused) {
+                audio.suspend();
                 void jaap.pause();
               } else {
-                navigatingToPracticeRef.current = true;
-                void jaap.begin().then((value) => {
-                  if (value) {
-                    threshold();
-                    router.push("/jaap/practice?start=1");
-                  }
-                });
+                startPractice();
               }
             }}
             style={({ pressed }) => [
@@ -488,25 +404,19 @@ export default function JaapCounterScreen() {
                 !session
                   ? "Begin practice"
                   : paused
-                    ? "Resume practice"
+                    ? "Continue jaap"
                     : "Pause",
               )}
             </TextR>
           </Pressable>
-        </Animated.View>
+        </View>
       </View>
 
       {!!message && (
         <Pressable
           onPress={() => {
             if (paused) {
-              navigatingToPracticeRef.current = true;
-              void jaap.begin().then((value) => {
-                if (value) {
-                  threshold();
-                  router.push("/jaap/practice?start=1");
-                }
-              });
+              startPractice();
             }
           }}
           style={[u.feedbackBanner, night && u.feedbackBannerNight]}
@@ -519,6 +429,10 @@ export default function JaapCounterScreen() {
           </TextR>
         </Pressable>
       )}
+
+      <TourTarget id="jaapHub.sound" style={{ alignSelf: "center" }}>
+        <JaapSoundButton night={night} />
+      </TourTarget>
 
       {/* 3D Tactile Daily Goal Card */}
       <TourTarget id="jaapHub.daily" style={[u.daily, night && u.dailyNight]}>
@@ -587,98 +501,6 @@ export default function JaapCounterScreen() {
         </View>
       </TourTarget>
 
-      {/* Modal for Completion & Bonus */}
-      <Modal
-        visible={goal || !!summary}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          setGoal(false);
-          setSummary(null);
-        }}
-      >
-        <View style={u.scrim}>
-          <View
-            style={[
-              j.card,
-              {
-                maxWidth: 440,
-                width: "100%",
-                alignSelf: "center",
-                alignItems: "center",
-                paddingVertical: 26,
-              },
-            ]}
-          >
-            <Bead material={p.material} size={60} />
-            <TextR
-              serif
-              style={{
-                fontSize: 26,
-                textAlign: "center",
-                color: C.ink,
-                marginTop: 8,
-              }}
-            >
-              {t(
-                summary
-                  ? "A moment well spent"
-                  : "Your daily intention is complete",
-              )}
-            </TextR>
-            <TextR style={[j.small, { textAlign: "center" }]}>
-              {summary
-                ? t("{count} jaap · {minutes} active minutes", {
-                    count: formatNumber(summary.count),
-                    minutes: formatNumber(Math.floor(summary.activeMs / 60000)),
-                  })
-                : t("Continue whenever you feel ready.")}
-            </TextR>
-            {jaap.state.days[today]?.bonus && (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: "#E7F7ED",
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                }}
-              >
-                <Check size={14} color={C.greenDark} />
-                <TextR
-                  style={{
-                    fontSize: 13,
-                    color: C.greenDark,
-                    fontWeight: "700",
-                  }}
-                >
-                  {t("Today’s jaap bonus earned")}
-                </TextR>
-              </View>
-            )}
-            <JaapButton
-              label={t(summary ? "Another session" : "Continue chanting")}
-              onPress={() => {
-                if (summary) void jaap.begin();
-                setSummary(null);
-                setGoal(false);
-              }}
-            />
-            <JaapButton
-              secondary
-              label={t("Done")}
-              onPress={() => {
-                setSummary(null);
-                setGoal(false);
-                void jaap.pause();
-                router.replace("/");
-              }}
-            />
-          </View>
-        </View>
-      </Modal>
     </JaapPage>
   );
 }
@@ -731,8 +553,9 @@ const u = StyleSheet.create({
     elevation: 4,
     paddingTop: 16,
     paddingBottom: 16,
-    gap: 2,
   },
+  preview: { gap: 2 },
+  sanctuaryPressed: { opacity: 0.85 },
   sanctuaryNight: {
     backgroundColor: "#1E3429",
     borderColor: "rgba(255, 255, 255, 0.12)",
@@ -1039,11 +862,5 @@ const u = StyleSheet.create({
     borderTopColor: "rgba(255, 255, 255, 0.25)",
     borderBottomColor: "#122018",
     shadowColor: "#000000",
-  },
-  scrim: {
-    flex: 1,
-    justifyContent: "center",
-    backgroundColor: "rgba(30, 20, 12, 0.6)",
-    padding: 24,
   },
 });

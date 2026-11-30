@@ -20,6 +20,19 @@ class MorningAlarmModule : Module() {
     Name("MorningAlarm")
     Events("alarmTriggered", "alarmStopped", "alarmPresentationChanged", "alarmSnoozeRequested")
     AsyncFunction("setAppLanguage") { language: String -> AlarmStrings.setLanguage(context, language) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("setDailyShlokaWindow") { json: String, readStartedAt: Double ->
+      DailyShlokaSnapshots.publish(context, json, readStartedAt.toLong())
+    }
+    AsyncFunction("getDailyShloka") { key: String -> DailyShlokaSnapshots.read(context, key) }
+    AsyncFunction("setPracticeWidgetSnapshot") { kind: String, json: String ->
+      PracticeWidgets.publish(context, kind, json)
+    }
+    AsyncFunction("setIntentionsWidgetSnapshot") { json: String ->
+      RitualWidgets.publishIntentions(context, json)
+    }
+    AsyncFunction("setActivityWidgetSnapshot") { kind: String, json: String ->
+      RitualWidgets.publishActivity(context, kind, json)
+    }.runOnQueue(Queues.MAIN)
     Function("getAlarmStartupState") { AlarmPresentation.startupState(context) }
     AsyncFunction("acknowledgeRitualScreen") { input: ReadableArguments ->
       AlarmPresentation.acknowledge(appContext.currentActivity, input.getString("sessionId"), input.getString("stage"), input.getInt("hostGeneration"), input.getInt("coverGeneration"))

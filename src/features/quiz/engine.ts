@@ -9,7 +9,7 @@ function after(date: string, days: number) {
   return dateKey(new Date(y, m - 1, d + days));
 }
 export function emptyProgress(): QuizProgress {
-  return { version: 1, settings: { language: 'en', textSize: 'standard', haptics: true }, questions: {}, saved: [], lessons: {}, cards: [], active: null, history: [], bests: {}, totals: { soloRounds: 0, familyRounds: 0, answered: 0, correct: 0 } };
+  return { version: 1, settings: { language: 'en', textSize: 'standard', haptics: true }, questions: {}, saved: [], lessons: {}, active: null, history: [], bests: {}, totals: { soloRounds: 0, familyRounds: 0, answered: 0, correct: 0 } };
 }
 export function shuffle<T>(input: readonly T[], random = Math.random): T[] {
   const result = [...input];
@@ -97,12 +97,11 @@ export function continueSession(progress: QuizProgress, bank: QuizBank, today = 
   const score = scoreSession(s);
   const lessons = { ...progress.lessons };
   if (s.mode === 'journey' && s.lesson) lessons[s.lesson] = { complete: true, best: Math.max(lessons[s.lesson]?.best ?? 0, score) };
-  const cards = bank.cards.filter(c => bank.lessons.filter(l => l.topic === c.topic && lessons[l.id]?.complete).length >= c.milestone).map(c => c.id);
   const playerScores = s.players.map((_, p) => s.questions.reduce((total, q, i) => total + Number(i % s.players.length === p && s.answers[q.id] === q.correct), 0));
   const family = s.mode === 'turns' || s.mode === 'together';
   return {
-    ...progress, lessons, cards: [...new Set([...progress.cards, ...cards])], bests: s.mode === 'quick' ? { ...progress.bests, [bestKey(s)]: Math.max(progress.bests[bestKey(s)] ?? 0, score) } : progress.bests, active: { ...s, acknowledged, phase: 'results' },
-    history: [{ id: s.id, mode: s.mode, topic: s.topic, difficulty: s.difficulty, score, total: s.questions.length, date: today, playerScores, players: s.players, unlockedCards: cards.filter(id => !progress.cards.includes(id)) }, ...progress.history].slice(0, 50),
+    ...progress, lessons, bests: s.mode === 'quick' ? { ...progress.bests, [bestKey(s)]: Math.max(progress.bests[bestKey(s)] ?? 0, score) } : progress.bests, active: { ...s, acknowledged, phase: 'results' },
+    history: [{ id: s.id, mode: s.mode, topic: s.topic, difficulty: s.difficulty, score, total: s.questions.length, date: today, playerScores, players: s.players }, ...progress.history].slice(0, 50),
     totals: { soloRounds: progress.totals.soloRounds + Number(!family), familyRounds: progress.totals.familyRounds + Number(family), answered: progress.totals.answered + (family ? 0 : s.questions.length), correct: progress.totals.correct + (family ? 0 : score) },
   };
 }

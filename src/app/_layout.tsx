@@ -1,6 +1,7 @@
 import { AppUpdateGate } from '@/features/app-updates/gate';
 import { cleanupReelShares } from '@/features/reels/sharing';
 import { JaapProvider } from '@/features/jaap/provider';
+import { PracticeWidgetSnapshots } from '@/features/home-widgets/snapshots';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -46,7 +47,9 @@ function AppChrome() {
     normalizedPath.startsWith('/jaap/practice') ||
     normalizedPath.startsWith('/alarm') ||
     normalizedPath === '/breathe' ||
+    normalizedPath === '/one-minute-pause' ||
     normalizedPath === '/gita' ||
+    normalizedPath === '/daily-shloka' ||
     normalizedPath === '/downloads' ||
     normalizedPath === '/saved';
   const introduction = !record || needsIntroduction(record);
@@ -67,7 +70,9 @@ function AppChrome() {
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="gita" />
+        <Stack.Screen name="daily-shloka" />
         <Stack.Screen name="breathe" />
+        <Stack.Screen name="one-minute-pause" />
         <Stack.Screen name="jaap" />
         <Stack.Screen name="today" />
         <Stack.Screen name="library" />
@@ -101,6 +106,7 @@ export default function RootLayout() {
               <TasksProvider>
                 <GitaProvider>
                   <ContentProvider><JaapProvider><NotificationProvider><MusicPlayerProvider>
+                    <PracticeWidgetSnapshots />
                     {__DEV__ ? <SubscriptionProvider><AppChrome /></SubscriptionProvider> : <AppChrome />}
                   </MusicPlayerProvider></NotificationProvider></JaapProvider></ContentProvider>
                 </GitaProvider>

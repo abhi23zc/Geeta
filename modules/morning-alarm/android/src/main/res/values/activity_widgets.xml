@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activity_quiz_title">Daily Quiz</string>
+    <string name="activity_quiz_description">Start a five-question round, continue your quiz, or see today’s results.</string>
+    <string name="activity_quiz_ready">Today’s quest</string>
+    <string name="activity_quiz_detail">5 questions to explore</string>
+    <string name="activity_quiz_start">Start quiz ↗</string>
+    <string name="activity_quiz_unfinished">Round in progress</string>
+    <string name="activity_quiz_question">Question %1$d of %2$d</string>
+    <string name="activity_quiz_resume">Resume quiz ↗</string>
+    <string name="activity_quiz_done">Round complete</string>
+    <string name="activity_quiz_review">Revisit your answers</string>
+    <string name="activity_quiz_results">View results ↗</string>
+    <string name="activity_listening_title">Continue Listening</string>
+    <string name="activity_listening_description">Resume your recording from the saved position or browse the Library.</string>
+    <string name="activity_listening_empty">Explore sacred audio</string>
+    <string name="activity_listening_empty_detail">Chants, music &amp; more</string>
+    <string name="activity_listening_browse">Open Library ↗</string>
+    <string name="activity_listening_resume">Resume ↗</string>
+    <string name="activity_listening_resume_detail">Pick up where you left off</string>
+    <string name="activity_listening_sample">Morning Mantras</string>
+    <string name="activity_listening_sample_detail">Devotional audio</string>
+</resources>

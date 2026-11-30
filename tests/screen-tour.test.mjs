@@ -77,3 +77,16 @@ test('screen tour persistence tracks screens independently and recovers from cor
   assert.equal(isScreenTourCompleted(reloaded, 'jaap-hub'), false);
   assert.ok(await storage.getItem(SCREEN_TOUR_KEY));
 });
+
+test('returning users see the updated Jaap guides once without replaying the home guide', () => {
+  const saved = parseScreenTourRecord(JSON.stringify({
+    version: 1,
+    completed: { home: 1, 'jaap-hub': 1, 'jaap-practice': 1 },
+  }));
+  assert.equal(isScreenTourCompleted(saved, 'home'), true);
+  for (const id of ['jaap-hub', 'jaap-practice']) {
+    assert.equal(isScreenTourCompleted(saved, id), false);
+    assert.ok(SCREEN_TOURS[id].steps.some(step => step.bodyKey === 'jaap.sound.body'));
+    assert.equal(isScreenTourCompleted(markScreenTourCompleted(saved, id), id), true);
+  }
+});

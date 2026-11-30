@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
   BookOpen,
@@ -11,7 +11,7 @@ import { revisionPool } from '@/features/quiz/engine';
 import { useQuiz } from '@/features/quiz/provider';
 import { StartButton } from '@/features/quiz/start-button';
 import type { Difficulty } from '@/features/quiz/types';
-import { Button, Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
+import { Button, Copy, Panel, QuizScreen, useCopy, useQuizTextScale } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
 import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
@@ -20,8 +20,12 @@ export default function QuizSetup() {
   const revision = params.mode === 'revision';
   const { bank, progress } = useQuiz();
   const t = useCopy();
+  const { width } = useWindowDimensions();
+  const textScale = useQuizTextScale();
   useScreenTour('quiz-setup', { enabled: !!bank && !!progress });
   const lang = progress?.settings.language ?? 'hi';
+  const useFourColDifficulty = width >= 540 && textScale <= 1.1;
+  const stackRoundLength = width < 340 && textScale > 1.15;
 
   const [topic, setTopic] = useState('all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'any'>('any');
@@ -91,8 +95,8 @@ export default function QuizSetup() {
             ]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <BookOpen size={12} color={topic === 'all' ? '#FFFFFF' : C.primary} />
-              <Copy small style={[s.chipText, topic === 'all' && s.chipTextSelected]}>
+              <BookOpen size={12} color={topic === 'all' ? '#FFFFFF' : C.primary} style={{ flexShrink: 0 }} />
+              <Copy small style={[s.chipText, topic === 'all' && s.chipTextSelected, { flexShrink: 1 }]}>
                 {t('All Subjects', 'सभी विषय')}
               </Copy>
             </View>
@@ -121,10 +125,12 @@ export default function QuizSetup() {
         <Copy title style={{ fontSize: 16 }}>
           {t('Difficulty Level', 'कठिनाई स्तर')}
         </Copy>
-        <View style={s.buttonRow}>
+        <View style={[s.buttonRow, !useFourColDifficulty && s.buttonWrapRow]}>
           {(['any', 'easy', 'medium', 'advanced'] as const).map(d => (
             <Button
               key={d}
+              compact
+              numberOfLines={1}
               label={
                 {
                   any: t('Any', 'सभी'),
@@ -135,7 +141,7 @@ export default function QuizSetup() {
               }
               selected={difficulty === d}
               onPress={() => setDifficulty(d)}
-              style={{ flex: 1, minHeight: 46 }}
+              style={useFourColDifficulty ? s.flexButton : s.halfGridButton}
             />
           ))}
         </View>
@@ -146,21 +152,23 @@ export default function QuizSetup() {
         <Copy title style={{ fontSize: 16 }}>
           {t('Round Length', 'प्रश्नों की संख्या')}
         </Copy>
-        <View style={s.buttonRow}>
+        <View style={[s.buttonRow, stackRoundLength && s.buttonWrapRow]}>
           {[5, 10].map(n => (
             <Button
               key={n}
+              compact
+              numberOfLines={1}
               label={t(`${n} Questions`, `${n} प्रश्न`)}
               selected={count === n}
               onPress={() => setCount(n)}
-              style={{ flex: 1, minHeight: 46 }}
+              style={stackRoundLength ? s.fullWrapButton : s.flexButton}
             />
           ))}
         </View>
 
         <View style={s.eligibleBadge}>
-          <Flower2 size={14} color={C.primary} />
-          <Copy small style={{ color: C.inkSoft }}>
+          <Flower2 size={14} color={C.primary} style={{ flexShrink: 0 }} />
+          <Copy small style={{ color: C.inkSoft, flex: 1 }}>
             {t(
               `${Math.min(count, eligible)} questions ready for this round. No time limit.`,
               `इस अभ्यास के लिए ${Math.min(count, eligible)} प्रश्न तैयार हैं। कोई समय सीमा नहीं है।`
@@ -204,6 +212,7 @@ const s = StyleSheet.create({
     gap: 8,
   },
   chip: {
+    maxWidth: '100%',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 14,
@@ -230,6 +239,23 @@ const s = StyleSheet.create({
   buttonRow: {
     flexDirection: 'row',
     gap: 8,
+  },
+  buttonWrapRow: {
+    flexWrap: 'wrap',
+  },
+  flexButton: {
+    flex: 1,
+    minHeight: 46,
+  },
+  halfGridButton: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    minHeight: 46,
+  },
+  fullWrapButton: {
+    flexGrow: 1,
+    flexBasis: '100%',
+    minHeight: 46,
   },
   eligibleBadge: {
     flexDirection: 'row',

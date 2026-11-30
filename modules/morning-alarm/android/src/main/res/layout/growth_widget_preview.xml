@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:id="@+id/practice_widget_card"
+        style="@style/PracticeWidgetSurface"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:paddingStart="13dp"
+        android:paddingEnd="13dp"
+        android:paddingTop="11dp"
+        android:paddingBottom="11dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/practice_widget_title"
+                style="@style/PracticeWidgetTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="@string/widget_my_growth" />
+            <ImageView
+                android:id="@+id/practice_widget_art"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:padding="3dp"
+                android:background="@drawable/daily_shloka_accent"
+                android:clipToOutline="true"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_tree_preview" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/practice_widget_primary"
+            style="@style/PracticeWidgetPrimary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/widget_example_level" />
+        <TextView
+            android:id="@+id/practice_widget_secondary"
+            style="@style/PracticeWidgetSecondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/widget_example_growth" />
+        <ProgressBar
+            android:id="@+id/practice_widget_meter"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="6dp"
+            android:progressDrawable="@drawable/widget_practice_meter"
+            android:max="108"
+            android:progress="36" />
+        <TextView
+            android:id="@+id/practice_widget_action"
+            style="@style/PracticeWidgetAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/widget_open_growth" />
+    </LinearLayout>
+</FrameLayout>

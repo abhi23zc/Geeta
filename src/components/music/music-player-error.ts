@@ -1,3 +1,7 @@
+function copy(language: string, en: string, hi: string, hinglish: string) {
+  return language === "hi" ? hi : language === "hinglish" ? hinglish : en;
+}
+
 /**
  * User-friendly error message resolution for music playback and catalog services.
  * Transforms raw developer exceptions, low-level engine codes, and network errors
@@ -28,9 +32,11 @@ export function formatUserFriendlyPlayerError(
     err.includes("network request failed") ||
     err.includes("disconnected")
   ) {
-    return language === "hi"
-      ? "ऑडियो स्ट्रीम नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जांचें।"
-      : "Unable to stream audio. Please check your internet connection.";
+    return copy(language,
+      "Could not play the audio. Check your internet.",
+      "ऑडियो नहीं चला। इंटरनेट देखें।",
+      "Audio nahi chala. Internet check karein.",
+    );
   }
 
   // 2. Playback buffering or loading taking too long
@@ -40,9 +46,11 @@ export function formatUserFriendlyPlayerError(
     err.includes("stalled") ||
     err.includes("timed out")
   ) {
-    return language === "hi"
-      ? "ऑडियो लोड होने में समय लग रहा है। कृपया पुनः प्रयास करें।"
-      : "Loading is taking longer than expected. Tap Retry to continue.";
+    return copy(language,
+      "The audio is taking a while to load. Try again.",
+      "ऑडियो खुलने में समय लग रहा है। फिर कोशिश करें।",
+      "Audio khulne mein samay lag raha hai. Phir koshish karein.",
+    );
   }
 
   // 3. Track availability, missing asset, or coming soon
@@ -54,9 +62,11 @@ export function formatUserFriendlyPlayerError(
     err.includes("no verified") ||
     err.includes("missing")
   ) {
-    return language === "hi"
-      ? "यह रिकॉर्डिंग वर्तमान में उपलब्ध नहीं है। कृपया दूसरा भजन या श्लोक चुनें।"
-      : "This sacred recording is currently unavailable. Please choose another track.";
+    return copy(language,
+      "This recording isn’t ready to play. Choose another one.",
+      "यह रिकॉर्डिंग अभी नहीं चल सकती। कोई दूसरी चुनें।",
+      "Yeh recording abhi nahi chal sakti. Koi doosri chunein.",
+    );
   }
 
   // 4. File integrity or verification failure
@@ -66,15 +76,19 @@ export function formatUserFriendlyPlayerError(
     err.includes("checksum") ||
     err.includes("hash")
   ) {
-    return language === "hi"
-      ? "ऑडियो फ़ाइल सत्यापित नहीं हो सकी। कृपया पुनः प्रयास करें।"
-      : "Audio file could not be verified. Tap Retry to refresh.";
+    return copy(language,
+      "Could not open this audio file. Try again.",
+      "यह ऑडियो फ़ाइल नहीं खुली। फिर कोशिश करें।",
+      "Yeh audio file nahi khuli. Phir koshish karein.",
+    );
   }
 
   // 5. Friendly generic fallback for any other unexpected error
-  return language === "hi"
-    ? "ऑडियो शुरू नहीं हो सका। कृपया कनेक्शन जांचें और पुनः प्रयास करें।"
-    : "Playback couldn't start. Please check your connection and tap Retry.";
+  return copy(language,
+      "Could not start the audio. Check your internet and try again.",
+      "ऑडियो शुरू नहीं हुआ। इंटरनेट देखें और फिर कोशिश करें।",
+      "Audio shuru nahi hua. Internet check karein aur phir koshish karein.",
+    );
 }
 
 export function formatUserFriendlyCatalogError(
@@ -91,12 +105,16 @@ export function formatUserFriendlyCatalogError(
     err.includes("network request failed") ||
     err.includes("timeout")
   ) {
-    return language === "hi"
-      ? "संगीत संग्रह लोड नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जांचें।"
-      : "Unable to load music catalog. Please check your internet connection.";
+    return copy(language,
+      "Could not open the music list. Check your internet.",
+      "संगीत की सूची नहीं खुली। इंटरनेट देखें।",
+      "Music ki list nahi khuli. Internet check karein.",
+    );
   }
 
-  return language === "hi"
-    ? "संगीत संग्रह वर्तमान में अनुपलब्ध है। कृपया कुछ समय बाद पुनः प्रयास करें।"
-    : "Sacred music catalog is temporarily unavailable. Please try again later.";
+  return copy(language,
+      "The music list is unavailable. Try again in a little while.",
+      "संगीत की सूची अभी नहीं खुल रही। थोड़ी देर बाद फिर कोशिश करें।",
+      "Music ki list abhi nahi khul rahi. Thodi der baad phir koshish karein.",
+    );
 }

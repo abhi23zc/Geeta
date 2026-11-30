@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Vibration, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { Vibrate } from 'lucide-react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
 import { useLanguage } from '@/i18n/provider';
@@ -25,7 +23,6 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
   const { status, record: reviews } = controller;
   const [helpPageId, setHelpPageId] = useState<string>();
   const [reviewedPages, setReviewedPages] = useState<Record<string, boolean>>({});
-  const [vibrated, setVibrated] = useState(false);
   const pages = useMemo(() => status ? walkthroughPages(status) : [], [status]);
   const ids = useMemo(() => pages.map(page => page.id), [pages]);
   const id = resolvePermissionPage(ids, onFinish ? helpPageId : record?.permissionPageId);
@@ -37,13 +34,6 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
   const ready = !!page?.required && !!status && !controller.error && nativePageReady(page.id, status);
   const isLastPage = index === ids.length - 1;
   const hasReviewed = !!reviewedPages[id];
-  const triggerTestVibration = async () => {
-    setVibrated(true);
-    try {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {}
-    Vibration.vibrate(300);
-  };
   const move = useCallback(async (destination: string | undefined) => {
     if ((!onFinish && busy) || controller.busy || !controller.eligible()) return;
     if (onFinish) {
@@ -95,25 +85,7 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
           <TextR serif accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontSize: 24, fontWeight: '800' }}>{text(page.label)}</TextR>
           <TextR accessibilityLiveRegion="polite" style={{ color: ready ? C.greenDark : C.muted }}>{text(page.required ? ready ? 'Ready' : 'Needed for alarms' : 'Optional')}</TextR>
           <PermissionGuide key={`${status.manufacturer}:${id}`} manufacturer={alarmGuideManufacturer(status)} setting={id} instruction={page.guidance} />
-          {id === 'vibration' && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={blocked}
-              accessibilityState={{ disabled: blocked }}
-              onPress={triggerTestVibration}
-              style={({ pressed }) => [
-                s.testVibrateButton,
-                pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
-                vibrated && s.testVibrateButtonDone,
-              ]}
-            >
-              <Vibrate size={18} color={vibrated ? '#2E7D32' : C.primary} />
-              <TextR style={[s.testVibrateText, vibrated && { color: '#2E7D32' }]}>
-                {t(vibrated ? 'Vibration tested!' : 'Tap to test vibration')}
-              </TextR>
-            </Pressable>
-          )}
-          {id !== 'vibration' && !hasReviewed && !ready && (
+          {!ready && (!hasReviewed || id === 'notifications') && (
             <OnboardingButton
               label={t(actionLabel ?? 'Review settings')}
               disabled={blocked}
@@ -124,7 +96,7 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
               }}
             />
           )}
-          {(id === 'vibration' || hasReviewed || ready) && (
+          {(ready || (hasReviewed && id !== 'notifications')) && (
             <OnboardingButton
               label={t(isLastPage ? 'Continue' : 'Next')}
               disabled={blocked || (page.required && !!controller.error) || !permissionPageCanContinue(page, status)}
@@ -140,27 +112,3 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
     {onFinish && <OnboardingButton secondary label={t('Close')} disabled={blocked} onPress={finish} />}
   </View>;
 }
-
-const s = StyleSheet.create({
-  testVibrateButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(224, 86, 36, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(224, 86, 36, 0.25)',
-  },
-  testVibrateButtonDone: {
-    backgroundColor: 'rgba(46, 125, 50, 0.08)',
-    borderColor: 'rgba(46, 125, 50, 0.25)',
-  },
-  testVibrateText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: C.primary,
-  },
-});

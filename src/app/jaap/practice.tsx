@@ -1,5 +1,6 @@
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import { JaapSoundButton, useJaapAudio } from "@/features/jaap/audio";
 import { Bead, MalaCounter, materialNames } from "@/features/jaap/mala";
 import {
   activeSession,
@@ -7,17 +8,21 @@ import {
   todayTarget,
 } from "@/features/jaap/model";
 import { useJaap } from "@/features/jaap/provider";
+import { useProgress } from "@/features/progress/provider";
 import { JaapButton, j } from "@/features/jaap/ui";
-import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 import { dayKey } from "@/features/progress/model";
+import {
+  TourHelpButton,
+  TourTarget,
+  useScreenTour,
+} from "@/features/screen-tour";
 import { useLanguage } from "@/i18n/provider";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
-import { useMusicPlayer } from "@/state/music-player-store";
-import { useAudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useKeepAwake } from "expo-keep-awake";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
 import {
   ArrowLeft,
@@ -53,13 +58,14 @@ function Awake() {
 
 export default function FullScreenJaapPractice() {
   const jaap = useJaap();
+  const { ready: progressReady } = useProgress();
+  const { widget } = useLocalSearchParams<{ widget?: string }>();
+  const focused = useIsFocused();
   const router = useRouter();
-  const params = useLocalSearchParams<{ start?: string }>();
   const { t, formatNumber } = useLanguage();
   const { width, height } = useWindowDimensions();
   const alarm = useAlarmPresentation();
-  const music = useMusicPlayer(false);
-  const bell = useAudioPlayer(require("../../../assets/jaap/mala-bell.wav"));
+  const audio = useJaapAudio();
 
   const session = activeSession(jaap.state);
   const p = jaap.state.preferences;
@@ -92,21 +98,16 @@ export default function FullScreenJaapPractice() {
     pauseRef.current = jaap.pause;
   }, [jaap.pause]);
 
-  useEffect(() => {
-    if (params.start === "1") {
-      void jaap.begin();
-    }
-  }, [params.start]);
-
   const today = dayKey(new Date(), jaap.timezone);
   const target = todayTarget(jaap.state, today);
 
   useFocusEffect(
     useCallback(
       () => () => {
+        audio.suspend();
         void pauseRef.current();
       },
-      [],
+      [audio],
     ),
   );
 
@@ -121,6 +122,23 @@ export default function FullScreenJaapPractice() {
     return () => sub.remove();
   }, []);
 
+  const handledWidget = useRef(false);
+  useEffect(() => {
+    if (widget !== "resume") {
+      handledWidget.current = false;
+      return;
+    }
+    if (handledWidget.current || !focused || !foreground || alarm.active ||
+        !jaap.ready || !progressReady || jaap.busy || jaap.error) return;
+    handledWidget.current = true;
+    router.setParams({ widget: undefined });
+    if (!p.setupComplete || !session) {
+      router.replace("/jaap");
+    } else if (session.paused) {
+      void jaap.begin(true);
+    }
+  }, [widget, focused, foreground, alarm.active, jaap, progressReady, p.setupComplete, session, router]);
+
   const threshold = () => {
     if (p.haptics !== "off")
       void Haptics.selectionAsync().catch(() => undefined);
@@ -133,20 +151,20 @@ export default function FullScreenJaapPractice() {
       ).catch(() => undefined);
     }
     setMessage(t("Practice is paused. Tap 'Resume practice' to continue."));
-    resumePulse.value = withSequence(
+    resumePulse.set(withSequence(
       withTiming(1, { duration: 160 }),
       withTiming(0, { duration: 180 }),
       withTiming(1, { duration: 160 }),
       withTiming(0, { duration: 220 }),
-    );
+    ));
   }, [p.haptics, resumePulse, t]);
 
   const animatedResumeStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 + resumePulse.value * 0.04 }],
   }));
 
-  const count = async () => {
-    const value = await jaap.count();
+  const count = async (onSaved: (total: number) => void) => {
+    const value = await jaap.count(onSaved);
     if (!value) return false;
     const updated = activeSession(value);
     if (!updated) return false;
@@ -172,22 +190,6 @@ export default function FullScreenJaapPractice() {
       malaComplete ? t("Mala complete. Continue at your own pace.") : "",
     );
 
-    if (
-      malaComplete &&
-      p.bell &&
-      !music.isPlaying &&
-      !music.isLoading &&
-      !alarm.active
-    ) {
-      try {
-        void bell
-          .seekTo(0)
-          .then(() => bell.play())
-          .catch(() => undefined);
-      } catch {
-        // Sound failure should not block practice
-      }
-    }
 
     if (
       target.count < target.target &&
@@ -201,6 +203,7 @@ export default function FullScreenJaapPractice() {
   };
 
   const finish = () => {
+    audio.suspend();
     void jaap.finish().then((value) => {
       const finished = value?.sessions.find((item) => item.id === session?.id);
       if (finished)
@@ -317,116 +320,116 @@ export default function FullScreenJaapPractice() {
             }}
             style={[s.malaSanctuary, night && s.malaSanctuaryNight]}
           >
-          {p.background === "photo" &&
-            p.photoUri &&
-            failedPhoto !== p.photoUri && (
-              <Image
-                source={{ uri: p.photoUri }}
-                contentFit="cover"
-                style={StyleSheet.absoluteFill}
-                onError={() => setFailedPhoto(p.photoUri ?? null)}
+            {p.background === "photo" &&
+              p.photoUri &&
+              failedPhoto !== p.photoUri && (
+                <Image
+                  source={{ uri: p.photoUri }}
+                  contentFit="cover"
+                  style={StyleSheet.absoluteFill}
+                  onError={() => setFailedPhoto(p.photoUri ?? null)}
+                />
+              )}
+            {p.background === "photo" && (
+              <View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    backgroundColor: night
+                      ? "rgba(20,39,28,.90)"
+                      : "rgba(255,245,229,.94)",
+                  },
+                ]}
               />
             )}
-          {p.background === "photo" && (
-            <View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                {
-                  backgroundColor: night
-                    ? "rgba(20,39,28,.90)"
-                    : "rgba(255,245,229,.94)",
-                },
-              ]}
-            />
-          )}
-          {p.background === "lotus" && (
-            <Flower2
-              pointerEvents="none"
-              size={260}
-              color={night ? "#D9BE87" : "#C09D62"}
-              opacity={0.07}
-              style={s.bgSymbol}
-            />
-          )}
-          {p.background === "diya" && (
-            <Flame
-              pointerEvents="none"
-              size={260}
-              color={night ? "#D9BE87" : "#C09D62"}
-              opacity={0.07}
-              style={s.bgSymbol}
-            />
-          )}
-
-          {/* The Exact Mala Counter Component */}
-          <MalaCounter
-            material={p.material}
-            total={session?.total ?? 0}
-            disabled={disabled}
-            paused={paused}
-            onPausedAttempt={handlePausedAttempt}
-            onCount={count}
-            onThreshold={threshold}
-            size={strandSize}
-            height={strandHeight}
-            night={night}
-          />
-
-          {/* Practice Status & Rhythm Indicator */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t(
-              paused
-                ? session
-                  ? "Practice paused"
-                  : "Your quiet moment"
-                : "In your own rhythm",
+            {p.background === "lotus" && (
+              <Flower2
+                pointerEvents="none"
+                size={260}
+                color={night ? "#D9BE87" : "#C09D62"}
+                opacity={0.07}
+                style={s.bgSymbol}
+              />
             )}
-            disabled={!paused}
-            onPress={() => {
-              if (paused) {
-                void jaap.begin().then((value) => {
-                  if (value) threshold();
-                });
-              }
-            }}
-            style={s.practiceState}
-          >
-            <View style={[s.stateBadge, paused && s.stateBadgePaused]}>
-              {paused ? (
-                <Pause size={12} color={night ? "#D6BA83" : C.primary} />
-              ) : (
-                <View style={s.pulsingGreenDot} />
+            {p.background === "diya" && (
+              <Flame
+                pointerEvents="none"
+                size={260}
+                color={night ? "#D9BE87" : "#C09D62"}
+                opacity={0.07}
+                style={s.bgSymbol}
+              />
+            )}
+
+            {/* The Exact Mala Counter Component */}
+            <MalaCounter
+              material={p.material}
+              total={session?.total ?? 0}
+              disabled={disabled}
+              paused={paused}
+              onPausedAttempt={handlePausedAttempt}
+              onCount={count}
+              onThreshold={threshold}
+              size={strandSize}
+              height={strandHeight}
+              night={night}
+            />
+
+            {/* Practice Status & Rhythm Indicator */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(
+                paused
+                  ? session
+                    ? "Practice paused"
+                    : "Your quiet moment"
+                  : "In your own rhythm",
               )}
-              <TextR
-                style={{
-                  color: paused ? (night ? "#FADCA0" : C.saffron) : muted,
-                  fontSize: 13,
-                  fontWeight: paused ? "700" : "600",
-                }}
-              >
-                {t(
-                  paused
-                    ? session
-                      ? "Practice paused"
-                      : "Your quiet moment"
-                    : "In your own rhythm",
+              disabled={!paused}
+              onPress={() => {
+                if (paused) {
+                  void jaap.begin().then((value) => {
+                    if (value) threshold();
+                  });
+                }
+              }}
+              style={s.practiceState}
+            >
+              <View style={[s.stateBadge, paused && s.stateBadgePaused]}>
+                {paused ? (
+                  <Pause size={12} color={night ? "#D6BA83" : C.primary} />
+                ) : (
+                  <View style={s.pulsingGreenDot} />
                 )}
-              </TextR>
-              {paused && (
-                <View
-                  style={[s.resumeHintPill, night && s.resumeHintPillNight]}
+                <TextR
+                  style={{
+                    color: paused ? (night ? "#FADCA0" : C.saffron) : muted,
+                    fontSize: 13,
+                    fontWeight: paused ? "700" : "600",
+                  }}
                 >
-                  <TextR
-                    style={[s.resumeHintText, night && s.resumeHintTextNight]}
+                  {t(
+                    paused
+                      ? session
+                        ? "Practice paused"
+                        : "Your quiet moment"
+                      : "In your own rhythm",
+                  )}
+                </TextR>
+                {paused && (
+                  <View
+                    style={[s.resumeHintPill, night && s.resumeHintPillNight]}
                   >
-                    {t("Tap to resume")}
-                  </TextR>
-                </View>
-              )}
-            </View>
-          </Pressable>
+                    <TextR
+                      style={[s.resumeHintText, night && s.resumeHintTextNight]}
+                    >
+                      {t("Tap to resume")}
+                    </TextR>
+                  </View>
+                )}
+              </View>
+            </Pressable>
           </View>
         </TourTarget>
       </View>
@@ -467,7 +470,7 @@ export default function FullScreenJaapPractice() {
               !session
                 ? "Begin practice"
                 : paused
-                  ? "Resume practice"
+                  ? "Continue jaap"
                   : "Pause",
             )}
             disabled={jaap.busy || !!jaap.error || alarm.active}
@@ -476,6 +479,7 @@ export default function FullScreenJaapPractice() {
             }}
             onPress={() => {
               if (!paused) {
+                audio.suspend();
                 void jaap.pause();
               } else {
                 void jaap.begin().then((value) => {
@@ -512,13 +516,17 @@ export default function FullScreenJaapPractice() {
                 !session
                   ? "Begin practice"
                   : paused
-                    ? "Resume practice"
+                    ? "Continue jaap"
                     : "Pause",
               )}
             </TextR>
           </Pressable>
         </Animated.View>
       </View>
+
+      <TourTarget id="jaapPractice.sound" style={{ alignSelf: "center" }}>
+        <JaapSoundButton night={night} />
+      </TourTarget>
 
       {/* Finish Session Link */}
       <Pressable
@@ -595,6 +603,7 @@ export default function FullScreenJaapPractice() {
               onPress={() => {
                 setSummary(null);
                 setGoal(false);
+                audio.suspend();
                 void jaap.pause();
                 router.replace("/jaap");
               }}

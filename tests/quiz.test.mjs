@@ -22,8 +22,8 @@ function finish(progress, correct = true) {
   return p;
 }
 
-test('complete bilingual bank has the requested allocations, choices, lessons and cards', () => {
-  assert.deepEqual(validateBank(bank), { questions: 600, lessons: 120, cards: 30, editorialPending: 600 });
+test('complete bilingual bank has the requested allocations, choices and lessons', () => {
+  assert.deepEqual(validateBank(bank), { questions: 600, lessons: 120, editorialPending: 600 });
   assert.equal(new Set(bank.questions.map(q => q.id)).size, 600);
   for (const t of TOPICS) {
     const questions = bank.questions.filter(q => q.topic === t.id);
@@ -112,11 +112,11 @@ test('cooperative round never changes individual progress', () => {
 test('results, rewards and history are not duplicated on repeated continuation', () => {
   let p = emptyProgress();
   for (const lesson of bank.lessons.slice(0, 4)) p = finish(begin('journey', { lesson: lesson.id }, { ...p, active: null }));
-  assert.deepEqual(p.cards, ['ramayana-card-1']);
+  assert.equal(p.history.length, 4);
   assert.equal(continueSession(p, bank), p);
   p = finish(begin('journey', { lesson: bank.lessons[0].id }, { ...p, active: null }), false);
   assert.equal(p.lessons[bank.lessons[0].id].best, 5);
-  assert.deepEqual(p.cards, ['ramayana-card-1']);
+  assert.equal(p.history.length, 5);
 });
 test('round history is bounded and aggregates survive eviction', () => {
   let p = emptyProgress();

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ritual_widget_intentions">Today’s Intentions</string>
+    <string name="ritual_widget_intentions_description">See today’s mindful tasks, with alarm and breathing shortcuts in the expanded layout.</string>
+    <string name="ritual_widget_intentions_empty">No intentions yet</string>
+    <string name="ritual_widget_intentions_count">%1$d of %2$d complete</string>
+    <string name="ritual_widget_intentions_demo">1 of 3 complete</string>
+    <string name="ritual_widget_task_demo_1">7:30 AM · Read a shloka</string>
+    <string name="ritual_widget_task_demo_2">6:00 PM · Take a mindful walk</string>
+    <string name="ritual_widget_check_today">Open to see today’s plan</string>
+    <string name="ritual_widget_add_intention">+ Add intention</string>
+    <string name="ritual_widget_alarm">Next Morning Alarm</string>
+    <string name="ritual_widget_alarm_description">Check your next scheduled Aarambh alarm and open its settings.</string>
+    <string name="ritual_widget_alarm_demo_time">6:30 AM</string>
+    <string name="ritual_widget_alarm_demo_detail">Tomorrow · Sacred flute</string>
+    <string name="ritual_widget_alarm_off">Alarm off</string>
+    <string name="ritual_widget_alarm_access">Access needed</string>
+    <string name="ritual_widget_alarm_unconfirmed">Schedule unconfirmed</string>
+    <string name="ritual_widget_alarm_missing_detail">Review your morning alarm</string>
+    <string name="ritual_widget_set_alarm">Set alarm ↗</string>
+    <string name="ritual_widget_check_alarm">Check alarm ↗</string>
+    <string name="ritual_widget_edit_alarm">Edit alarm ↗</string>
+    <string name="ritual_widget_today">Today</string>
+    <string name="ritual_widget_tomorrow">Tomorrow</string>
+    <string name="ritual_widget_tone_flute">Sacred flute</string>
+    <string name="ritual_widget_tone_shankh">Shankh &amp; chants</string>
+    <string name="ritual_widget_tone_breath">Pranayama First</string>
+    <string name="ritual_widget_tone_default">Morning ritual</string>
+    <string name="ritual_widget_snoozed">Snoozed</string>
+    <string name="ritual_widget_two_parts">%1$s · %2$s</string>
+    <string name="ritual_widget_pause">One-Minute Pause</string>
+    <string name="ritual_widget_pause_description">Open a guided one-minute breathing break.</string>
+    <string name="ritual_widget_pause_time">1:00</string>
+    <string name="ritual_widget_pause_detail">Inhale gently · Exhale slowly</string>
+    <string name="ritual_widget_pause_start">Start breathing ↗</string>
+    <string name="ritual_widget_pause_short">1-min pause ↗</string>
+    <string name="ritual_widget_open">Open Aarambh ↗</string>
+
+    <style name="RitualWidgetTitle" parent="PracticeWidgetTitle">
+        <item name="android:textSize">9.5sp</item>
+        <item name="android:letterSpacing">0.05</item>
+        <item name="android:maxLines">2</item>
+    </style>
+    <style name="RitualWidgetTask" parent="PracticeWidgetSecondary">
+        <item name="android:background">@drawable/ritual_widget_task_bg</item>
+        <item name="android:textColor">#381F12</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">34dp</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
+    </style>
+    <style name="RitualWidgetShortcut" parent="PracticeWidgetAction">
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:minHeight">34dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+</resources>

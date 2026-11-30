@@ -12,7 +12,8 @@ function difficulty(v: unknown) { return ['any', 'easy', 'medium', 'advanced'].i
 export function parseProgress(raw: string | null): QuizProgress {
   if (raw === null) return emptyProgress();
   const p = JSON.parse(raw);
-  if (!object(p) || p.version !== 1 || !object(p.settings) || !['hi', 'en', 'hinglish'].includes(String(p.settings.language)) || !['standard', 'large', 'extra'].includes(String(p.settings.textSize)) || typeof p.settings.haptics !== 'boolean' || !object(p.questions) || !object(p.lessons) || !strings(p.saved) || !strings(p.cards) || !Array.isArray(p.history) || p.history.length > 50 || !object(p.totals)) throw new Error('Saved quiz data could not be read.');
+  if (!object(p) || p.version !== 1 || !object(p.settings) || !['hi', 'en', 'hinglish'].includes(String(p.settings.language)) || !['standard', 'large', 'extra'].includes(String(p.settings.textSize)) || typeof p.settings.haptics !== 'boolean' || !object(p.questions) || !object(p.lessons) || !strings(p.saved) || (p.cards !== undefined && !strings(p.cards)) || !Array.isArray(p.history) || p.history.length > 50 || !object(p.totals)) throw new Error('Saved quiz data could not be read.');
+  delete p.cards;
   const totals = p.totals;
   if (p.pendingRewards !== undefined && (!Array.isArray(p.pendingRewards) || !p.pendingRewards.every(r => validReceipt(r) && r.kind === 'quiz'))) throw new Error('Invalid pending rewards.');
   // Early v1 snapshots had no best-score map; this additive migration preserves them.
@@ -24,7 +25,8 @@ export function parseProgress(raw: string | null): QuizProgress {
   for (const l of Object.values(p.lessons)) if (!object(l) || typeof l.complete !== 'boolean' || !natural(l.best) || (l.best as number) > 5) throw new Error('Invalid lesson progress.');
   const historyIds = new Set();
   for (const h of p.history) {
-    if (!object(h) || typeof h.id !== 'string' || historyIds.has(h.id) || !mode(h.mode) || typeof h.topic !== 'string' || !difficulty(h.difficulty) || !natural(h.score) || !natural(h.total) || (h.total as number) < 1 || (h.total as number) > 20 || (h.score as number) > (h.total as number) || !date(h.date) || !strings(h.players) || !strings(h.unlockedCards) || !Array.isArray(h.playerScores) || !h.playerScores.every(v => natural(v) && (v as number) <= 5) || h.playerScores.length !== h.players.length) throw new Error('Invalid saved result.');
+    if (!object(h) || typeof h.id !== 'string' || historyIds.has(h.id) || !mode(h.mode) || typeof h.topic !== 'string' || !difficulty(h.difficulty) || !natural(h.score) || !natural(h.total) || (h.total as number) < 1 || (h.total as number) > 20 || (h.score as number) > (h.total as number) || !date(h.date) || !strings(h.players) || (h.unlockedCards !== undefined && !strings(h.unlockedCards)) || !Array.isArray(h.playerScores) || !h.playerScores.every(v => natural(v) && (v as number) <= 5) || h.playerScores.length !== h.players.length) throw new Error('Invalid saved result.');
+    delete h.unlockedCards;
     if (h.mode === 'turns' && (h.players.length < 2 || h.players.length > 4 || h.total !== h.players.length * 5 || h.playerScores.reduce((sum, v) => sum + (v as number), 0) !== h.score)) throw new Error('Invalid family scores.');
     historyIds.add(h.id);
   }

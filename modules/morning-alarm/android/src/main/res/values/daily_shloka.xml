@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daily_shloka_title">Daily Shloka</string>
+    <string name="daily_shloka_description">Read the daily Sanskrit verse from Geeta with a short meaning.</string>
+    <string name="daily_shloka_reference">Gita %1$d.%2$s</string>
+    <string name="daily_shloka_read">Read full meaning ↗</string>
+    <string name="daily_shloka_setup">Your daily teaching will appear here.</string>
+    <string name="daily_shloka_open">Open Geeta ↗</string>
+    <string name="daily_shloka_example_verse">अद्वेष्टा सर्वभूतानां मैत्रः करुण एव च।\nनिर्ममो निरहङ्कारः समदुःखसुखः क्षमी॥</string>
+    <string name="daily_shloka_example_summary">श्रीकृष्ण हमें सिखाते हैं कि सच्ची महानता दूसरों को छोटा दिखाने में नहीं, बल्कि उनके प्रति दया और प्रेम रखने में है।</string>
+    <string name="daily_shloka_example_reference">Gita 12.13</string>
+
+    <style name="DailyShlokaSurface">
+        <item name="android:background">@drawable/daily_shloka_surface</item>
+        <item name="android:paddingStart">15dp</item>
+        <item name="android:paddingEnd">15dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+    <style name="DailyShlokaTitle">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">#5F2A10</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="DailyShlokaReference">
+        <item name="android:background">@drawable/daily_shloka_accent</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">#934411</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="DailyShlokaVerse">
+        <item name="android:textColor">#381F12</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">4</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:breakStrategy">balanced</item>
+    </style>
+    <style name="DailyShlokaSummary">
+        <item name="android:textColor">#674936</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">3</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="DailyShlokaAction">
+        <item name="android:background">@drawable/daily_shloka_accent</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">#9C420B</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

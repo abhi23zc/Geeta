@@ -46,7 +46,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
     return null;
   }
 
-  const tr = (en: string, hi: string) => (language === 'hi' ? hi : en);
+  const tr = (en: string, hi: string, hinglish: string) => ({ en, hi, hinglish })[language];
   const progressRatio =
     p.durationMs > 0 ? Math.min(100, (p.positionMs / p.durationMs) * 100) : 0;
 
@@ -78,7 +78,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
           <Pressable
             onPress={p.openFullPlayer}
             accessibilityRole="button"
-            accessibilityLabel={tr('Open music player', 'संगीत प्लेयर खोलें')}
+            accessibilityLabel={tr("Open music player", "संगीत प्लेयर खोलें", "Music player kholein")}
             style={styles.discTouchable}
           >
             <View
@@ -103,7 +103,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
             style={styles.infoCol}
             onPress={p.openFullPlayer}
             accessibilityRole="button"
-            accessibilityLabel={tr('Open music player', 'संगीत प्लेयर खोलें')}
+            accessibilityLabel={tr("Open music player", "संगीत प्लेयर खोलें", "Music player kholein")}
           >
             <TextR
               numberOfLines={1}
@@ -130,10 +130,10 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
                 ]}
               >
                 {p.error
-                  ? tr('Playback failed · Retry', 'ऑडियो विफल · फिर प्रयास करें')
+                  ? tr("Playback failed · Retry", "ऑडियो विफल · फिर प्रयास करें", "Music nahi baja. Phir try karein.")
                   : p.currentTrack.subtitle ||
                     p.currentTrack.artist ||
-                    tr('Sacred Audio', 'पवित्र संगीत')}
+                    tr("Sacred Audio", "पवित्र संगीत", "Bhakti music")}
               </TextR>
             </View>
           </Pressable>
@@ -149,7 +149,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
               ]}
               onPress={p.togglePlayPause}
               accessibilityRole="button"
-              accessibilityLabel={p.isLoading ? tr('Cancel loading', 'लोड करना रद्द करें') : p.isPlaying ? tr('Pause', 'रोकें') : tr('Play', 'चलाएँ')}
+              accessibilityLabel={p.isLoading ? tr("Cancel loading", "लोड करना रद्द करें", "Load karna rokein") : p.isPlaying ? tr("Pause", "रोकें", "Rokein") : tr("Play", "चलाएँ", "Chalayein")}
             >
               {p.isLoading || p.isBuffering || p.isSeeking ? <ActivityIndicator size="small" color="white" /> : p.isPlaying ? (
                 <Pause size={18} color="#FFFFFF" fill="#FFFFFF" />
@@ -174,7 +174,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
               accessibilityState={{ disabled: !p.canNext }}
               onPress={() => void p.nextTrack().catch(() => undefined)}
               accessibilityRole="button"
-              accessibilityLabel={tr('Next track', 'अगला ट्रैक')}
+              accessibilityLabel={tr("Next recording", "अगली रिकॉर्डिंग", "Agli recording")}
               hitSlop={8}
             >
               <SkipForward
@@ -183,7 +183,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
                 strokeWidth={2.2}
               />
             </Pressable>
-            <Pressable onPress={p.stop} accessibilityRole="button" accessibilityLabel={tr('Stop playback', 'संगीत बंद करें')} style={styles.nextBtn} hitSlop={8}><X size={18} color={night ? '#F4B942' : C.primary} /></Pressable>
+            <Pressable onPress={p.stop} accessibilityRole="button" accessibilityLabel={tr("Stop playback", "संगीत बंद करें", "Music band karein")} style={styles.nextBtn} hitSlop={8}><X size={18} color={night ? '#F4B942' : C.primary} /></Pressable>
           </View>
         </View>
       </View>

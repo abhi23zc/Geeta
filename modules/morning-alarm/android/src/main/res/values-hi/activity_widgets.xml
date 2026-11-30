@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activity_quiz_title">दैनिक क्विज़</string>
+    <string name="activity_quiz_description">पाँच प्रश्नों की क्विज़ शुरू करें, जारी रखें या आज के परिणाम देखें।</string>
+    <string name="activity_quiz_ready">आज का अभ्यास</string>
+    <string name="activity_quiz_detail">ज्ञान के 5 प्रश्न</string>
+    <string name="activity_quiz_start">शुरू करें ↗</string>
+    <string name="activity_quiz_unfinished">क्विज़ जारी है</string>
+    <string name="activity_quiz_question">प्रश्न %1$d / %2$d</string>
+    <string name="activity_quiz_resume">जारी रखें ↗</string>
+    <string name="activity_quiz_done">क्विज़ पूरी हुई</string>
+    <string name="activity_quiz_review">अपने उत्तर फिर देखें</string>
+    <string name="activity_quiz_results">परिणाम देखें ↗</string>
+    <string name="activity_listening_title">सुनना जारी रखें</string>
+    <string name="activity_listening_description">जहाँ छोड़ा था वहाँ से सुनें या लाइब्रेरी खोलें।</string>
+    <string name="activity_listening_empty">भक्ति संगीत सुनें</string>
+    <string name="activity_listening_empty_detail">मंत्र, संगीत और बहुत कुछ</string>
+    <string name="activity_listening_browse">लाइब्रेरी खोलें ↗</string>
+    <string name="activity_listening_resume">जारी रखें ↗</string>
+    <string name="activity_listening_resume_detail">जहाँ छोड़ा था वहीं से सुनें</string>
+    <string name="activity_listening_sample">प्रातः मंत्र</string>
+    <string name="activity_listening_sample_detail">भक्ति संगीत</string>
+</resources>

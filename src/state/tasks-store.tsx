@@ -23,6 +23,7 @@ import {
   type TasksData,
 } from "./tasks-model";
 import { notificationScheduleChanged } from '@/services/engagement-notifications';
+import { publishIntentionsWidget } from '@/features/home-widgets/intentions';
 
 export type { Task } from "./tasks-model";
 const STORAGE_KEY = "morning-ritual:tasks-v1";
@@ -49,6 +50,7 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
   const [saveError, setSaveError] = useState(false);
   const mounted = useRef(true);
   const latest = useRef<TasksData | null>(null);
+  const persisted = useRef<TasksData | null>(null);
   const idSequence = useRef(0);
   const reportSaveError = useCallback((failed: boolean) => {
     if (mounted.current) setSaveError(failed);
@@ -56,7 +58,11 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
   const writer = useRef<ReturnType<typeof createSnapshotWriter<TasksData>> | null>(null);
   useEffect(() => {
     const instance = createSnapshotWriter<TasksData>(
-      (snapshot) => AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)),
+      async (snapshot) => {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        persisted.current = snapshot;
+        publishIntentionsWidget(snapshot);
+      },
       reportSaveError,
     );
     writer.current = instance;
@@ -90,6 +96,9 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
           commit(next);
         } else if (raw === null) {
           commit(next);
+        } else {
+          persisted.current = next;
+          publishIntentionsWidget(next);
         }
         latest.current = next;
         setData(next);
@@ -112,6 +121,10 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
       void flush();
     };
   }, [flush, load]);
+
+  useEffect(() => {
+    if (persisted.current) publishIntentionsWidget(persisted.current, today);
+  }, [today]);
 
   const createTask = useCallback(
     (input: TaskInput) => {

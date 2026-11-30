@@ -45,7 +45,7 @@ export default function MalaScreen() {
   return (
     <JaapPage
       title={t('Choose your mala')}
-      subtitle={t('Find the one that feels like you')}
+      subtitle={t('Choose a mala. You’ll pick your mantra next.')}
       helpScreenId="jaap-mala"
     >
       {/* 2x2 Grid of 3D Mala Material Cards */}

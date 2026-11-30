@@ -16,24 +16,27 @@ export default function NotificationSettings() {
   return <ScrollView style={{ flex: 1, backgroundColor: '#FFF9F5' }} contentContainerStyle={{ padding: 24, paddingTop: 60, gap: 22 }}>
     <Pressable accessibilityRole="button" onPress={() => router.back()} style={{ minHeight: 48 }}><Text>{copy('← Back', '← वापस', '← Wapas')}</Text></Pressable>
     <Text style={{ fontSize: 28, fontWeight: '700' }}>{copy('Notification settings', 'सूचना सेटिंग्स', 'Notification settings')}</Text>
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ fontSize: 18 }}>{copy('Owner announcements', 'ऐप के संचालक की सूचनाएँ', 'App owner ke announcements')}</Text><Switch accessibilityLabel={copy('Owner announcements', 'संचालक की सूचनाएँ', 'Owner announcements')} disabled={busy || Platform.OS !== 'android'} value={status.enabled} onValueChange={v => { void toggle(v); }} /></View>
-    <Text>{copy('Receive messages from the owner of Geeta. Your personal reminders and alarm settings are separate.', 'गीता के संचालक के संदेश पाएँ। आपके निजी रिमाइंडर और अलार्म सेटिंग्स अलग हैं।', 'Geeta ke owner ke messages paayein. Personal reminders aur alarm settings alag hain.')}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Text style={{ flex: 1, fontSize: 18 }}>{copy('Messages from Aarambh', 'आरंभ के संदेश', 'Aarambh ke messages')}</Text>
+      <Switch accessibilityLabel={copy('Messages from Aarambh', 'आरंभ के संदेश', 'Aarambh ke messages')} disabled={busy || Platform.OS !== 'android'} value={status.enabled} onValueChange={v => { void toggle(v); }} />
+    </View>
+    <Text>{copy('Turn this on to get messages from Aarambh. Your reminders and alarm will work as usual.', 'आरंभ के संदेश पाने के लिए इसे चालू करें। आपके रिमाइंडर और अलार्म पहले जैसे काम करेंगे।', 'Aarambh ke messages paane ke liye ise on karein. Aapke reminders aur alarm pehle jaise kaam karenge.')}</Text>
     <Text style={{ fontSize: 18 }}>{copy('Your app user code', 'आपका ऐप यूज़र कोड', 'Aapka app user code')}: {status.code ?? '…'}</Text>
     <Pressable accessibilityRole="button" disabled={!status.code} style={{ minHeight: 48 }} onPress={() => { if (status.code) void Clipboard.setStringAsync(status.code); }}><Text>{copy('Copy code', 'कोड कॉपी करें', 'Code copy karein')}</Text></Pressable>
-    <Text>{copy('Share this code with the owner to receive selected messages. Reinstalling or clearing app storage may create a new code.', 'चुने हुए संदेश पाने के लिए संचालक को यह कोड दें। ऐप फिर इंस्टॉल करने या स्टोरेज हटाने से नया कोड बन सकता है।', 'Selected messages ke liye owner ko yeh code dein. Reinstall ya storage clear karne se naya code ban sakta hai.')}</Text>
+    <Text>{copy('Share this code with the Aarambh team to get messages meant for you. If you install the app again or erase its data, you may get a new code.', 'अपने लिए भेजे गए संदेश पाने के लिए यह कोड आरंभ की टीम को दें। ऐप दोबारा डालने या उसका डेटा मिटाने पर नया कोड मिल सकता है।', 'Apne liye bheje gaye messages paane ke liye yeh code Aarambh ki team ko dein. App dobara daalne ya uska data mitaane par naya code mil sakta hai.')}</Text>
     {Platform.OS !== 'android' ? <Text>{copy('Owner push announcements are available on Android.', 'ये सूचनाएँ Android पर उपलब्ध हैं।', 'Owner announcements Android par available hain.')}</Text> : !permission && <Pressable accessibilityRole="button" style={{ minHeight: 48 }} onPress={() => { void configureOwnerChannels().then(() => Notifications.requestPermissionsAsync()).then(p => { setPermission(p.granted); notificationScheduleChanged(); if (!p.granted) return Linking.openSettings(); }); }}><Text>{copy('Allow notifications', 'सूचनाओं की अनुमति दें', 'Notifications allow karein')}</Text></Pressable>}
-    {status.pending && <Text>{copy('Update queued. It will sync when connected.', 'अपडेट कनेक्शन मिलने पर भेजा जाएगा।', 'Update queued hai. Connection milne par sync hoga.')}</Text>}
+    {status.pending && <Text>{copy('We’ll send your change when you’re back online.', 'इंटरनेट वापस आने पर आपका बदलाव भेज देंगे।', 'Internet wapas aane par aapka badlaav bhej denge.')}</Text>}
     {status.error && (
       <Text accessibilityRole="alert" style={{ color: '#B3261E', fontSize: 13, lineHeight: 18 }}>
         {(() => {
           const lower = status.error.toLowerCase();
           if (lower.includes('firebase') || lower.includes('google-services') || lower.includes('fcm')) {
-            return copy('Notification service is currently unavailable.', 'अधिसूचना सेवा वर्तमान में अनुपलब्ध है।', 'Notification service abhi available nahi hai.');
+            return copy('Aarambh messages aren’t available right now.', 'आरंभ के संदेश अभी नहीं मिल सकते।', 'Aarambh ke messages abhi nahi mil sakte.');
           }
           if (lower.includes('network') || lower.includes('failed to fetch') || lower.includes('internet') || lower.includes('timeout')) {
             return copy('Please check your internet connection and try again.', 'कृपया इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।', 'Internet connection check karke dobara try karein.');
           }
-          return copy('Unable to sync notifications. Please try again later.', 'सूचनाएं सिंक करने में समस्या आई। बाद में पुनः प्रयास करें।', 'Notification sync nahi ho paayi. Baad mein try karein.');
+          return copy('Could not update your message settings. Try again later.', 'संदेश की सेटिंग नहीं बदल पाई। थोड़ी देर बाद फिर कोशिश करें।', 'Message ki settings nahi badal paayi. Thodi der baad phir koshish karein.');
         })()}
       </Text>
     )}

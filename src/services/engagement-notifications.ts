@@ -1,4 +1,4 @@
-import { translate } from '@/i18n/translations';
+import { getTranslationLanguage, translate } from '@/i18n/translations';
 import type { AppLanguage } from '@/i18n/model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -15,7 +15,7 @@ const LAST_OPEN_KEY = 'geeta:last-opened-v1';
 const CLEANUP_KEY = 'geeta:notification-cleanup-v1';
 
 export type ReminderTask = { id: string; title: string; timeMinutes?: number; recurrence: 'daily' | 'once'; done: boolean; reminderEnabled?: boolean };
-export type NotificationSnapshot = { practiceCompleted: boolean; quizCompleted: boolean; hasSavedTeaching: boolean; tasks: ReminderTask[]; alarmEnabled: boolean; alarmTime: string; jaap?: { enabled: boolean; minutes: number; completed: boolean; language: AppLanguage } };
+export type NotificationSnapshot = { practiceCompleted: boolean; quizCompleted: boolean; hasSavedTeaching: boolean; tasks: ReminderTask[]; alarmEnabled: boolean; alarmTime: string; language?: AppLanguage; jaap?: { enabled: boolean; minutes: number; completed: boolean; language: AppLanguage } };
 
 let listeners = new Set<() => void>();
 let synchronization: Promise<void> = Promise.resolve();
@@ -38,16 +38,16 @@ function notification(title: string, body: string, url: string, channelId: strin
   return { title, body, data: { url, ...(task ? { kind: 'task-reminder' } : {}), ...(jaap ? { kind: 'jaap-reminder' } : {}) }, ...(task ? { sound: 'default' as const, priority: Notifications.AndroidNotificationPriority.HIGH } : {}), ...(Platform.OS === 'android' ? { channelId } : {}) };
 }
 
-export async function configureEngagementNotifications() {
+export async function configureEngagementNotifications(language = getTranslationLanguage()) {
   if (Platform.OS !== 'android') return;
   await Promise.all([
-    Notifications.setNotificationChannelAsync(JAAP_CHANNEL, { name: 'Jaap practice', importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
-    Notifications.setNotificationChannelAsync(PRACTICE_CHANNEL, { name: 'Daily practice', importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
-    Notifications.setNotificationChannelAsync(QUIZ_CHANNEL, { name: 'Daily quiz', importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
+    Notifications.setNotificationChannelAsync(JAAP_CHANNEL, { name: translate('Jaap reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
+    Notifications.setNotificationChannelAsync(PRACTICE_CHANNEL, { name: translate('Daily practice reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
+    Notifications.setNotificationChannelAsync(QUIZ_CHANNEL, { name: translate('Quiz reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
     // Omitting sound selects Android's default. SDK 57 treats the string
     // "default" as a custom channel sound filename.
-    Notifications.setNotificationChannelAsync(TASK_CHANNEL, { name: 'Task reminders', importance: Notifications.AndroidImportance.HIGH, enableVibrate: true, vibrationPattern: [0, 250, 150, 250], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE, bypassDnd: false }),
-    Notifications.setNotificationChannelAsync(PROGRESS_CHANNEL, { name: 'Progress reminders', importance: Notifications.AndroidImportance.LOW, sound: null }),
+    Notifications.setNotificationChannelAsync(TASK_CHANNEL, { name: translate('Task reminders', undefined, language), importance: Notifications.AndroidImportance.HIGH, enableVibrate: true, vibrationPattern: [0, 250, 150, 250], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE, bypassDnd: false }),
+    Notifications.setNotificationChannelAsync(PROGRESS_CHANNEL, { name: translate('Progress reminders', undefined, language), importance: Notifications.AndroidImportance.LOW, sound: null }),
   ]);
 }
 
@@ -91,8 +91,10 @@ async function syncEngagementNotificationsNow(snapshot: NotificationSnapshot) {
   await AsyncStorage.setItem(LAST_OPEN_KEY, new Date().toISOString());
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return;
-  await configureEngagementNotifications();
+  const language = snapshot.language ?? snapshot.jaap?.language ?? 'en';
+  await configureEngagementNotifications(language);
   const entries: { date: Date; content: Notifications.NotificationContentInput & { channelId?: string } }[] = [];
+  const t = (key: Parameters<typeof translate>[0]) => translate(key, undefined, language);
   for (let day = 0; day < 31; day++) {
     const today = day === 0;
     if (snapshot.jaap?.enabled && !(today && snapshot.jaap.completed)) {
@@ -103,17 +105,17 @@ async function syncEngagementNotificationsNow(snapshot: NotificationSnapshot) {
     const quizAt = dateAt(day, 15 * 60);
     const streakAt = dateAt(day, 20 * 60 + 45);
     const completed = today && snapshot.practiceCompleted;
-    if (!completed && !inAlarmQuietWindow(practiceAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: practiceAt, content: notification('Today’s Gita reflection is ready', 'A quiet moment with today’s teaching awaits.', '/gita', PRACTICE_CHANNEL) });
-    if (!(today && snapshot.quizCompleted) && !inAlarmQuietWindow(quizAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: quizAt, content: notification('A short quiz is ready', 'Take a few moments to continue your learning.', '/quiz', QUIZ_CHANNEL) });
-    if (!completed && !inAlarmQuietWindow(streakAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: streakAt, content: notification('Today’s practice can keep your sadhana moving', 'Return when you are ready.', '/gita', PROGRESS_CHANNEL) });
+    if (!completed && !inAlarmQuietWindow(practiceAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: practiceAt, content: notification(t("Today's Gita is ready"), t('Take a moment to read or listen.'), '/gita', PRACTICE_CHANNEL) });
+    if (!(today && snapshot.quizCompleted) && !inAlarmQuietWindow(quizAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: quizAt, content: notification(t("Today's quiz is ready"), t('Try a short quiz when you have time.'), '/quiz', QUIZ_CHANNEL) });
+    if (!completed && !inAlarmQuietWindow(streakAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: streakAt, content: notification(t("Time for today's practice"), t('Come back whenever you are ready.'), '/gita', PROGRESS_CHANNEL) });
     for (const task of snapshot.tasks) {
       if (!task.reminderEnabled || task.done || task.timeMinutes === undefined || (task.recurrence === 'once' && day > 0)) continue;
       const at = dateAt(day, task.timeMinutes);
-      entries.push({ date: at, content: notification(task.title, 'Your intention is ready for attention.', '/today', TASK_CHANNEL) });
+      entries.push({ date: at, content: notification(task.title, t("It's time for your task."), '/today', TASK_CHANNEL) });
     }
-    if (snapshot.hasSavedTeaching && dateAt(day, 18 * 60 + 30).getDay() === 1) entries.push({ date: dateAt(day, 18 * 60 + 30), content: notification('Return to a saved teaching', 'A teaching you saved is waiting for a quiet revisit.', '/saved', PROGRESS_CHANNEL) });
+    if (snapshot.hasSavedTeaching && dateAt(day, 18 * 60 + 30).getDay() === 1) entries.push({ date: dateAt(day, 18 * 60 + 30), content: notification(t('Read a saved teaching'), t('A teaching you saved is waiting for you.'), '/saved', PROGRESS_CHANNEL) });
   }
   // These are deliberately pre-scheduled so they still arrive if the app is not opened.
-  for (const days of [3, 6, 9, 12, 16, 21, 28]) entries.push({ date: dateAt(days, 18 * 60 + 30), content: notification('Your daily practice is here', 'Whenever you are ready, return to your quiet moment.', '/', PROGRESS_CHANNEL) });
+  for (const days of [3, 6, 9, 12, 16, 21, 28]) entries.push({ date: dateAt(days, 18 * 60 + 30), content: notification(t('Your daily practice'), t('Come back whenever you are ready.'), '/', PROGRESS_CHANNEL) });
   await replace(entries);
 }

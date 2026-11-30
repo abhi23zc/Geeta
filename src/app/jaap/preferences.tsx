@@ -29,6 +29,7 @@ export default function PreferencesScreen() {
       {/* Quick Mala Chooser Row */}
       <TourTarget id="jaapPrefs.controls" style={{ gap: 16 }}>
         <JaapRow label={t('Choose your mala')} onPress={() => router.push('/jaap/mala')} />
+        <JaapRow label={t('Choose your mantra')} onPress={() => router.push('/jaap/mantras')} />
 
         {/* Practice History */}
         <JaapRow label={t('History')} onPress={() => router.push('/jaap/history')} />

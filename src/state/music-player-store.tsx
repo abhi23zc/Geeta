@@ -5,12 +5,24 @@ import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import { useLanguage } from '@/i18n/provider';
 import { NativeMusicAdapter } from '@/services/music/native-adapter';
 import { ExpoMusicAdapter } from '@/services/music/expo-adapter';
-import { activateTrack, transportAvailability, type PlaybackAdapter, type QueueEntry } from '@/services/music/model';
+import { activateTrack, transportAvailability, type PlaybackAdapter, type PlaybackSnapshot, type QueueEntry } from '@/services/music/model';
+import { publishActivityWidget } from '@/features/home-widgets/activity';
 import { hydrateMusicCatalog, localize, musicCatalogSnapshot, refreshMusicCatalog, subscribeMusicCatalog } from '@/services/music/catalog';
 import { readMusicRepository, writeMusicRepository, mergeMusicHydration, musicPersistenceError, subscribeMusicPersistence, type MusicRepository } from '@/services/music/repository';
 import {unavailableMusicTrack} from '@/data/music-catalog';
 import {acquireCurrentMusic,readDownloadedMusic,setMusicDownloadCatalog} from '@/services/music-downloads';
 import type { MusicTrack, Playlist } from '@/types/music';
+
+function publishListening(snapshot: PlaybackSnapshot) {
+    const track = snapshot.queue.find(entry => entry.entryId === snapshot.entryId)?.track;
+    const progress = snapshot.durationMs > 0
+        ? Math.min(100, Math.max(0, Math.floor(snapshot.positionMs / snapshot.durationMs * 20) * 5))
+        : 0;
+    publishActivityWidget('listening', track?.availability === 'available' ? {
+        id: track.id, title: track.title, artist: track.artist, progress,
+    } : {});
+}
+
 const Context = createContext<{
     sessionReady: boolean;
     activateTrack: (track: MusicTrack, queue?: MusicTrack[], index?: number) => Promise<void>;
@@ -74,8 +86,9 @@ export function MusicPlayerProvider({ children }: {
         return () => { alive = false; adapter.dispose(); };
     }, [adapter]);
     useEffect(() => { const owner = presentation.active ? 'alarm' : pathname === '/gita' || pathname === '/breathe' || pathname === '/saved' || pathname === '/reels' ? 'ritual' : 'none'; adapter.setOwner(owner); }, [adapter, pathname, presentation.active]);
+    useEffect(() => { if (sessionReady) publishListening(adapter.getSnapshot()); }, [adapter, sessionReady]);
     useEffect(() => { let lastEntry: string | null = null; const save = () => { if (!hydrated.current)
-        return; repo.current = { ...repo.current, session: adapter.getSnapshot() }; void writeMusicRepository(repo.current).catch(() => undefined); }; let lastTransition = ''; const unsubscribe = adapter.subscribe(() => { const s = adapter.getSnapshot(); if (!s.entryId) acquireCurrentMusic(null); if (s.interruption === 'alarm' || s.interruption === 'ritual')
+        return; const session = adapter.getSnapshot(); repo.current = { ...repo.current, session }; publishListening(session); void writeMusicRepository(repo.current).catch(() => undefined); }; let lastTransition = ''; const unsubscribe = adapter.subscribe(() => { const s = adapter.getSnapshot(); if (!s.entryId) acquireCurrentMusic(null); if (s.interruption === 'alarm' || s.interruption === 'ritual')
         setVisible(false); const transition = JSON.stringify([s.state, s.entryId, s.speed, s.repeat, s.shuffle, s.timer]); if (transition === lastTransition)
         return; lastTransition = transition; if (s.state === 'playing' && s.entryId !== lastEntry) {
         lastEntry = s.entryId;

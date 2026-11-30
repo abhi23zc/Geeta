@@ -22,20 +22,21 @@ object AlarmStrings {
     check(prefs(context).edit().putString("language", language).commit()) { "Could not persist alarm language" }
     AlarmPresentation.refreshLanguage(context)
     AlarmService.refreshLanguage()
+    runCatching { RitualWidgets.requestRefresh(context, "alarm", "intentions", "pause", "quiz", "listening") }
   }
   private val strings = mapOf(
-    "Snooze · 5 min" to Pair("स्नूज़ · 5 मिनट", "Snooze · 5 min"),
+    "Snooze · 5 min" to Pair("5 मिनट बाद फिर बजे", "5 minute baad phir baje"),
     "Snooze already used" to Pair("स्नूज़ पहले ही इस्तेमाल हो चुका है", "Snooze pehle hi istemal ho chuka hai"),
-    "Could not snooze. Please retry." to Pair("स्नूज़ नहीं हुआ। फिर प्रयास करें।", "Snooze nahi hua. Phir try karein."),
+    "Could not snooze. Please retry." to Pair("अलार्म बाद के लिए नहीं लगा। फिर कोशिश करें।", "Alarm baad ke liye nahi laga. Phir koshish karein."),
     "Could not continue the ritual. Please retry." to Pair("साधना जारी नहीं हो सकी। फिर प्रयास करें।", "Sadhana jaari nahi ho saki. Phir try karein."),
     "The app screen could not finish loading. Try again." to Pair("ऐप की स्क्रीन लोड नहीं हो सकी। फिर प्रयास करें।", "App ki screen load nahi ho saki. Phir try karein."),
-    "Try again" to Pair("फिर प्रयास करें", "Phir try karein"),
+    "Try again" to Pair("फिर कोशिश करें", "Phir koshish karein"),
     "Continue after unlock" to Pair("अनलॉक के बाद जारी रखें", "Unlock ke baad jaari rakhein"),
     "Unlock your phone to continue the ritual" to Pair("साधना जारी रखने के लिए फ़ोन अनलॉक करें", "Sadhana jaari rakhne ke liye phone unlock karein"),
     "Morning ritual alarms" to Pair("प्रातः साधना अलार्म", "Morning sadhana alarms"),
     "Shows the active Morning Ritual alarm" to Pair("सक्रिय प्रातः साधना अलार्म दिखाता है", "Active morning sadhana alarm dikhata hai"),
     "Your Morning Ritual is ready" to Pair("आपकी प्रातः साधना तैयार है", "Aapki morning sadhana taiyar hai"),
-    "Alarm is ringing · tap to wake gently" to Pair("अलार्म बज रहा है · जागने के लिए छुएं", "Alarm baj raha hai · jaagne ke liye tap karein"),
+    "Alarm is ringing · tap to wake gently" to Pair("अलार्म बज रहा है। खोलने के लिए दबाएँ।", "Alarm baj raha hai. Kholne ke liye dabayein."),
     "Stop" to Pair("रोकें", "Rokein"),
     "Preparing your morning ritual…" to Pair("आपकी सुबह की साधना तैयार हो रही है…", "Aapki subah ki sadhana taiyar ho rahi hai…"),
     "☀  Hold to start my day" to Pair("☀  दिन शुरू करने के लिए दबाए रखें", "☀  Din shuru karne ke liye hold karein"),
@@ -55,9 +56,16 @@ object AlarmStrings {
     "Keep holding for 1.5 seconds. Releasing early resets the action." to Pair("1.5 सेकंड दबाए रखें। पहले छोड़ने पर फिर शुरू करना होगा।", "1.5 seconds hold karein. Pehle chhodne par phir shuru karna hoga."),
     "Your Surya Namaskar routine is prepared for 06:45 AM" to Pair("आपका सूर्य नमस्कार अभ्यास 06:45 AM के लिए तैयार है", "Aapka Surya Namaskar abhyas 06:45 AM ke liye taiyar hai")
   )
+  private val englishCopy = mapOf(
+    "Snooze · 5 min" to "Ring again in 5 min",
+    "Could not snooze. Please retry." to "Could not delay the alarm. Try again.",
+    "Alarm is ringing · tap to wake gently" to "Alarm is ringing. Tap to open.",
+    "Harmonic crescendo (0%)" to "Volume rises slowly (0%)",
+    "Keep holding for 1.5 seconds. Releasing early resets the action." to "Hold for 1.5 seconds. If you let go early, try again."
+  )
   fun text(context: Context, english: String): String {
     val copy = strings[english] ?: return english
-    return when (language(context)) { "hi" -> copy.first; "hinglish" -> copy.second; else -> english }
+    return when (language(context)) { "hi" -> copy.first; "hinglish" -> copy.second; else -> englishCopy[english] ?: english }
   }
   private val original = WeakHashMap<View, Pair<String?, String?>>()
   /** Main thread only. Keep source labels so an existing cover can switch again. */

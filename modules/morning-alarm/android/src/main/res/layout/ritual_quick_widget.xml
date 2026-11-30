@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:id="@+id/ritual_widget_card"
+        style="@style/PracticeWidgetSurface"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingStart="13dp"
+        android:paddingEnd="13dp"
+        android:paddingTop="11dp"
+        android:paddingBottom="11dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/ritual_widget_title"
+                style="@style/RitualWidgetTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp" />
+            <ImageView
+                android:id="@+id/ritual_widget_art"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:importantForAccessibility="no"
+                android:background="@drawable/daily_shloka_accent"
+                android:clipToOutline="true"
+                android:padding="2dp"
+                android:scaleType="fitCenter" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/ritual_widget_primary"
+            style="@style/PracticeWidgetPrimary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" />
+        <TextView
+            android:id="@+id/ritual_widget_detail"
+            style="@style/PracticeWidgetSecondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" />
+        <TextView
+            android:id="@+id/ritual_widget_action"
+            style="@style/RitualWidgetShortcut"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/ritual_widget_open"
+            android:layout_marginTop="8dp" />
+    </LinearLayout>
+</FrameLayout>

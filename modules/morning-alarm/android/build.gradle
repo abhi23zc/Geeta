@@ -11,8 +11,6 @@ android {
 
   sourceSets {
     main {
-      // Package the existing Aru wake animation without duplicating the asset.
-      assets.srcDir "${rootProject.projectDir}/../assets/aru/video/transparent-optimized"
       assets.srcDir "${rootProject.projectDir}/../assets/audio/gita"
     }
   }

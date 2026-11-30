@@ -1,20 +1,12 @@
-import { JaapHomeCard } from '@/features/jaap/home-card';
-import { StorageRecoveryNotice } from '@/components/storage-recovery-notice';
-import { useGrowthFocusTarget } from '@/features/progress/tree/focus-target';
-import { useLanguage } from '@/i18n/provider';
-import { useOnboarding } from '@/features/onboarding/provider';
-import { translate, type TranslationKey } from '@/i18n/translations';
-import type { AppLanguage } from '@/i18n/model';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  AppState,
-  Linking,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import { Link, useRouter, useFocusEffect } from 'expo-router';
+import { StorageRecoveryNotice } from "@/components/storage-recovery-notice";
+import { TodayHomeCard } from "@/components/today-home-card";
+import { JaapHomeCard } from "@/features/jaap/home-card";
+import { useOnboarding } from "@/features/onboarding/provider";
+import { useGrowthFocusTarget } from "@/features/progress/tree/focus-target";
+import type { AppLanguage } from "@/i18n/model";
+import { useLanguage } from "@/i18n/provider";
+import { translate, type TranslationKey } from "@/i18n/translations";
+import { Link, useFocusEffect, useRouter } from "expo-router";
 import {
   BookOpen,
   Bookmark,
@@ -24,52 +16,65 @@ import {
   SlidersHorizontal,
   Sun,
   Trophy,
-} from 'lucide-react-native';
+} from "lucide-react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  AppState,
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 
-import { Header, Screen, TextR } from '@/components/ritual-ui';
-import { TactileTile } from '@/components/tactile-tile';
-import { C } from '@/constants/ritual-theme';
-import { useAlarmMusic } from '@/services/use-alarm-music';
-import { toneLabel } from '../../shared/content';
-import { useContent } from '@/state/content-store';
-import { saveTeaching } from '@/services/content-cache';
+import { Header, Screen, TextR } from "@/components/ritual-ui";
+import { TactileTile } from "@/components/tactile-tile";
+import { C } from "@/constants/ritual-theme";
+import { DailyGoalCard } from "@/features/progress/daily-goal-card";
+import { useProgress } from "@/features/progress/provider";
+import { GrowthCard } from "@/features/progress/tree/growth-card";
+import {
+  TourHelpButton,
+  TourTarget,
+  useScreenTour,
+} from "@/features/screen-tour";
 import {
   cancelScheduledAlarm,
   getAlarmHomeSnapshot,
-  openNotificationChannelSettings,
   openExactAlarmSettings,
   openFullScreenIntentSettings,
+  openNotificationChannelSettings,
   scheduleRecurringAlarm,
   type AlarmHomeSnapshot,
-} from '@/services/alarm';
-import { useGitaProgress } from '@/state/gita-store';
-import { DailyGoalCard } from '@/features/progress/daily-goal-card';
-import { useProgress } from '@/features/progress/provider';
-import { GrowthCard } from '@/features/progress/tree/growth-card';
-import { useRitual } from '@/state/ritual-store';
-import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
+} from "@/services/alarm";
+import { saveTeaching } from "@/services/content-cache";
+import { useAlarmMusic } from "@/services/use-alarm-music";
+import { useContent } from "@/state/content-store";
+import { useGitaProgress } from "@/state/gita-store";
+import { useRitual } from "@/state/ritual-store";
+import { toneLabel } from "../../shared/content";
 
 type AlarmHomeStatus =
-  | 'loading'
-  | 'off'
-  | 'updating'
-  | 'scheduled'
-  | 'action-required'
-  | 'unavailable';
+  | "loading"
+  | "off"
+  | "updating"
+  | "scheduled"
+  | "action-required"
+  | "unavailable";
 
 type AlarmIssue =
-  | 'exact-alarm'
-  | 'channel'
-  | 'notifications'
-  | 'full-screen'
+  | "exact-alarm"
+  | "channel"
+  | "notifications"
+  | "full-screen"
   | null;
 
 function formatAlarm(value: string) {
-  const [rawHour = '6', minute = '30'] = value.split(':');
+  const [rawHour = "6", minute = "30"] = value.split(":");
   const hour = Number(rawHour);
   return {
     time: `${hour % 12 || 12}:${minute}`,
-    meridiem: hour >= 12 ? 'PM' : 'AM',
+    meridiem: hour >= 12 ? "PM" : "AM",
   };
 }
 
@@ -77,10 +82,10 @@ function getAlarmStatus(
   snapshot: AlarmHomeSnapshot | null,
   isUpdating: boolean,
 ): AlarmHomeStatus {
-  if (isUpdating) return 'updating';
-  if (!snapshot) return 'loading';
-  if (!snapshot.available) return 'unavailable';
-  if (!snapshot.config?.enabled) return 'off';
+  if (isUpdating) return "updating";
+  if (!snapshot) return "loading";
+  if (!snapshot.available) return "unavailable";
+  if (!snapshot.config?.enabled) return "off";
 
   const { capabilities } = snapshot;
   if (
@@ -89,65 +94,102 @@ function getAlarmStatus(
     !capabilities.exactAlarm ||
     !capabilities.notificationChannelEnabled
   ) {
-    return 'action-required';
+    return "action-required";
   }
-  return 'scheduled';
+  return "scheduled";
 }
 
 function getAlarmIssue(snapshot: AlarmHomeSnapshot | null): AlarmIssue {
   if (!snapshot) return null;
   const { capabilities } = snapshot;
-  if (!capabilities.exactAlarm) return 'exact-alarm';
-  if (!capabilities.notifications) return 'notifications';
-  if (!capabilities.notificationChannelEnabled) return 'channel';
-  if (!capabilities.fullScreenIntent) return 'full-screen';
+  if (!capabilities.exactAlarm) return "exact-alarm";
+  if (!capabilities.notifications) return "notifications";
+  if (!capabilities.notificationChannelEnabled) return "channel";
+  if (!capabilities.fullScreenIntent) return "full-screen";
   return null;
 }
 
 function issueCopy(issue: AlarmIssue, language: AppLanguage) {
   switch (issue) {
-    case 'exact-alarm':
-      return translate("Allow Alarms & reminders so Android can schedule this wake-up.", undefined, language);
-    case 'notifications':
-      return translate("Allow notifications so your alarm can appear over the lock screen.", undefined, language);
-    case 'channel':
-      return translate('Alarm notifications are blocked. Enable Morning ritual alarms in Settings.', undefined, language);
-    case 'full-screen':
-      return translate("Full-screen access is off. Use the alarm notification to open or stop it.", undefined, language);
+    case "exact-alarm":
+      return translate(
+        "Allow Alarms & reminders so Android can schedule this wake-up.",
+        undefined,
+        language,
+      );
+    case "notifications":
+      return translate(
+        "Allow notifications so your alarm can appear over the lock screen.",
+        undefined,
+        language,
+      );
+    case "channel":
+      return translate(
+        "Alarm notifications are blocked. Enable Morning ritual alarms in Settings.",
+        undefined,
+        language,
+      );
+    case "full-screen":
+      return translate(
+        "Full-screen access is off. Use the alarm notification to open or stop it.",
+        undefined,
+        language,
+      );
     default:
-      return translate("This alarm needs attention before it can wake you reliably.", undefined, language);
+      return translate(
+        "This alarm needs attention before it can wake you reliably.",
+        undefined,
+        language,
+      );
   }
 }
 
 function formatDays(days: readonly string[], language: AppLanguage) {
-  const labels = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' } as const;
-  if (days.length === 7) return translate('Every day', undefined, language);
-  const ordered = Object.keys(labels).filter(day => days.includes(day));
-  const unknown = days.filter(day => !(day in labels));
-  return [...ordered, ...unknown].map(day => day in labels ? translate(labels[day as keyof typeof labels], undefined, language) : day).join(', ');
+  const labels = {
+    mon: "Mon",
+    tue: "Tue",
+    wed: "Wed",
+    thu: "Thu",
+    fri: "Fri",
+    sat: "Sat",
+    sun: "Sun",
+  } as const;
+  if (days.length === 7) return translate("Every day", undefined, language);
+  const ordered = Object.keys(labels).filter((day) => days.includes(day));
+  const unknown = days.filter((day) => !(day in labels));
+  return [...ordered, ...unknown]
+    .map((day) =>
+      day in labels
+        ? translate(labels[day as keyof typeof labels], undefined, language)
+        : day,
+    )
+    .join(", ");
 }
 
-function getGreetingInfo(): { greeting: TranslationKey; subtitle: TranslationKey } {
+function getGreetingInfo(): {
+  greeting: TranslationKey;
+  subtitle: TranslationKey;
+} {
   const hour = new Date().getHours();
   if (hour >= 4 && hour < 12) {
     return {
-      greeting: 'Good Morning',
+      greeting: "Good Morning",
       subtitle: "Today's ritual",
     };
   } else if (hour >= 12 && hour < 17) {
     return {
-      greeting: 'Good Afternoon',
+      greeting: "Good Afternoon",
       subtitle: "Today's ritual",
     };
   } else if (hour >= 17 && hour < 21) {
     return {
-      greeting: 'Good Evening',
+      greeting: "Good Evening",
       subtitle: "Today's ritual",
     };
   } else {
     return {
-      greeting: 'Good Night',
-      subtitle: 'Night reflection',
+      greeting: "Good Night",
+      subtitle: "Night reflection",
     };
   }
 }
@@ -172,11 +214,7 @@ export default function Home() {
     setAlarmEnabled,
     alarmReady,
   } = ritualStore;
-  const {
-    ready: gitaReady,
-    bookmarks,
-    toggleBookmark,
-  } = gitaStore;
+  const { ready: gitaReady, bookmarks, toggleBookmark } = gitaStore;
   const { practice: todayVerse, snapshot: content, fallback } = useContent();
   const { progress: dailyProgress, today: progressToday } = useProgress();
   const [snapshot, setSnapshot] = useState<AlarmHomeSnapshot | null>(null);
@@ -190,34 +228,51 @@ export default function Home() {
       setSnapshot(next);
       setSnapshotError(null);
     } catch {
-      setSnapshotError("We could not confirm your alarm status. Try again before relying on it.");
+      setSnapshotError(
+        "We could not confirm your alarm status. Try again before relying on it.",
+      );
     }
   }, []);
 
-  useFocusEffect(useCallback(() => {
-    if (!alarmReady) return;
-    const timer = setTimeout(() => { void refreshAlarm(); }, 0);
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') void refreshAlarm();
-    });
-    return () => { clearTimeout(timer); subscription.remove(); };
-  }, [alarmReady, refreshAlarm]));
+  useFocusEffect(
+    useCallback(() => {
+      if (!alarmReady) return;
+      const timer = setTimeout(() => {
+        void refreshAlarm();
+      }, 0);
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") void refreshAlarm();
+      });
+      return () => {
+        clearTimeout(timer);
+        subscription.remove();
+      };
+    }, [alarmReady, refreshAlarm]),
+  );
 
   const displayedAlarmError = alarmError ?? snapshotError;
   const status = getAlarmStatus(snapshot, isUpdating);
   const issue = getAlarmIssue(snapshot);
   const activeConfig = snapshot?.config;
   const displayTime = activeConfig
-    ? `${String(activeConfig.hour).padStart(2, '0')}:${String(activeConfig.minute).padStart(2, '0')}`
+    ? `${String(activeConfig.hour).padStart(2, "0")}:${String(activeConfig.minute).padStart(2, "0")}`
     : alarmTime;
   const formattedAlarm = formatAlarm(displayTime);
-  const music = useAlarmMusic(activeConfig?.tone.key ?? alarmTone, snapshot?.scheduledAt ?? 0);
-  const displayTone = music.status?.title ?? translateText(toneLabel(activeConfig?.tone.key ?? alarmTone));
+  const music = useAlarmMusic(
+    activeConfig?.tone.key ?? alarmTone,
+    snapshot?.scheduledAt ?? 0,
+  );
+  const displayTone =
+    music.status?.title ??
+    translateText(toneLabel(activeConfig?.tone.key ?? alarmTone));
   const displayDays = activeConfig?.weekdays ?? alarmDays;
   const alarmRequested = activeConfig?.enabled ?? alarmEnabled;
   const bookmarked = bookmarks.has(todayVerse.id);
-  const loading = (!alarmReady && !ritualStore.loadError) || (!gitaReady && !gitaStore.loadError) || (alarmReady && !snapshot && !snapshotError);
-  useScreenTour('home', { enabled: !loading });
+  const loading =
+    (!alarmReady && !ritualStore.loadError) ||
+    (!gitaReady && !gitaStore.loadError) ||
+    (alarmReady && !snapshot && !snapshotError);
+  useScreenTour("home", { enabled: !loading });
 
   const toggleAlarm = async () => {
     if (isUpdating || !snapshot?.available) return;
@@ -237,7 +292,9 @@ export default function Home() {
       }
       await refreshAlarm();
     } catch (error) {
-      setAlarmError(error instanceof Error ? error.message : translate("Please try again."));
+      setAlarmError(
+        error instanceof Error ? error.message : translate("Please try again."),
+      );
       await refreshAlarm();
     } finally {
       setIsUpdating(false);
@@ -247,23 +304,25 @@ export default function Home() {
   const fixAlarm = async () => {
     try {
       switch (issue) {
-        case 'exact-alarm':
+        case "exact-alarm":
           await openExactAlarmSettings();
           break;
-        case 'notifications':
+        case "notifications":
           await Linking.openSettings();
           break;
-        case 'channel':
+        case "channel":
           await openNotificationChannelSettings();
           break;
-        case 'full-screen':
+        case "full-screen":
           await openFullScreenIntentSettings();
           break;
         default:
           break;
       }
     } catch {
-      setAlarmError("We could not open Android settings. Please open the app settings manually.");
+      setAlarmError(
+        "We could not open Android settings. Please open the app settings manually.",
+      );
     }
   };
 
@@ -278,8 +337,12 @@ export default function Home() {
           showActions={false}
         />
         <View style={s.loadingCard} accessibilityRole="progressbar">
-          <TextR serif style={s.loadingTitle}>{translate("Preparing your ritual")}</TextR>
-          <TextR style={s.loadingSub}>{translate("Checking your alarm and today's progress.")}</TextR>
+          <TextR serif style={s.loadingTitle}>
+            {translate("Preparing your ritual")}
+          </TextR>
+          <TextR style={s.loadingSub}>
+            {translate("Checking your alarm and today's progress.")}
+          </TextR>
         </View>
       </Screen>
     );
@@ -295,20 +358,25 @@ export default function Home() {
         eyebrow={translate(greetingInfo.subtitle)}
         showActions={false}
         rightAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <TourHelpButton screenId="home" />
             <TourTarget id="home.language">
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={translate('App language')}
-                onPress={() => router.push('/language')}
+                accessibilityLabel={translate("App language")}
+                onPress={() => router.push("/language")}
                 style={({ pressed }) => [
                   s.headerLanguagePill,
                   pressed && { opacity: 0.8 },
                 ]}
               >
                 <TextR style={s.headerLanguageText}>
-                  🌐 {language === 'hi' ? 'हिंदी' : language === 'hinglish' ? 'Hinglish' : 'English'}
+                  🌐{" "}
+                  {language === "hi"
+                    ? "हिंदी"
+                    : language === "hinglish"
+                      ? "Hinglish"
+                      : "English"}
                 </TextR>
               </Pressable>
             </TourTarget>
@@ -316,7 +384,194 @@ export default function Home() {
         }
       />
 
-      {/* Plant Growth Tree & Streak Sanctuary at the very top of Home */}
+      {/* 🪷 Enhanced Daily Goal & Streak Stepper Card */}
+      <TourTarget id="home.dailyGoal">
+        <DailyGoalCard link={true} />
+      </TourTarget>
+
+      {/* Devotional Hero Alarm Card */}
+      <TourTarget id="home.alarm">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={translate("Open alarm setup")}
+          accessibilityHint={translate(
+            "Open alarm time, sound, and wake settings",
+          )}
+          onPress={() => router.navigate("/alarm/setup")}
+          style={({ pressed }) => [
+            s.heroAlarmCard,
+            status === "action-required" && s.heroAlarmAttention,
+            pressed && s.cardPressed,
+          ]}
+        >
+          <View style={s.alarmHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <TextR style={s.alarmKicker}>
+                {translate("AWAKENING SANKALPA")}
+              </TextR>
+              <View style={s.timeRow}>
+                <TextR serif style={[s.alarmTime, isSmall && { fontSize: 40 }]}>
+                  {formattedAlarm.time}
+                </TextR>
+                <TextR style={s.amText}>{formattedAlarm.meridiem}</TextR>
+              </View>
+            </View>
+
+            {/* 3D Glass Toggle Switch */}
+            <Pressable
+              onPress={(event) => {
+                event.stopPropagation();
+                void toggleAlarm();
+              }}
+              disabled={!snapshot || isUpdating || status === "unavailable"}
+              accessibilityLabel={translate("Alarm enabled")}
+              accessibilityHint={translateText(
+                alarmRequested
+                  ? translate("Turn off your recurring alarm.")
+                  : translate("Schedule your recurring alarm."),
+              )}
+              accessibilityRole="switch"
+              accessibilityState={{
+                checked: alarmRequested,
+                disabled: !snapshot || isUpdating || status === "unavailable",
+              }}
+              style={[
+                s.switchTrack,
+                alarmRequested ? s.switchTrackOn : s.switchTrackOff,
+                (isUpdating || status === "unavailable") &&
+                  s.switchTrackDisabled,
+              ]}
+            >
+              <View
+                style={[
+                  s.switchKnob,
+                  alarmRequested ? s.switchKnobOn : s.switchKnobOff,
+                ]}
+              >
+                <Sun
+                  size={14}
+                  color={C.saffron}
+                  fill={alarmRequested ? C.saffron : "transparent"}
+                />
+              </View>
+            </Pressable>
+          </View>
+
+          <View style={s.toneRow}>
+            <Music size={18} color={C.primary} />
+            <TextR style={s.toneText} numberOfLines={1}>
+              {displayTone}
+            </TextR>
+          </View>
+          {music.status?.length ? (
+            <TextR style={s.scheduleText}>
+              {translate("Day {day} of {count}", {
+                day: music.status.day,
+                count: music.status.length,
+              })}
+            </TextR>
+          ) : null}
+          <TextR style={s.scheduleText}>
+            {formatDays(displayDays, language)}
+          </TextR>
+
+          <View style={s.alarmFooterRow}>
+            <Link href="/alarm/setup" asChild>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate("Customize alarm")}
+                accessibilityHint={translate(
+                  "Open alarm time, sound, and wake settings",
+                )}
+                style={s.customizeBtn}
+              >
+                <SlidersHorizontal size={16} color={C.saffron} />
+                <TextR style={s.customizeText}>
+                  {translate("Customize tone & ritual")}
+                </TextR>
+              </Pressable>
+            </Link>
+            <View style={s.gentleWakeBadge}>
+              <View style={s.greenDot} />
+              <TextR style={s.gentleWakeText}>
+                {status === "updating"
+                  ? translate("UPDATING")
+                  : status === "scheduled"
+                    ? translate("SCHEDULED")
+                    : status === "action-required"
+                      ? translate("Saved—needs setup")
+                      : status === "unavailable"
+                        ? translate("ANDROID ONLY")
+                        : translate("OFF")}
+              </TextR>
+            </View>
+          </View>
+          {status === "action-required" && (
+            <View style={s.alarmStatusAlert}>
+              <TextR style={s.alarmStatusText}>
+                {issueCopy(issue, language)}
+              </TextR>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate("Fix alarm permissions")}
+                accessibilityHint={translate(
+                  "Open the Android setting needed for this alarm",
+                )}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  void fixAlarm();
+                }}
+                style={({ pressed }) => [
+                  s.fixAlarmButton,
+                  pressed && s.pressedControl,
+                ]}
+              >
+                <TextR style={s.fixAlarmText}>{translate("Fix alarm")}</TextR>
+              </Pressable>
+            </View>
+          )}
+          {!!snapshot?.deliveryFailureAt && (
+            <TextR style={s.alarmErrorText}>
+              {translate(
+                "The last alarm stopped because Android removed its notification. Review alarm settings and try a test.",
+              )}
+            </TextR>
+          )}
+          {!!snapshot?.snoozedUntil && (
+            <TextR style={s.alarmStatusText}>
+              {translate("Snoozed until {time}", {
+                time: new Date(snapshot.snoozedUntil).toLocaleTimeString(
+                  language === "hi" ? "hi-IN" : "en-IN",
+                  { hour: "numeric", minute: "2-digit" },
+                ),
+              })}
+            </TextR>
+          )}
+          {status === "unavailable" && (
+            <TextR style={s.alarmStatusText}>
+              {translate(
+                "Alarms are available in the Android development or release app.",
+              )}
+            </TextR>
+          )}
+          {alarmRequested &&
+          (snapshot?.scheduleStatus === "failed" ||
+            snapshot?.scheduleStatus === "unknown") ? (
+            <TextR style={s.alarmErrorText}>
+              {translate(
+                "Alarm scheduling could not be confirmed. Open alarm setup and retry.",
+              )}
+            </TextR>
+          ) : null}
+          {displayedAlarmError && (
+            <TextR style={s.alarmErrorText}>
+              {translateText(displayedAlarmError)}
+            </TextR>
+          )}
+        </Pressable>
+      </TourTarget>
+
+      {/* Plant Growth Tree & Streak Sanctuary */}
       {dailyProgress && (
         <TourTarget id="home.growth" style={s.growthHomeWrap}>
           <GrowthCard
@@ -333,129 +588,17 @@ export default function Home() {
               currentStreak: dailyProgress.current,
               bestStreak: dailyProgress.best,
               completedDays: dailyProgress.total,
-              onPressProgress: () => router.push('/progress'),
+              onPressProgress: () => router.push("/progress"),
             }}
           />
         </TourTarget>
       )}
 
-      {/* 🪷 Enhanced Daily Goal & Streak Stepper Card */}
-      <TourTarget id="home.dailyGoal">
-        <DailyGoalCard link={true} />
-      </TourTarget>
-
-      {/* Devotional Hero Alarm Card */}
-      <TourTarget id="home.alarm">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={translate("Open alarm setup")}
-          accessibilityHint={translate("Open alarm time, sound, and wake settings")}
-          onPress={() => router.navigate('/alarm/setup')}
-          style={({ pressed }) => [
-            s.heroAlarmCard,
-            status === 'action-required' && s.heroAlarmAttention,
-            pressed && s.cardPressed,
-          ]}
-        >
-        <View style={s.alarmHeaderRow}>
-          <View style={{ flex: 1 }}>
-            <TextR style={s.alarmKicker}>{translate("AWAKENING SANKALPA")}</TextR>
-            <View style={s.timeRow}>
-              <TextR serif style={[s.alarmTime, isSmall && { fontSize: 40 }]}>
-                {formattedAlarm.time}
-              </TextR>
-              <TextR style={s.amText}>{formattedAlarm.meridiem}</TextR>
-            </View>
-          </View>
-
-          {/* 3D Glass Toggle Switch */}
-          <Pressable
-            onPress={(event) => {
-              event.stopPropagation();
-              void toggleAlarm();
-            }}
-            disabled={!snapshot || isUpdating || status === 'unavailable'}
-            accessibilityLabel={translate("Alarm enabled")}
-            accessibilityHint={translateText(alarmRequested ? translate("Turn off your recurring alarm.") : translate("Schedule your recurring alarm."))}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: alarmRequested, disabled: !snapshot || isUpdating || status === 'unavailable' }}
-            style={[
-              s.switchTrack,
-              alarmRequested ? s.switchTrackOn : s.switchTrackOff,
-              (isUpdating || status === 'unavailable') && s.switchTrackDisabled,
-            ]}
-          >
-            <View
-              style={[
-                s.switchKnob,
-                alarmRequested ? s.switchKnobOn : s.switchKnobOff,
-              ]}
-            >
-              <Sun
-                size={14}
-                color={C.saffron}
-                fill={alarmRequested ? C.saffron : 'transparent'}
-              />
-            </View>
-          </Pressable>
-        </View>
-
-        <View style={s.toneRow}>
-          <Music size={18} color={C.primary} />
-          <TextR style={s.toneText} numberOfLines={1}>{displayTone}</TextR>
-        </View>
-        {music.status?.length ? <TextR style={s.scheduleText}>{translate("Day {day} of {count}", { day: music.status.day, count: music.status.length })}</TextR> : null}
-        <TextR style={s.scheduleText}>{formatDays(displayDays, language)}</TextR>
-
-        <View style={s.alarmFooterRow}>
-          <Link href="/alarm/setup" asChild>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate("Customize alarm")}
-              accessibilityHint={translate("Open alarm time, sound, and wake settings")}
-              style={s.customizeBtn}
-            >
-              <SlidersHorizontal size={16} color={C.saffron} />
-              <TextR style={s.customizeText}>{translate("Customize tone & ritual")}</TextR>
-            </Pressable>
-          </Link>
-          <View style={s.gentleWakeBadge}>
-            <View style={s.greenDot} />
-            <TextR style={s.gentleWakeText}>
-              {status === 'updating' ? translate("UPDATING") : status === 'scheduled' ? translate("SCHEDULED") : status === 'action-required' ? translate("Saved—needs setup") : status === 'unavailable' ? translate("ANDROID ONLY") : translate("OFF")}
-            </TextR>
-          </View>
-        </View>
-        {status === 'action-required' && (
-          <View style={s.alarmStatusAlert}>
-            <TextR style={s.alarmStatusText}>{issueCopy(issue, language)}</TextR>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate("Fix alarm permissions")}
-              accessibilityHint={translate("Open the Android setting needed for this alarm")}
-              onPress={(event) => {
-                event.stopPropagation();
-                void fixAlarm();
-              }}
-              style={({ pressed }) => [s.fixAlarmButton, pressed && s.pressedControl]}
-            >
-              <TextR style={s.fixAlarmText}>{translate("Fix alarm")}</TextR>
-            </Pressable>
-          </View>
-        )}
-        {!!snapshot?.deliveryFailureAt && <TextR style={s.alarmErrorText}>{translate('The last alarm stopped because Android removed its notification. Review alarm settings and try a test.')}</TextR>}
-        {!!snapshot?.snoozedUntil && <TextR style={s.alarmStatusText}>{translate('Snoozed until {time}', { time: new Date(snapshot.snoozedUntil).toLocaleTimeString(language === 'hi' ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' }) })}</TextR>}
-        {status === 'unavailable' && (
-          <TextR style={s.alarmStatusText}>{translate("Alarms are available in the Android development or release app.")}</TextR>
-        )}
-        {alarmRequested && (snapshot?.scheduleStatus === 'failed' || snapshot?.scheduleStatus === 'unknown') ? <TextR style={s.alarmErrorText}>{translate('Alarm scheduling could not be confirmed. Open alarm setup and retry.')}</TextR> : null}
-        {displayedAlarmError && <TextR style={s.alarmErrorText}>{translateText(displayedAlarmError)}</TextR>}
-        </Pressable>
-      </TourTarget>
-
       <TourTarget id="home.jaap">
         <JaapHomeCard />
       </TourTarget>
+
+      <TodayHomeCard />
 
       {/* Quick Access Devotional Action Grid */}
       <TourTarget id="home.gateways" style={s.gatewaysSection}>
@@ -492,89 +635,163 @@ export default function Home() {
         </View>
       </TourTarget>
 
-      {__DEV__ && (
-        <View style={s.shlokaCard}>
-          <View style={s.contentCachePillRow}>
-            <Link href="/downloads" asChild>
-              <Pressable style={s.cacheBadge}>
-                <TextR style={s.cacheBadgeText}>
-                  {fallback ? translate("Offline practice") : translate("Today’s downloaded practice")} · {Object.keys(content.days).length}{translate("/7 days · Downloads →")} </TextR>
-              </Pressable>
-            </Link>
-            <Link href="/saved" asChild>
-              <Pressable style={s.savedTeachingsBtn}>
-                <TextR style={s.savedTeachingsText}>{translate("Saved teachings →")}</TextR>
-              </Pressable>
-            </Link>
-          </View>
-
-          <View style={s.shlokaHeader}>
-            <View style={s.shlokaKickerGroup}>
-              <View style={s.shlokaDot} />
-              <TextR style={s.shlokaKicker}>{translate("TODAY'S SACRED SHLOKA")}</TextR>
-            </View>
-            <TextR style={s.shlokaChapter}>{translate("Adhyaya")} {todayVerse.chapter} · {todayVerse.verse}</TextR>
-          </View>
-
-          <TextR serif style={[s.shlokaDevanagari, isSmall && { fontSize: 20, lineHeight: 28 }]}>
-            {todayVerse.sanskrit.split('\n')[0]}
-          </TextR>
-
-          <TextR style={s.shlokaEnglish}>
-            {todayVerse.meaning}
-          </TextR>
-
-          <View style={s.shlokaActionRow}>
-            <Pressable
-              onPress={() => router.navigate('/gita')}
-              accessibilityRole="button"
-              accessibilityLabel={translate("Reflect on today's verse")}
-              accessibilityHint={translate("Open today's Bhagavad Gita reflection")}
-              style={({ pressed }) => [
-                s.reflectBtn,
-                pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
-              ]}
-            >
-              <TextR style={s.reflectText}>{translate("Reflect on Verse")} {todayVerse.verse} →</TextR>
+      <View style={s.shlokaCard}>
+        <View style={s.contentCachePillRow}>
+          <Link href="/downloads" asChild>
+            <Pressable style={s.cacheBadge}>
+              <TextR style={s.cacheBadgeText}>
+                {fallback
+                  ? translate("Offline practice")
+                  : translate("Today’s downloaded practice")}{" "}
+                · {Object.keys(content.days).length}
+                {translate("/7 days · Downloads →")}{" "}
+              </TextR>
             </Pressable>
-            <Pressable
-              disabled={!gitaReady}
-              onPress={() => { if (!bookmarked) void saveTeaching(todayVerse).catch(() => undefined); toggleBookmark(todayVerse.id); }}
-              accessibilityRole="button"
-              accessibilityLabel={translateText(bookmarked ? translate("Remove verse bookmark") : translate("Bookmark today's verse"))}
-              style={({ pressed }) => [s.bookmarkBtn, pressed && s.pressedControl]}
-            >
-              <Bookmark
-                size={18}
-                color={bookmarked ? C.saffron : C.inkSoft}
-                fill={bookmarked ? C.saffron : 'transparent'}
-              />
+          </Link>
+          <Link href="/saved" asChild>
+            <Pressable style={s.savedTeachingsBtn}>
+              <TextR style={s.savedTeachingsText}>
+                {translate("Saved teachings →")}
+              </TextR>
             </Pressable>
-          </View>
+          </Link>
         </View>
+
+        <View style={s.shlokaHeader}>
+          <View style={s.shlokaKickerGroup}>
+            <View style={s.shlokaDot} />
+            <TextR style={s.shlokaKicker}>
+              {translate("TODAY'S SACRED SHLOKA")}
+            </TextR>
+          </View>
+          <TextR style={s.shlokaChapter}>
+            {translate("Adhyaya")} {todayVerse.chapter} · {todayVerse.verse}
+          </TextR>
+        </View>
+
+        <TextR
+          serif
+          style={[
+            s.shlokaDevanagari,
+            isSmall && { fontSize: 20, lineHeight: 28 },
+          ]}
+        >
+          {todayVerse.sanskrit.split("\n")[0]}
+        </TextR>
+
+        <TextR style={s.shlokaEnglish}>{todayVerse.meaning}</TextR>
+
+        <View style={s.shlokaActionRow}>
+          <Pressable
+            onPress={() => router.navigate("/gita")}
+            accessibilityRole="button"
+            accessibilityLabel={translate("Reflect on today's verse")}
+            accessibilityHint={translate(
+              "Open today's Bhagavad Gita reflection",
+            )}
+            style={({ pressed }) => [
+              s.reflectBtn,
+              pressed && { opacity: 0.88, transform: [{ scale: 0.97 }] },
+            ]}
+          >
+            <TextR style={s.reflectText}>
+              {translate("Reflect on Verse")} {todayVerse.verse} →
+            </TextR>
+          </Pressable>
+          <Pressable
+            disabled={!gitaReady}
+            onPress={() => {
+              if (!bookmarked)
+                void saveTeaching(todayVerse).catch(() => undefined);
+              toggleBookmark(todayVerse.id);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={translateText(
+              bookmarked
+                ? translate("Remove verse bookmark")
+                : translate("Bookmark today's verse"),
+            )}
+            style={({ pressed }) => [
+              s.bookmarkBtn,
+              pressed && s.pressedControl,
+            ]}
+          >
+            <Bookmark
+              size={18}
+              color={bookmarked ? C.saffron : C.inkSoft}
+              fill={bookmarked ? C.saffron : "transparent"}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      {__DEV__ && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/pro")}
+          style={({ pressed }) => [
+            {
+              marginHorizontal: 20,
+              marginTop: 24,
+              padding: 18,
+              borderRadius: 16,
+              backgroundColor: C.surfaceContainer,
+            },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <TextR style={{ color: C.primary, fontSize: 16, fontWeight: "700" }}>
+            Aarambh Pro
+          </TextR>
+          <TextR style={{ color: C.muted, marginTop: 4 }}>
+            View plans, restore, and manage purchases
+          </TextR>
+        </Pressable>
       )}
 
-      {__DEV__ && <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/pro')}
-        style={({ pressed }) => [{ marginHorizontal: 20, marginTop: 24, padding: 18, borderRadius: 16, backgroundColor: C.surfaceContainer }, pressed && { opacity: 0.7 }]}
-      >
-        <TextR style={{ color: C.primary, fontSize: 16, fontWeight: '700' }}>Aarambh Pro</TextR>
-        <TextR style={{ color: C.muted, marginTop: 4 }}>View plans, restore, and manage purchases</TextR>
-      </Pressable>}
-
       {__DEV__ && (
-        <View style={{ marginTop: 24, marginHorizontal: 20, padding: 16, backgroundColor: 'rgba(229, 107, 39, 0.05)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(229, 107, 39, 0.2)', gap: 12 }}>
-          <TextR style={{ fontSize: 11, fontWeight: '700', color: C.primary, letterSpacing: 0.8, textTransform: 'uppercase' }}>
+        <View
+          style={{
+            marginTop: 24,
+            marginHorizontal: 20,
+            padding: 16,
+            backgroundColor: "rgba(229, 107, 39, 0.05)",
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: "rgba(229, 107, 39, 0.2)",
+            gap: 12,
+          }}
+        >
+          <TextR
+            style={{
+              fontSize: 11,
+              fontWeight: "700",
+              color: C.primary,
+              letterSpacing: 0.8,
+              textTransform: "uppercase",
+            }}
+          >
             🛠️ Dev Tools · Only visible in development
           </TextR>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/notifications')}
-              style={({ pressed }) => [{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' }, pressed && { opacity: 0.7 }]}
+              onPress={() => router.push("/notifications")}
+              style={({ pressed }) => [
+                {
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor: "#FFFFFF",
+                  borderWidth: 1,
+                  borderColor: "rgba(0,0,0,0.08)",
+                },
+                pressed && { opacity: 0.7 },
+              ]}
             >
-              <TextR style={{ fontSize: 13, color: C.primary, fontWeight: '600' }}>
+              <TextR
+                style={{ fontSize: 13, color: C.primary, fontWeight: "600" }}
+              >
                 Notification settings
               </TextR>
             </Pressable>
@@ -582,18 +799,38 @@ export default function Home() {
               accessibilityRole="button"
               accessibilityState={{ disabled: introduction.busy }}
               disabled={introduction.busy}
-              onPress={() => { void introduction.replay(); }}
-              style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' }, pressed && { opacity: 0.7 }]}
+              onPress={() => {
+                void introduction.replay();
+              }}
+              style={({ pressed }) => [
+                {
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor: "#FFFFFF",
+                  borderWidth: 1,
+                  borderColor: "rgba(0,0,0,0.08)",
+                },
+                pressed && { opacity: 0.7 },
+              ]}
             >
               <BookOpen size={14} color={C.primary} />
-              <TextR style={{ fontSize: 13, color: C.primary, fontWeight: '600' }}>
+              <TextR
+                style={{ fontSize: 13, color: C.primary, fontWeight: "600" }}
+              >
                 App introduction
               </TextR>
             </Pressable>
           </View>
           {introduction.error && (
-            <TextR accessibilityRole="alert" style={{ fontSize: 12, color: '#9D2525' }}>
-              {translate('Introduction could not be saved. Please retry.')}
+            <TextR
+              accessibilityRole="alert"
+              style={{ fontSize: 12, color: "#9D2525" }}
+            >
+              {translate("Introduction could not be saved. Please retry.")}
             </TextR>
           )}
         </View>
@@ -608,37 +845,37 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: '#FFF2E4',
+    backgroundColor: "#FFF2E4",
     borderWidth: 1,
-    borderColor: 'rgba(229, 107, 39, 0.3)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.15)',
+    borderColor: "rgba(229, 107, 39, 0.3)",
+    borderTopColor: "#FFFFFF",
+    borderBottomColor: "rgba(140, 64, 16, 0.15)",
     borderBottomWidth: 2,
-    shadowColor: '#8C4010',
+    shadowColor: "#8C4010",
     shadowOpacity: 0.08,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   headerLanguageText: {
     fontSize: 12.5,
-    fontWeight: '800',
-    color: '#7A3E12',
+    fontWeight: "800",
+    color: "#7A3E12",
   },
   heroAlarmCard: {
-    position: 'relative',
-    backgroundColor: 'rgba(255, 248, 242, 0.94)',
+    position: "relative",
+    backgroundColor: "rgba(255, 248, 242, 0.94)",
     borderRadius: 24,
     padding: 18,
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.15)',
+    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderTopColor: "#FFFFFF",
+    borderBottomColor: "rgba(140, 64, 16, 0.15)",
     borderBottomWidth: 2,
     marginBottom: 16,
-    overflow: 'hidden',
+    overflow: "hidden",
     shadowColor: C.saffron,
     shadowOpacity: 0.12,
     shadowRadius: 16,
@@ -646,33 +883,33 @@ const s = StyleSheet.create({
     elevation: 4,
   },
   alarmHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
     gap: 12,
   },
   alarmKicker: {
     fontSize: 12,
     letterSpacing: 1.4,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.saffron,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
   timeRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+    flexDirection: "row",
+    alignItems: "baseline",
     marginTop: 2,
     gap: 6,
   },
   alarmTime: {
     fontSize: 48,
     color: C.ink,
-    fontWeight: '300',
+    fontWeight: "300",
     letterSpacing: -0.5,
   },
   amText: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.saffron,
   },
   switchTrack: {
@@ -680,12 +917,12 @@ const s = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     padding: 3,
-    justifyContent: 'center',
+    justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.8)',
-    borderTopColor: 'rgba(0, 0, 0, 0.12)',
-    borderBottomColor: '#FFFFFF',
-    shadowColor: '#000',
+    borderColor: "rgba(255, 255, 255, 0.8)",
+    borderTopColor: "rgba(0, 0, 0, 0.12)",
+    borderBottomColor: "#FFFFFF",
+    shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
@@ -701,14 +938,14 @@ const s = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     backgroundColor: C.white,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.9)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(0, 0, 0, 0.15)',
+    borderColor: "rgba(255, 255, 255, 0.9)",
+    borderTopColor: "#FFFFFF",
+    borderBottomColor: "rgba(0, 0, 0, 0.15)",
     borderBottomWidth: 2,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.22,
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 3 },
@@ -721,22 +958,22 @@ const s = StyleSheet.create({
     transform: [{ translateX: 0 }],
   },
   toneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
     marginTop: 14,
   },
   toneText: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontWeight: "700",
     color: C.ink,
     flexShrink: 1,
   },
   alarmFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 8,
     marginTop: 14,
     paddingTop: 12,
@@ -744,19 +981,19 @@ const s = StyleSheet.create({
     borderTopColor: C.divider,
   },
   customizeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     flexShrink: 1,
   },
   customizeText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.saffron,
   },
   gentleWakeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     flexShrink: 0,
   },
@@ -768,7 +1005,7 @@ const s = StyleSheet.create({
   },
   gentleWakeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.greenDark,
     letterSpacing: 0.8,
   },
@@ -776,40 +1013,40 @@ const s = StyleSheet.create({
     marginBottom: 22,
   },
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
   sectionTitle: {
     fontSize: 12,
     letterSpacing: 1.4,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.ink,
-    textTransform: 'uppercase',
+    textTransform: "uppercase",
   },
   sectionSubtitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
     color: C.saffron,
   },
   gridRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     gap: 8,
   },
   growthHomeWrap: {
     marginBottom: 16,
   },
   shlokaCard: {
-    backgroundColor: 'rgba(255, 252, 248, 0.96)',
+    backgroundColor: "rgba(255, 252, 248, 0.96)",
     borderRadius: 24,
     padding: 18,
     borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopColor: '#F4B942',
+    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderTopColor: "#F4B942",
     borderTopWidth: 2,
-    borderBottomColor: 'rgba(140, 64, 16, 0.12)',
+    borderBottomColor: "rgba(140, 64, 16, 0.12)",
     borderBottomWidth: 2,
     marginBottom: 20,
     shadowColor: C.saffron,
@@ -819,15 +1056,15 @@ const s = StyleSheet.create({
     elevation: 3,
   },
   contentCachePillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 6,
     marginBottom: 12,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(140, 64, 16, 0.08)',
+    borderBottomColor: "rgba(140, 64, 16, 0.08)",
   },
   cacheBadge: {
     flexShrink: 1,
@@ -835,7 +1072,7 @@ const s = StyleSheet.create({
   cacheBadgeText: {
     fontSize: 11.5,
     color: C.muted,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   savedTeachingsBtn: {
     flexShrink: 0,
@@ -843,17 +1080,17 @@ const s = StyleSheet.create({
   savedTeachingsText: {
     fontSize: 11.5,
     color: C.saffron,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   shlokaHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
   shlokaKickerGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 7,
     flexShrink: 1,
   },
@@ -865,13 +1102,13 @@ const s = StyleSheet.create({
   },
   shlokaKicker: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.saffron,
     letterSpacing: 1.2,
   },
   shlokaChapter: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: "700",
     color: C.ink,
     flexShrink: 0,
   },
@@ -879,34 +1116,34 @@ const s = StyleSheet.create({
     fontSize: 22,
     lineHeight: 33,
     color: C.primary,
-    fontWeight: '600',
+    fontWeight: "600",
     marginBottom: 8,
     letterSpacing: 0.2,
   },
   shlokaEnglish: {
     fontSize: 14,
     lineHeight: 21,
-    fontStyle: 'italic',
+    fontStyle: "italic",
     color: C.muted,
     marginBottom: 14,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   shlokaActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 8,
   },
   reflectBtn: {
-    backgroundColor: '#FFDBCC',
+    backgroundColor: "#FFDBCC",
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.2)',
+    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderTopColor: "#FFFFFF",
+    borderBottomColor: "rgba(140, 64, 16, 0.2)",
     borderBottomWidth: 2.5,
     shadowColor: C.saffron,
     shadowOpacity: 0.16,
@@ -917,20 +1154,20 @@ const s = StyleSheet.create({
   },
   reflectText: {
     fontSize: 13.5,
-    fontWeight: '800',
-    color: '#351000',
+    fontWeight: "800",
+    color: "#351000",
   },
   bookmarkBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(254, 236, 220, 0.95)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "rgba(254, 236, 220, 0.95)",
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.15)',
+    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderTopColor: "#FFFFFF",
+    borderBottomColor: "rgba(140, 64, 16, 0.15)",
     borderBottomWidth: 2,
     shadowColor: C.saffron,
     shadowOpacity: 0.12,
@@ -941,7 +1178,7 @@ const s = StyleSheet.create({
   },
 
   loadingCard: {
-    backgroundColor: 'rgba(255, 248, 242, 0.94)',
+    backgroundColor: "rgba(255, 248, 242, 0.94)",
     borderRadius: 24,
     padding: 24,
     borderWidth: 1,
@@ -962,7 +1199,7 @@ const s = StyleSheet.create({
     color: C.muted,
   },
   heroAlarmAttention: {
-    borderColor: 'rgba(244, 185, 66, 0.8)',
+    borderColor: "rgba(244, 185, 66, 0.8)",
   },
   cardPressed: {
     opacity: 0.96,
@@ -976,7 +1213,7 @@ const s = StyleSheet.create({
     marginLeft: 26,
     fontSize: 12,
     color: C.muted,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   alarmStatusAlert: {
     marginTop: 12,
@@ -994,21 +1231,21 @@ const s = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 17,
     color: C.primary,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   fixAlarmButton: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginTop: 8,
     minHeight: 40,
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: C.saffron,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   fixAlarmText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: "800",
     color: C.white,
   },
   pressedControl: {

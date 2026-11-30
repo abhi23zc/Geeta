@@ -10,8 +10,7 @@ export type QuizQuestion = {
 };
 export type QuizLesson = { id: string; topic: string; number: number; questionIds: string[] };
 export type QuizTopic = { id: string; title: Localized; count: number };
-export type KnowledgeCard = { id: string; topic: string; milestone: number; title: Localized; body: Localized };
-export type QuizBank = { version: 1; revision: string; questions: QuizQuestion[]; lessons: QuizLesson[]; topics: QuizTopic[]; cards: KnowledgeCard[] };
+export type QuizBank = { version: 1; revision: string; questions: QuizQuestion[]; lessons: QuizLesson[]; topics: QuizTopic[] };
 export type QuestionProgress = { revision: string; seen: number; wrong: number; lastSeen: string; stage: number; lastRecall: string | null; due: string; mastered: boolean };
 export type QuizSession = {
   id: string; mode: Mode; lesson?: string; topic: string; difficulty: Difficulty | 'any';
@@ -19,13 +18,13 @@ export type QuizSession = {
   phase: 'handover' | 'question' | 'feedback' | 'results'; players: string[];
   acknowledged: string[]; startedAt: string;
 };
-export type RoundSummary = { id: string; mode: Mode; topic: string; difficulty: Difficulty | 'any'; score: number; total: number; date: string; playerScores: number[]; players: string[]; unlockedCards: string[] };
+export type RoundSummary = { id: string; mode: Mode; topic: string; difficulty: Difficulty | 'any'; score: number; total: number; date: string; playerScores: number[]; players: string[] };
 export type QuizProgress = {
   pendingRewards?: { id: string; kind: 'quiz'; completedAt: string }[];
   version: 1; settings: { language: Language; textSize: 'standard' | 'large' | 'extra'; haptics: boolean };
   questions: Record<string, QuestionProgress>; saved: string[];
   lessons: Record<string, { complete: boolean; best: number }>;
-  cards: string[]; active: QuizSession | null; history: RoundSummary[];
+  active: QuizSession | null; history: RoundSummary[];
   bests: Record<string, number>;
   totals: { soloRounds: number; familyRounds: number; answered: number; correct: number };
 };

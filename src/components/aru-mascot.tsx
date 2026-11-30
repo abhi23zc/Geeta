@@ -3,7 +3,7 @@ import { useDecorativeMotion } from '@/hooks/use-motion-environment';
  * AruMascot — reusable mascot video player, zero background.
  *
  * Usage:
- *   <AruMascot clip="alarm_sleepy_idle" size={260} loop />
+ *   <AruMascot clip="start_my_day_wake" size={260} loop />
  *   <AruMascot clip="night_reflection_lamp" size={220} loop glow="night" />
  */
 
@@ -14,8 +14,7 @@ import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
 // ─── Asset maps ───────────────────────────────────────────────────────────────
 const CLIP_ASSETS: Partial<Record<AruClip, number>> = {
-  alarm_sleepy_idle: require("@/assets/aru/video/transparent-optimized/aru_alarm_sleepy_idle.webp"),
-  start_my_day_wake: require("@/assets/aru/video/transparent-optimized/aru_start_my_day_wake.webp"),
+  start_my_day_wake: require("../../modules/morning-alarm/android/src/main/assets/aru_start_my_day_wake.webp"),
   breathing_loop: require("@/assets/aru/video/transparent-optimized/aru_breathing_loop.webp"),
   gita_reading: require("@/assets/aru/video/transparent-optimized/aru_gita_reading_open_book.webp"),
   tasks_pointing: require("@/assets/aru/video/transparent-optimized/aru_tasks_pointing.webp"),
@@ -28,7 +27,6 @@ const CLIP_ASSETS: Partial<Record<AruClip, number>> = {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export type AruClip =
-  | "alarm_sleepy_idle"
   | "start_my_day_wake"
   | "breathing_loop"
   | "gita_reading"

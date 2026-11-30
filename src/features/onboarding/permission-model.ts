@@ -25,6 +25,7 @@ export function permissionPageIds(status: ReliabilityAccess) {
   return walkthroughPages(status).map(page => page.id);
 }
 export function resolvePermissionPage(ids: string[], saved?: string) {
+  if (saved === 'vibration' && ids.includes('channel')) return 'channel';
   // Older drafts paused on the removed summary or test return to the final permission
   // page so saving still requires an explicit user action.
   if (saved === 'save' || saved === 'test') return ids.at(-1) ?? ids[0];

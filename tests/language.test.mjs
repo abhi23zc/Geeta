@@ -60,9 +60,9 @@ test('writes serialize, do not publish failed preferences, and recover', async (
   await assert.rejects(first, /disk full/); await Promise.all([second, third]);
   assert.deepEqual(events, ['save:hi', 'save:hinglish', 'publish:hinglish', 'save:en', 'publish:en']);
 });
-test('600 questions and learning cards support three languages', () => {
+test('600 questions and topics support three languages', () => {
   assert.equal(validateBank(bank).questions, 600);
-  for (const item of [...bank.topics.map(t => t.title), ...bank.cards.flatMap(c => [c.title, c.body])]) for (const language of LANGUAGES) assert.ok(item[language].trim());
+  for (const item of bank.topics.map(t => t.title)) for (const language of LANGUAGES) assert.ok(item[language].trim());
 });
 test('original revisions and distractor IDs do not change with translations', () => {
   function revision(value) { let hash = 2166136261; for (const c of value) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619); return `r1-${(hash >>> 0).toString(16)}`; }

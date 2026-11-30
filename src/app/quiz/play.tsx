@@ -18,7 +18,6 @@ import {
   Bookmark,
   CheckCircle2,
   FileText,
-  Flower2,
   HelpCircle,
   RotateCcw,
   Trophy,
@@ -277,32 +276,6 @@ export default function Play() {
           </Panel>
         )}
 
-        {/* Unlocked Knowledge Cards */}
-        {(summary?.unlockedCards ?? []).map(id => {
-          const card = bank?.cards.find(c => c.id === id);
-          return card ? (
-            <Panel gold glow key={id} style={s.unlockedCard}>
-              <View style={s.unlockedCardHeader}>
-                <Flower2 size={24} color={C.goldDark} />
-                <View style={{ flex: 1 }}>
-                  <View style={s.unlockedPill}>
-                    <Flower2 size={11} color={C.goldDark} />
-                    <Copy small style={s.unlockedPillText}>
-                      {t('NEW KNOWLEDGE CARD UNLOCKED', 'नया ज्ञान कार्ड मिला')}
-                    </Copy>
-                  </View>
-                  <Copy title style={{ fontSize: 17, marginTop: 4 }}>
-                    {card.title[lang]}
-                  </Copy>
-                </View>
-              </View>
-              <Copy small style={{ color: C.inkSoft }}>
-                {card.body[lang]}
-              </Copy>
-            </Panel>
-          ) : null;
-        })}
-
         {/* Journey Progress */}
         {session.mode === 'journey' && (
           <Panel emerald style={{ gap: 8 }}>
@@ -312,12 +285,6 @@ export default function Play() {
                 {t('Lesson Completed!', 'पाठ पूरा हुआ!')}
               </Copy>
             </View>
-            <Copy small>
-              {t(
-                `Knowledge cards collected: ${progress!.cards.length}/30`,
-                `ज्ञान कार्ड संग्रह: ${progress!.cards.length}/30`
-              )}
-            </Copy>
             <Button
               primary
               label={t('Continue Journey →', 'ज्ञान यात्रा जारी रखें →')}
@@ -756,30 +723,6 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 10,
-  },
-  unlockedCard: {
-    borderColor: 'rgba(244, 185, 66, 0.6)',
-    backgroundColor: 'rgba(255, 249, 230, 0.98)',
-  },
-  unlockedCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  unlockedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFF2C6',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  unlockedPillText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: C.goldDark,
   },
   missedCard: {
     gap: 6,

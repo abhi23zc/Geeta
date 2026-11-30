@@ -8,6 +8,7 @@ import { C } from '@/constants/ritual-theme';
 import { useLanguage } from '@/i18n/provider';
 import { jaapId, useJaap } from '@/features/jaap/provider';
 import { activeSession, allMantras, selectedMantra } from '@/features/jaap/model';
+import { jaapAudioAssets } from '@/features/jaap/audio-assets';
 import { JaapButton, JaapPage, j } from '@/features/jaap/ui';
 import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
@@ -44,7 +45,7 @@ export default function MantraScreen() {
   return (
     <JaapPage
       title={t('Choose your mantra')}
-      subtitle={t('Keep the words that matter to you close.')}
+      subtitle={t('Tap a mantra to choose it. If it has a recording, you’ll hear it as you count.')}
       helpScreenId="jaap-mantras"
     >
       {/* List of Sacred Mantras in 3D Tactile Cards */}
@@ -87,6 +88,9 @@ export default function MantraScreen() {
                   <TextR style={s.transliterationText}>
                     {m.transliteration}
                   </TextR>
+                )}
+                {!jaapAudioAssets.voices[m.id] && (
+                  <TextR style={j.small}>{t('No voice recording')}</TextR>
                 )}
               </View>
 

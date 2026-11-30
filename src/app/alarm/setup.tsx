@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AlarmSavedModal } from '@/components/alarm-saved-modal';
 import { AlarmTimeWheel } from '@/components/alarm-time-wheel';
 import { shiftAlarmTime } from '@/services/alarm-time-picker';
 import { StorageRecoveryNotice } from '@/components/storage-recovery-notice';
@@ -46,6 +48,8 @@ import { useRitual } from "@/state/ritual-store";
 import { useAlarmMusic } from '@/services/use-alarm-music';
 import { useContent } from "@/state/content-store";
 import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
+
+const ALARM_FIRST_SAVED_KEY = '@geeta/alarm_first_saved_v1';
 
 type ModeKey = "gita" | "shankh" | "pranayama";
 
@@ -261,6 +265,14 @@ function SetupContent() {
   const [saving, setSaving] = useState(false);
   const [readinessMessage, setReadinessMessage] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [savedModal, setSavedModal] = useState<{
+    visible: boolean;
+    isFirstTime: boolean;
+    timeLabel: string;
+    daysLabel: string;
+    toneLabel: string;
+    fullScreenIntentReady: boolean;
+  } | null>(null);
   useScreenTour('alarm-setup', { enabled: !onboardingMode && !initializing });
 
   const backToPractice = useCallback(() => {
@@ -364,8 +376,24 @@ function SetupContent() {
         return;
       }
       setReadinessMessage("");
-      Alert.alert(translate("Alarm scheduled"), `${!result.capabilities.fullScreenIntent ? translate('Full-screen access is off. Use the alarm notification to open or stop it.') + '\n' : ''}${translate('alarmSavedTime', { days: recurrenceLabel, time: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${meridiem}` })}`);
-      replaceAppRoute(navigation, "/");
+      let isFirstTime = false;
+      try {
+        const seen = await AsyncStorage.getItem(ALARM_FIRST_SAVED_KEY);
+        if (seen !== '1') {
+          isFirstTime = true;
+          await AsyncStorage.setItem(ALARM_FIRST_SAVED_KEY, '1');
+        }
+      } catch {
+        isFirstTime = false;
+      }
+      setSavedModal({
+        visible: true,
+        isFirstTime,
+        timeLabel: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${meridiem}`,
+        daysLabel: recurrenceLabel,
+        toneLabel: translateText(selectedMode.title),
+        fullScreenIntentReady: !!result.capabilities.fullScreenIntent,
+      });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : translate("The alarm could not be saved. Please try again."));
     } finally {
@@ -579,6 +607,20 @@ function SetupContent() {
           });
         }
       }} />}
+      {savedModal && (
+        <AlarmSavedModal
+          visible={savedModal.visible}
+          isFirstTime={savedModal.isFirstTime}
+          timeLabel={savedModal.timeLabel}
+          daysLabel={savedModal.daysLabel}
+          toneLabel={savedModal.toneLabel}
+          fullScreenIntentReady={savedModal.fullScreenIntentReady}
+          onClose={() => {
+            setSavedModal(null);
+            replaceAppRoute(navigation, "/");
+          }}
+        />
+      )}
     </Screen>
   );
 }

@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useProgress } from '@/features/progress/provider';
 import { useLanguage } from '@/i18n/provider';
 import {
   Pressable,
+  AppState,
   StyleSheet,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import {
   Flame,
   RotateCcw,
@@ -28,6 +29,9 @@ import Animated, {
 
 import { AruMascot } from '@/components/aru-mascot';
 import { useQuiz } from '@/features/quiz/provider';
+import { startSession } from '@/features/quiz/engine';
+import { useAlarmPresentation } from '@/navigation/alarm-presentation';
+import { getAlarmPresentationState } from '@/services/alarm';
 import { Button, Copy, QuizScreen, useCopy } from '@/features/quiz/ui';
 import { dayKey } from '@/features/progress/model';
 import { C } from '@/constants/ritual-theme';
@@ -89,7 +93,12 @@ function PathwayCard({
 export default function QuizHome() {
   const { progress: daily, today } = useProgress();
   const { t: appCopy, formatNumber } = useLanguage();
-  const { progress } = useQuiz();
+  const { progress, bank, busy, commit } = useQuiz();
+  const { widget } = useLocalSearchParams<{ widget?: string }>();
+  const focused = useIsFocused();
+  const navigation = useNavigation();
+  const alarm = useAlarmPresentation();
+  const handlingWidget = useRef(false);
   const router = useRouter();
   const t = useCopy();
   useScreenTour('quiz-hub', { enabled: !!progress });
@@ -103,9 +112,31 @@ export default function QuizHome() {
     if (!rawActive) return null;
     if (rawActive.phase !== 'results') return rawActive;
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const sessionDay = dayKey(new Date(rawActive.startedAt), timezone);
+    const sessionDay = progress?.history.find(round => round.id === rawActive.id)?.date ??
+      dayKey(new Date(rawActive.startedAt), timezone);
     return sessionDay === today ? rawActive : null;
   })();
+
+  useEffect(() => {
+    if (widget !== '1' || !focused || alarm.active || alarm.loading || AppState.currentState !== 'active' ||
+        !bank || !progress || busy || handlingWidget.current) return;
+    handlingWidget.current = true;
+    router.setParams({ widget: undefined });
+    const open = async () => {
+      try {
+        const ready = effectiveActive || await commit(p => ({
+          ...p,
+          active: startSession(bank, p, { mode: 'quick', count: 5 }),
+        }));
+        const presentation = getAlarmPresentationState();
+        if (ready && !presentation.active && !presentation.loading &&
+            navigation.isFocused() && AppState.currentState === 'active') router.push('/quiz/play');
+      } finally {
+        handlingWidget.current = false;
+      }
+    };
+    void open();
+  }, [widget, focused, alarm.active, alarm.loading, bank, progress, busy, effectiveActive, commit, navigation, router]);
 
   return (
     <QuizScreen
@@ -235,7 +266,7 @@ export default function QuizHome() {
         />
       </TourTarget>
 
-      {/* ── 5. Treasury & Saved Wisdom Cards ─────────────────────────────────── */}
+      {/* ── 5. Saved Wisdom ─────────────────────────────────────────────────── */}
       <View style={[s.sectionTitleRow, { marginTop: 10 }]}>
         <View style={s.sectionDot} />
         <Copy title style={s.sectionHeading}>
@@ -245,29 +276,6 @@ export default function QuizHome() {
 
       <TourTarget id="quizHub.treasury" style={{ gap: 8 }}>
       <View style={s.treasuryRow}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/quiz/collection')}
-          style={({ pressed }) => [
-            s.treasuryCard,
-            { backgroundColor: '#FFFDF5', borderColor: 'rgba(244, 185, 66, 0.45)' },
-            pressed && { opacity: 0.88 },
-          ]}
-        >
-          <View style={[s.treasuryIconCircle, { backgroundColor: '#FFECC2' }]}>
-            <Flower2 size={20} color={C.goldDark} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Copy title style={s.treasuryTitle}>
-              {t('Knowledge Cards', 'ज्ञान कार्ड')}
-            </Copy>
-            <Copy small style={{ color: C.muted }}>
-              {progress?.cards.length ?? 0}/30 {t('unlocked', 'खुले')}
-            </Copy>
-          </View>
-          <ChevronRight size={16} color={C.goldDark} />
-        </Pressable>
-
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/quiz/saved')}

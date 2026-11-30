@@ -1,5 +1,6 @@
 import type { Localized, QuizBank, QuizBankRepository, QuizQuestion, QuizTopic } from './types.ts';
 import { hinglishRows, hinglishTemplates } from './hinglish.ts';
+import { plainQuizTemplate } from './plain-copy.ts';
 
 type Group = { en: string; hi: string; exEn: string; exHi: string; ref: string; rows: string[][] };
 type TopicContent = { ids: string[]; reviewedIds: string[]; groups: Group[] };
@@ -76,27 +77,23 @@ export function compileBank(content: Record<string, TopicContent>): QuizBank {
         id,
         revision: revision(JSON.stringify([row, group.en, group.hi, group.exEn, group.exHi])), topic: topic.id, lesson: `${topic.id}-lesson-${Math.ceil(index / 5)}`,
         difficulty: index <= topic.count * 0.5 ? 'easy' : index <= topic.count * 0.85 ? 'medium' : 'advanced',
-        prompt: { en: fill(group.en, en, answerEn), hi: fill(group.hi, hi, answerHi), hinglish: fill(promptHinglish, roman.subject, roman.answer) }, options, correct: 'answer',
-        explanation: { en: fill(group.exEn, en, answerEn), hi: fill(group.exHi, hi, answerHi), hinglish: fill(explanationHinglish, roman.subject, roman.answer) },
+        prompt: { en: fill(plainQuizTemplate(group.en), en, answerEn), hi: fill(plainQuizTemplate(group.hi), hi, answerHi), hinglish: fill(promptHinglish, roman.subject, roman.answer) }, options, correct: 'answer',
+        explanation: { en: fill(plainQuizTemplate(group.exEn), en, answerEn), hi: fill(plainQuizTemplate(group.exHi), hi, answerHi), hinglish: fill(explanationHinglish, roman.subject, roman.answer) },
         source: { en: fill(group.ref, en, answerEn), hi: `संदर्भ: ${fill(hindiReference(group.ref), hi, answerHi)}`, hinglish: `Source: ${fill(group.ref, roman.subject, roman.answer)}` },
         context: {
-          en: `Traditional accounts and interpretations can vary. This question follows the named source or specified tradition.${reviewed ? '' : ' Editorial review is pending.'}`,
-          hi: `परंपरागत कथाओं और व्याख्याओं में भिन्नता हो सकती है। यह प्रश्न दिए गए स्रोत या बताई गई परंपरा पर आधारित है।${reviewed ? '' : ' संपादकीय समीक्षा बाकी है।'}`,
-          hinglish: `Paramparik kathayein aur interpretations alag ho sakte hain. Yeh question diye gaye source ya parampara par aadharit hai.${reviewed ? '' : ' Editorial review baaki hai.'}`,
+          en: `Stories and their meanings can vary by tradition. This question follows the source or tradition shown here.${reviewed ? '' : ' We still need to check this question.'}`,
+          hi: `अलग परंपराओं में कहानी और उसका मतलब अलग हो सकता है। यह सवाल यहाँ दिए गए स्रोत या परंपरा पर आधारित है।${reviewed ? '' : ' इस सवाल की जाँच बाकी है।'}`,
+          hinglish: `Alag paramparaon mein kahani aur uska matlab alag ho sakta hai. Yeh sawaal yahan diye gaye source ya parampara par hai.${reviewed ? '' : ' Is sawaal ki jaanch baaki hai.'}`,
         }, review: reviewed ? 'reviewed' : 'editorial-pending',
       });
     }
   }
   const lessons = TOPICS.flatMap(topic => Array.from({ length: topic.count / 5 }, (_, i) => ({ id: `${topic.id}-lesson-${i + 1}`, topic: topic.id, number: i + 1, questionIds: questions.filter(q => q.lesson === `${topic.id}-lesson-${i + 1}`).map(q => q.id) })));
-  const cards = TOPICS.flatMap(topic => Array.from({ length: Math.floor(topic.count / 20) }, (_, i) => {
-    const q = questions.filter(q => q.topic === topic.id)[i * 20];
-    return { id: `${topic.id}-card-${i + 1}`, topic: topic.id, milestone: (i + 1) * 4, title: { en: `${topic.title.en} • ${i + 1}`, hi: `${topic.title.hi} • ${i + 1}`, hinglish: `${topic.title.hinglish} • ${i + 1}` }, body: q.explanation };
-  }));
-  return { version: 1, revision: 'culture-600-v1', topics: TOPICS, questions, lessons, cards };
+  return { version: 1, revision: 'culture-600-v1', topics: TOPICS, questions, lessons };
 }
 export function validateBank(bank: QuizBank) {
   const errors: string[] = [], ids = new Set<string>(), prompts = new Set<string>();
-  if (bank.questions.length !== 600 || bank.lessons.length !== 120 || bank.cards.length !== 30) errors.push('Expected 600 questions, 120 lessons and 30 cards.');
+  if (bank.questions.length !== 600 || bank.lessons.length !== 120) errors.push('Expected 600 questions and 120 lessons.');
   for (const t of bank.topics) if (bank.questions.filter(q => q.topic === t.id).length !== t.count) errors.push(`Wrong topic count: ${t.id}`);
   for (const q of bank.questions) {
     if (ids.has(q.id)) errors.push(`Duplicate ID: ${q.id}`); ids.add(q.id);
@@ -113,7 +110,7 @@ export function validateBank(bank: QuizBank) {
   if (assigned.length !== ids.size || new Set(assigned).size !== ids.size) errors.push('Questions must belong to exactly one lesson.');
   for (const l of bank.lessons) if (l.questionIds.length !== 5 || l.questionIds.some(id => !ids.has(id))) errors.push(`Invalid lesson: ${l.id}`);
   if (errors.length) throw new Error(errors.join('\n'));
-  return { questions: bank.questions.length, lessons: bank.lessons.length, cards: bank.cards.length, editorialPending: bank.questions.filter(q => q.review !== 'reviewed').length };
+  return { questions: bank.questions.length, lessons: bank.lessons.length, editorialPending: bank.questions.filter(q => q.review !== 'reviewed').length };
 }
 let cached: QuizBank | null = null;
 export const bundledRepository: QuizBankRepository = {

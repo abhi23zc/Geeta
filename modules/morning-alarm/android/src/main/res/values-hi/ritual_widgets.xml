@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ritual_widget_intentions">आज के संकल्प</string>
+    <string name="ritual_widget_intentions_description">आज के संकल्प देखें। बड़े आकार में अलार्म और श्वास अभ्यास भी खोलें।</string>
+    <string name="ritual_widget_intentions_empty">अभी कोई संकल्प नहीं</string>
+    <string name="ritual_widget_intentions_count">%2$d में से %1$d पूरे</string>
+    <string name="ritual_widget_check_today">आज की योजना देखें</string>
+    <string name="ritual_widget_add_intention">+ संकल्प जोड़ें</string>
+    <string name="ritual_widget_alarm">अगला सुबह का अलार्म</string>
+    <string name="ritual_widget_alarm_description">आरंभ का अगला अलार्म देखें और उसकी सेटिंग खोलें।</string>
+    <string name="ritual_widget_alarm_off">अलार्म बंद है</string>
+    <string name="ritual_widget_alarm_access">अनुमति चाहिए</string>
+    <string name="ritual_widget_alarm_unconfirmed">समय की पुष्टि बाकी है</string>
+    <string name="ritual_widget_alarm_missing_detail">सुबह का अलार्म देखें</string>
+    <string name="ritual_widget_set_alarm">अलार्म लगाएँ ↗</string>
+    <string name="ritual_widget_check_alarm">अलार्म जाँचें ↗</string>
+    <string name="ritual_widget_edit_alarm">अलार्म बदलें ↗</string>
+    <string name="ritual_widget_today">आज</string>
+    <string name="ritual_widget_tomorrow">कल</string>
+    <string name="ritual_widget_tone_flute">पवित्र बाँसुरी</string>
+    <string name="ritual_widget_tone_shankh">शंख और मंत्र</string>
+    <string name="ritual_widget_tone_breath">पहले प्राणायाम</string>
+    <string name="ritual_widget_tone_default">सुबह की साधना</string>
+    <string name="ritual_widget_snoozed">स्नूज़ किया गया</string>
+    <string name="ritual_widget_pause">एक मिनट का विराम</string>
+    <string name="ritual_widget_pause_description">एक मिनट का निर्देशित श्वास अभ्यास शुरू करें।</string>
+    <string name="ritual_widget_pause_detail">सहज श्वास लें · धीरे छोड़ें</string>
+    <string name="ritual_widget_pause_start">श्वास अभ्यास शुरू करें ↗</string>
+    <string name="ritual_widget_pause_short">एक मिनट का विराम ↗</string>
+    <string name="ritual_widget_open">आरंभ खोलें ↗</string>
+</resources>

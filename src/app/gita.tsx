@@ -56,6 +56,7 @@ import { C } from "@/constants/ritual-theme";
 import {
   GitaNarrationSegment,
   GitaWord,
+  type GitaVerse,
   localDateKey,
 } from "@/data/gita-verses";
 import { useProgress } from "@/features/progress/provider";
@@ -78,6 +79,7 @@ import {
   preparePracticeRecording,
   saveTeaching,
 } from "@/services/content-cache";
+import { readWidgetShloka } from "@/services/daily-shloka-widget";
 import {
   canCompleteGita,
   playableNarration,
@@ -598,13 +600,31 @@ function WordMeaningsTray({
 
 // ─── Main Gita Screen ────────────────────────────────────────────────────────
 export default function Gita() {
+  return <GitaReader />;
+}
+
+export function DailyShlokaReader() {
+  const { teaching } = useLocalSearchParams<{ teaching?: string }>();
+  return <GitaReader key={teaching} widgetKey={teaching ?? ""} />;
+}
+
+function GitaReader({ widgetKey }: { widgetKey?: string }) {
   const { t: translate } = useLanguage();
   const progressStore = useGitaProgress();
   const { ready } = progressStore;
   const { ready: contentReady } = useContent();
   const currentDate = useLocalDateKey();
   const [today] = useState(currentDate);
-  if (!ready || !contentReady) {
+  const [widgetPractice, setWidgetPractice] = useState<GitaVerse | null>();
+  useEffect(() => {
+    if (widgetKey === undefined) return;
+    let active = true;
+    void readWidgetShloka(widgetKey).catch(() => null).then(practice => {
+      if (active) setWidgetPractice(practice);
+    });
+    return () => { active = false; };
+  }, [widgetKey]);
+  if (!ready || !contentReady || (widgetKey !== undefined && widgetPractice === undefined)) {
     return (
       <Screen>
         <View style={s.loading}>
@@ -620,16 +640,18 @@ export default function Gita() {
   return (
     <>
       <StorageRecoveryNotice store={progressStore} />
-      <GitaContent key={today} today={today} />
+      <GitaContent key={today} today={today} widgetPractice={widgetPractice} />
     </>
   );
 }
 
-function GitaContent({ today }: { today: string }) {
+function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?: GitaVerse | null }) {
   const { t: translate, text: translateText } = useLanguage();
   const navigation = useNavigation("/");
   const alarmPresentation = useAlarmPresentation();
-  const { entry } = useLocalSearchParams<{ entry?: "alarm" | "manual" }>();
+  const fromWidget = widgetPractice !== undefined;
+  const { entry: requestedEntry } = useLocalSearchParams<{ entry?: "alarm" | "manual" }>();
+  const entry = fromWidget ? undefined : requestedEntry;
   const rewardOccurrence = useRef(getRewardOccurrence());
   const [sessionId] = useState(() =>
     entry === "alarm" ? getAlarmPresentationState().sessionId : null,
@@ -651,6 +673,7 @@ function GitaContent({ today }: { today: string }) {
   // Freeze this session's revision while the publisher or cache refreshes.
   const [verse] = useState(() => {
     const selected = restored?.verse ?? content.practice;
+    if (fromWidget) return { ...(widgetPractice ?? content.practice), narration: undefined };
     return playableNarration(selected.narration)
       ? selected
       : { ...selected, narration: undefined };
@@ -671,16 +694,16 @@ function GitaContent({ today }: { today: string }) {
   const progressStore = useGitaProgress();
 
   const [viewTab, setViewTab] = useState<"shloka" | "meaning" | "padartha">(
-    "shloka",
+    fromWidget ? "meaning" : "shloka",
   );
   const [selectedWord, setSelectedWord] = useState<GitaWord | null>(null);
   const [blessingMessage, setBlessingMessage] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [sessionComplete, setSessionComplete] = useState(
-    restored?.complete ??
-      (entry !== "alarm" && progressStore.completedDates.has(today)),
+    !fromWidget && (restored?.complete ??
+      (entry !== "alarm" && progressStore.completedDates.has(today))),
   );
-  useScreenTour("gita", { enabled: entry !== "alarm" && !sessionComplete });
+  useScreenTour("gita", { enabled: !fromWidget && entry !== "alarm" && !sessionComplete });
   const [readingAvailable, setReadingAvailable] = useState(
     !narration || !!restored?.readingAvailable,
   );
@@ -729,7 +752,7 @@ function GitaContent({ today }: { today: string }) {
       });
   }, [legacyCompleted]);
   const autoStartAttempted = useRef(false);
-  const manualTabSelection = useRef(false);
+  const manualTabSelection = useRef(fromWidget);
   const blessingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusedRef = useRef(false);
   useEffect(() => {
@@ -786,6 +809,7 @@ function GitaContent({ today }: { today: string }) {
   const diagnostics = useRef(0);
   const [timingsRejected, setTimingsRejected] = useState(false);
   useEffect(() => {
+    if (fromWidget) return;
     // Native property getters stop working once Expo releases the shared object.
     // Keep diagnostics independent of the player during blur/unmount cleanup.
     const playerId = player.id;
@@ -869,7 +893,7 @@ function GitaContent({ today }: { today: string }) {
         // Expo may have already released the native player during reload/unmount.
       }
     };
-  }, [player, restored, sessionId, verse, persist]);
+  }, [fromWidget, player, restored, sessionId, verse, persist]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (sessionId && focusedRef.current && AppState.currentState === "active")
@@ -886,8 +910,8 @@ function GitaContent({ today }: { today: string }) {
   }, [persist, sessionId]);
 
   useEffect(() => {
-    if (focused) void setAlarmRitualScreenAwake(!sessionComplete);
-  }, [focused, sessionComplete]);
+    if (focused && !fromWidget) void setAlarmRitualScreenAwake(!sessionComplete);
+  }, [focused, fromWidget, sessionComplete]);
 
   const cuesValid = validPracticeCues(narration, playback.durationMs, verse);
   const synchronized = cuesValid && !timingsRejected;
@@ -936,6 +960,7 @@ function GitaContent({ today }: { today: string }) {
 
   const completePractice = useCallback(async () => {
     if (
+      fromWidget ||
       sessionComplete ||
       completingReward.current ||
       !focusedRef.current ||
@@ -987,6 +1012,7 @@ function GitaContent({ today }: { today: string }) {
   }, [
     breathingSkipped,
     entry,
+    fromWidget,
     pause,
     persist,
     progressStore,
@@ -1023,12 +1049,13 @@ function GitaContent({ today }: { today: string }) {
   }, [navigation, pause, persist, sessionComplete, translate]);
 
   useEffect(() => {
+    if (fromWidget) return;
     serializedAudioMode({
       playsInSilentMode: true,
       interruptionMode: "doNotMix",
       shouldPlayInBackground: false,
     }).catch(() => undefined);
-  }, []);
+  }, [fromWidget]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1201,7 +1228,7 @@ function GitaContent({ today }: { today: string }) {
       ) : null}
 
       {/* ─── 1. Sacred Header with Diya Streak Altar ────────────────────────── */}
-      {fallback ? (
+      {fallback && !fromWidget ? (
         <TextR>
           {translate("Offline practice — today’s download is unavailable.")}
         </TextR>
@@ -1284,7 +1311,7 @@ function GitaContent({ today }: { today: string }) {
             <Share2 size={isSmall ? 14 : 16} color={C.ink} />
           </TactileRoundButton>
 
-          {entry !== "alarm" && !alarmPresentation.active && (
+          {!fromWidget && entry !== "alarm" && !alarmPresentation.active && (
             <TourHelpButton screenId="gita" size={headerBtnSize} />
           )}
         </View>
@@ -1327,7 +1354,7 @@ function GitaContent({ today }: { today: string }) {
             />
           </TourTarget>
 
-          {!narration ? (
+          {!fromWidget && !narration ? (
             <View style={s.textOnlyNotice}>
               <Flower2 size={16} color={C.saffron} />
               <View style={s.textOnlyCopy}>
@@ -1397,7 +1424,7 @@ function GitaContent({ today }: { today: string }) {
               </View>
             </>
           ) : null}
-          {readingAvailable ? (
+          {!fromWidget && readingAvailable ? (
             <View>
               <TextR>
                 {translateText(
@@ -1630,7 +1657,7 @@ function GitaContent({ today }: { today: string }) {
             </View>
           </TourTarget>
 
-          <TourTarget id="gita.complete">
+          {!fromWidget && <TourTarget id="gita.complete">
             <Pressable
               accessibilityHint={translate(
                 "Finish the narration or confirm offline reading.",
@@ -1694,7 +1721,7 @@ function GitaContent({ today }: { today: string }) {
               )}{" "}
             </TextR>
             </Pressable>
-          </TourTarget>
+          </TourTarget>}
         </Animated.View>
       ) : (
         /* ─── 5. Completed Contemplation & Daily Morning Sankalpa Altar ───── */
