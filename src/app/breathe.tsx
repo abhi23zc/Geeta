@@ -37,6 +37,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { AruMascot } from "@/components/aru-mascot";
 import { Screen, TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
+import { posthog } from "@/config/posthog";
 import { OnboardingButton } from "@/features/onboarding/button";
 import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 import { replaceAppRoute } from "@/navigation/route-actions";
@@ -443,12 +444,16 @@ export default function Breathe() {
     } catch {}
 
     completeBreathing();
+    posthog?.capture('breathing_completed', {
+      entry_point: entry ?? 'manual',
+      round_count: TOTAL_ROUNDS,
+    });
 
     celebrateScale.value = withSequence(
       withTiming(1.15, { duration: 400, easing: Easing.out(Easing.ease) }),
       withTiming(1, { duration: 300, easing: Easing.inOut(Easing.ease) }),
     );
-  }, [complete, completeBreathing, celebrateScale]);
+  }, [complete, completeBreathing, celebrateScale, entry]);
 
   // Animated circle dash offset
   const animatedCircleProps = useAnimatedProps(() => {

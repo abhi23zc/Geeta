@@ -26,6 +26,7 @@ import {
 } from 'lucide-react-native';
 
 import { AruMascot } from '@/components/aru-mascot';
+import { posthog } from '@/config/posthog';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import {
   bestKey,
@@ -148,6 +149,12 @@ export default function Play() {
     if (!selected) return;
     const success = await commit(p => submitAnswer(p, selected));
     if (success) {
+      posthog?.capture('quiz_answer_submitted', {
+        is_correct: selected === q?.correct,
+        question_difficulty: q?.difficulty ?? 'unknown',
+        question_index: session?.index + 1,
+        quiz_mode: session?.mode,
+      });
       AccessibilityInfo.announceForAccessibility(
         selected === q?.correct
           ? t('Correct. Explanation follows.', 'सही उत्तर। आगे व्याख्या है।')
@@ -562,7 +569,17 @@ export default function Play() {
               }
               style={{ flex: 1.4 }}
               onPress={() => {
-                if (bank) void commit(p => continueSession(p, bank));
+                if (!bank) return;
+                const completesRound = session.index + 1 === session.questions.length;
+                void commit(p => continueSession(p, bank)).then(success => {
+                  if (success && completesRound) {
+                    posthog?.capture('quiz_completed', {
+                      correct_answer_count: scoreSession(session),
+                      question_count: session.questions.length,
+                      quiz_mode: session.mode,
+                    });
+                  }
+                });
               }}
             />
           </View>

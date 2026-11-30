@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
+import { posthog } from '@/config/posthog';
 import { useLanguage } from '@/i18n/provider';
 import { alarmGuideManufacturer } from '@/services/alarm-device';
 import { isNativeAlarmAvailable } from '@/services/alarm';
@@ -53,7 +54,13 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
   const finish = () => {
     if (blocked || !controller.eligible()) return;
     if (onFinish) onFinish();
-    else void update(value => ({ ...value, completed: true, replaying: false, permissionPageId: undefined }));
+    else void update(value => ({ ...value, completed: true, replaying: false, permissionPageId: undefined }))
+      .then(completed => {
+        if (completed) {
+          posthog?.capture('onboarding_completed', { onboarding_path: 'alarm_permissions' });
+          posthog?.logger.info('onboarding_completed', { onboarding_path: 'alarm_permissions' });
+        }
+      });
   };
   useEffect(() => {
     if (!autoAdvance || blocked || !ready || !status || !controller.eligible() || lastAutomaticId.current === id) return;

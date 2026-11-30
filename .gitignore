@@ -64,3 +64,4 @@ ui-debug.log
 # The tracked documentation tree is `docs/`; macOS also has a local duplicate
 # `DOCS/` tree. Keep that local duplicate out of Git and EAS build archives.
 /DOCS/
+.env
