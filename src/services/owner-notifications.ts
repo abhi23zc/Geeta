@@ -7,13 +7,29 @@ import { Platform } from 'react-native';
 import { OWNER_CHANNEL, OWNER_SILENT_CHANNEL, validFcmToken, type Registration, type OwnerPayload, type Engagement } from '../../shared/notifications';
 
 const KEY = 'geeta:owner-notifications-v1';
-type State = { enabled: boolean; code: string | null; pending: Registration | null; opens: OwnerPayload[]; handled: string[]; token: string | null; destination: OwnerPayload['destination'] | null };
-const initial = (): State => ({ enabled: true, code: null, pending: null, opens: [], handled: [], token: null, destination: null });
+type OwnerDestination = { id: string; destination: OwnerPayload['destination'] };
+type State = {
+  enabled: boolean;
+  code: string | null;
+  pending: Registration | null;
+  preferenceVersion: number;
+  acknowledgedPreferenceVersion: number;
+  opens: OwnerPayload[];
+  handled: string[];
+  token: string | null;
+  destination: OwnerPayload['destination'] | null;
+  destinations: OwnerDestination[];
+};
+const initial = (): State => ({
+  enabled: true, code: null, pending: null, preferenceVersion: 0,
+  acknowledgedPreferenceVersion: 0, opens: [], handled: [], token: null,
+  destination: null, destinations: [],
+});
 let current: State = initial(), hydrated = false;
 let storageTail: Promise<unknown> = Promise.resolve(), flight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 let error: string | null = null;
-export function ownerStatus() { return { enabled: hydrated && current.enabled, code: current.code, pending: !!current.pending || current.opens.length > 0, error }; }
+export function ownerStatus() { return { enabled: hydrated && current.enabled, code: current.code, pending: current.preferenceVersion !== current.acknowledgedPreferenceVersion, error }; }
 export function ownerPresentationEnabled() { return hydrated && current.enabled; }
 export function onOwnerStatus(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 const notify = () => listeners.forEach(f => f());
@@ -25,11 +41,14 @@ async function mutate(update: (s: State) => State) {
 }
 export async function hydrateOwnerNotifications() { await mutate(s => s); }
 export async function setOwnerEnabled(enabled: boolean) {
-  // Apply foreground opt-out before any disk/network work; the durable write completes before UI confirms it.
-  const prior = current.enabled; current = { ...current, enabled }; notify();
-  try { await mutate(s => ({ ...s, enabled, pending: s.pending ? { ...s.pending, enabled } : null })); }
-  catch (e) { current = { ...current, enabled: prior }; notify(); throw e; }
+  await mutate(s => ({
+    ...s,
+    enabled,
+    preferenceVersion: s.preferenceVersion + 1,
+    pending: s.pending ? { ...s.pending, enabled } : null,
+  }));
 }
+
 async function api(path: string, body: unknown) {
   const base = process.env.EXPO_PUBLIC_NOTIFICATION_API_URL;
   if (!base?.startsWith('https://') && !(__DEV__ && base?.startsWith('http://'))) throw new Error('Owner announcements need an API URL');
@@ -83,8 +102,14 @@ export function flushOwnerUpdates(): Promise<void> {
     await hydrateOwnerNotifications();
     // Snapshot identity lets a newer engagement/preference update stay queued during an in-flight request.
     for (let n = 0; n < 3; n++) { const pending = current.pending; if (!pending) break;
+      const version = current.preferenceVersion;
       const result = await api('register', pending);
-      await mutate(s => ({ ...s, code: result.code, pending: s.pending === pending ? null : s.pending }));
+      await mutate(s => ({
+        ...s,
+        code: result.code,
+        pending: s.pending === pending ? null : s.pending,
+        acknowledgedPreferenceVersion: s.preferenceVersion === version ? version : s.acknowledgedPreferenceVersion,
+      }));
     }
     for (const event of [...current.opens]) { try { await api('open', event); } catch (e) { if ((e as {status?:number}).status !== 400) throw e; } await mutate(s => ({ ...s, opens: s.opens.filter(x => x.campaignId !== event.campaignId || x.deliveryId !== event.deliveryId) })); }
     error = null; notify();
@@ -92,8 +117,20 @@ export function flushOwnerUpdates(): Promise<void> {
   return flight;
 }
 export async function handleOwnerOpening(payload: OwnerPayload) {
-  await mutate(s => queueOwnerOpening(s, payload));
+  await mutate(s => {
+    const next = queueOwnerOpening(s, payload);
+    if (next === s) return s;
+    const { campaignId, deliveryId, destination } = payload;
+    return { ...next, destination: s.destination, destinations: [...s.destinations, { id: campaignId + '/' + deliveryId, destination }] };
+  });
   void flushOwnerUpdates();
 }
-export async function takeOwnerDestination(expected: State['destination']) { let destination: State['destination'] = null; await mutate(s => { destination = s.destination; return s.destination === expected ? { ...s, destination: null } : s; }); return destination; }
-export function peekOwnerDestination() { return current.destination; }
+export function peekOwnerDestination(): OwnerDestination | undefined {
+  if (current.destination) return { id: 'legacy', destination: current.destination };
+  return current.destinations[0];
+}
+export async function takeOwnerDestination(id: string) {
+  await mutate(s => id === 'legacy'
+    ? { ...s, destination: null }
+    : { ...s, destinations: s.destinations.filter(item => item.id !== id) });
+}

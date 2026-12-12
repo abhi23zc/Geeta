@@ -1,12 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  BackHandler,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react-native';
@@ -228,9 +221,7 @@ export function ScreenTourOverlay({ scope = 'root' }: { scope?: 'root' | 'player
       style={[StyleSheet.absoluteFill, s.overlayRoot]}
     >
       {/* Dimmed Scrim with Rounded SVG Cutout */}
-      <Animated.View
-        entering={FadeIn.duration(180)}
-        exiting={FadeOut.duration(150)}
+      <View
         style={StyleSheet.absoluteFill}
         pointerEvents="box-none"
       >
@@ -263,9 +254,8 @@ export function ScreenTourOverlay({ scope = 'root' }: { scope?: 'root' | 'player
         />
 
         {/* Floating Aru Coach Tooltip Card */}
-        <Animated.View
+        <View
           key={visibleTour.screenId}
-          entering={FadeIn.duration(200)}
           onLayout={(e) => {
             const h = Math.round(e.nativeEvent.layout.height);
             if (h > 80 && Math.abs(h - cardHeight) > 4) setCardHeight(h);
@@ -301,6 +291,7 @@ export function ScreenTourOverlay({ scope = 'root' }: { scope?: 'root' | 'player
                     size={42}
                     glow={false}
                     interactive={false}
+                    animated={false}
                   />
                 </View>
 
@@ -412,8 +403,8 @@ export function ScreenTourOverlay({ scope = 'root' }: { scope?: 'root' | 'player
               </Pressable>
             </View>
           </View>
-        </Animated.View>
-      </Animated.View>
+        </View>
+      </View>
     </View>
   );
 }

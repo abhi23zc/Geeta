@@ -1,3 +1,4 @@
+import { trackControl } from '@/analytics/events';
 import React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
@@ -77,7 +78,7 @@ export default function Settings() {
                 void commit(p => ({
                   ...p,
                   settings: { ...p.settings, textSize },
-                }));
+                })).then(saved => { if (saved) trackControl('quiz_settings', 'text_size_changed'); });
               }}
             />
           ))}
@@ -112,7 +113,7 @@ export default function Settings() {
             void commit(p => ({
               ...p,
               settings: { ...p.settings, haptics: !p.settings.haptics },
-            }));
+            })).then(saved => { if (saved) trackControl('quiz_settings', 'haptics_changed'); });
           }}
         />
       </Panel>
@@ -168,6 +169,7 @@ export default function Settings() {
               ),
               t('Reset quiz', 'क्विज़ रीसेट करें'),
               () => {
+                trackControl('quiz_settings', 'reset_confirmed');
                 void reset();
               }
             )

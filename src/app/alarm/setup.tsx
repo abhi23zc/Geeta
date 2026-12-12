@@ -15,11 +15,8 @@ import {
   AlarmClockPlus,
   ArrowLeft,
   BellRing,
-  Check,
-  Flame,
-  Leaf,
+  HelpCircle,
   Sun,
-  Wind,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -35,7 +32,7 @@ import {
 
 import { MORNING_RITUAL_LOGO, Screen, TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
-import { posthog } from "@/config/posthog";
+import { track, trackControl } from '@/analytics/events';
 import { pushAppRoute, replaceAppRoute } from "@/navigation/route-actions";
 import {
   openNotificationChannelSettings,
@@ -51,44 +48,7 @@ import { useContent } from "@/state/content-store";
 import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 
 const ALARM_FIRST_SAVED_KEY = '@geeta/alarm_first_saved_v1';
-
-type ModeKey = "gita" | "shankh" | "pranayama";
-
-const modes: {
-  key: ModeKey;
-  title: string;
-  description: string;
-  Icon: typeof Flame;
-  iconColor: string;
-  tone: string;
-}[] = [
-  {
-    key: "gita",
-    title: "Gita Awakening",
-    description: "Morning shloka chant seamlessly blended with bamboo bansuri",
-    Icon: Flame,
-    iconColor: C.saffron,
-    tone: "Raag Bhairav & Sacred Flute",
-  },
-  {
-    key: "shankh",
-    title: "Gentle Shankh & Chants",
-    description:
-      "Vedic resonance, deep conch overtone, and subtle tanpura drone",
-    Icon: BellRing,
-    iconColor: C.goldDark,
-    tone: "Gentle Shankh & Chants",
-  },
-  {
-    key: "pranayama",
-    title: "Pranayama First",
-    description:
-      "Three gentle brass chimes transitioning into guided rhythmic breath",
-    Icon: Wind,
-    iconColor: C.greenDark,
-    tone: "Pranayama First",
-  },
-];
+const DEFAULT_ALARM_TONE = "Raag Bhairav & Sacred Flute";
 
 
 const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -259,9 +219,6 @@ function SetupContent() {
       selected: (draft?.days ?? alarmDays).includes(day.id),
     })),
   );
-  const [mode, setMode] = useState<ModeKey>(
-    modes.find((item) => item.tone === (draft?.tone ?? alarmTone))?.key ?? "gita",
-  );
   const [initializing, setInitializing] = useState(true);
   const [saving, setSaving] = useState(false);
   const [readinessMessage, setReadinessMessage] = useState("");
@@ -312,7 +269,6 @@ function SetupContent() {
     return () => { active = false; subscription.remove(); };
   }, []);
 
-  const selectedMode = modes.find((item) => item.key === mode) ?? modes[0];
   const { refresh: refreshContent } = useContent();
   const upcomingAt = useMemo(() => {
     const now = new Date();
@@ -326,7 +282,7 @@ function SetupContent() {
     // Refresh relative dates along with the existing countdown ticker.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hour, minute, meridiem, days, ticker]);
-  const music = useAlarmMusic(mode, upcomingAt);
+  useAlarmMusic("gita", upcomingAt);
 
   const updateMeridiem = (next: "AM" | "PM") => {
     setPickedTime(time => time % 720 + (next === 'PM' ? 720 : 0));
@@ -347,7 +303,8 @@ function SetupContent() {
       const attempt = commandGeneration.current;
       setSaving(true);
       try {
-        const saved = await onboarding.update(record => ({ ...record, draft: { time, days: selectedDayIds, tone: selectedMode.tone }, step: 'permissions' }));
+        const saved = await onboarding.update(record => ({ ...record, draft: { time, days: selectedDayIds, tone: DEFAULT_ALARM_TONE }, step: 'permissions' }));
+        if (saved) track('onboarding_step_completed', { step: 'alarm_setup' });
         if (saved && attempt === commandGeneration.current && AppState.currentState === 'active' && !getAlarmPresentationState().active) replaceAppRoute(navigation, '/onboarding');
         else setSaveError(translate('Introduction could not be saved. Please retry.'));
       } finally { setSaving(false); }
@@ -356,19 +313,21 @@ function SetupContent() {
     setSaving(true);
     setSaveError("");
     setReadinessMessage("");
+    track('alarm_setup_attempted', { entry_point: 'manual' });
     try {
       const result = await scheduleRecurringAlarm({
         time,
-        tone: selectedMode.tone,
+        tone: DEFAULT_ALARM_TONE,
         days: selectedDayIds,
       });
-      setAlarmTone(selectedMode.tone);
+      setAlarmTone(DEFAULT_ALARM_TONE);
       setAlarmTime(time);
       setAlarmDays(selectedDayIds);
       setAlarmEnabled(true);
       void refreshContent().catch(() => undefined);
       const resultCoreReady = result.scheduled && result.capabilities.notifications && result.capabilities.exactAlarm && result.capabilities.notificationChannelEnabled;
       if (!resultCoreReady) {
+        track('alarm_setup_failed', { entry_point: 'manual', reason_code: result.scheduleStatus === 'failed' || result.scheduleStatus === 'unknown' ? 'schedule_failed' : 'not_ready' });
         if (result.scheduleStatus === 'failed' || result.scheduleStatus === 'unknown') {
           setSaveError(translate('Alarm scheduling could not be confirmed. Open alarm setup and retry.'));
           return;
@@ -377,8 +336,9 @@ function SetupContent() {
         return;
       }
       setReadinessMessage("");
-      posthog?.capture('alarm_configured', {
-        awakening_mode: mode,
+      track('alarm_configured', {
+        entry_point: 'manual',
+        awakening_mode: "gita",
         recurrence_day_count: selectedDayIds.length,
       });
       let isFirstTime = false;
@@ -396,10 +356,11 @@ function SetupContent() {
         isFirstTime,
         timeLabel: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${meridiem}`,
         daysLabel: recurrenceLabel,
-        toneLabel: translateText(selectedMode.title),
+        toneLabel: translateText(DEFAULT_ALARM_TONE),
         fullScreenIntentReady: !!result.capabilities.fullScreenIntent,
       });
     } catch (error) {
+      track('alarm_setup_failed', { entry_point: 'manual', reason_code: 'save_failed' });
       setSaveError(error instanceof Error ? error.message : translate("The alarm could not be saved. Please try again."));
     } finally {
       setSaving(false);
@@ -441,22 +402,6 @@ function SetupContent() {
           </View>
           <TextR style={[s.mainTitle, isSmall && s.mainTitleSmall]}>{translate("Sacred Timing")}</TextR>
         </View>
-        <Pressable
-          accessibilityLabel={translate(onboardingMode ? 'Continue to permissions' : "Save alarm")}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: saving || initializing || pickingTime, busy: saving }}
-          disabled={saving || initializing || pickingTime}
-          onPress={save}
-          style={({ pressed }) => [
-            s.saveChip,
-            (saving || initializing || pickingTime) && s.buttonDisabled,
-            pressed && s.pressed,
-          ]}
-        >
-          <TextR style={[s.saveText, isSmall && s.saveTextSmall]}>
-            {saving ? translate("Saving…") : initializing ? translate("Loading…") : translate(onboardingMode ? 'Continue' : "Save")}
-          </TextR>
-        </Pressable>
       </View>
 
       {onboardingMode && <TextR style={{ paddingHorizontal: 24, paddingBottom: 16, color: C.muted }}>{translate('Alarm preferences are saved as a draft. Your alarm will only be enabled after you confirm scheduling.')}</TextR>}
@@ -549,40 +494,13 @@ function SetupContent() {
       </TourTarget>
 
       {onboardingMode && saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
-      {!onboardingMode && <View style={{ paddingHorizontal: 24, marginBottom: 24, gap: 12 }}>
-        {readinessMessage ? <TextR accessibilityLiveRegion="polite" style={s.readinessWarning}>{translateText(readinessMessage)}</TextR> : null}
-        {saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
-        {readinessMessage === "Alarm notifications are blocked. Enable Morning ritual alarms in Settings." && <OnboardingButton secondary label={translate("Open alarm settings")} onPress={() => { void openNotificationChannelSettings(); }} />}
-        <OnboardingButton secondary label={translate('Alarm help')} disabled={saving} onPress={() => {
-          if (focused && AppState.currentState === 'active' && !getAlarmPresentationState().active) pushAppRoute(navigation, '/alarm/help');
-        }} />
-      </View>}
-      <View style={s.modeHeader}>
-        <View style={s.modeHeaderLeft}>
-          <TextR style={[s.label, isSmall && s.labelSmall]}>{translate("Morning Awakening Mode")}</TextR>
-          <TextR style={[s.caption, isSmall && s.captionSmall]}>{translate("Selected devotional flow upon waking")}</TextR>
+      {!onboardingMode && (readinessMessage || saveError) ? (
+        <View style={{ paddingHorizontal: 24, marginBottom: 16, gap: 12 }}>
+          {readinessMessage ? <TextR accessibilityLiveRegion="polite" style={s.readinessWarning}>{translateText(readinessMessage)}</TextR> : null}
+          {saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
+          {readinessMessage === "Alarm notifications are blocked. Enable Morning ritual alarms in Settings." && <OnboardingButton secondary label={translate("Open alarm settings")} onPress={() => { void openNotificationChannelSettings(); }} />}
         </View>
-        <Leaf size={isSmall ? 20 : 23} color={C.goldDark} />
-      </View>
-
-      <View style={{ paddingHorizontal: 24, marginBottom: 16, gap: 6 }}>
-        {music.status?.title ? <TextR>{music.status.title}</TextR> : null}
-        {music.status?.length ? <TextR>{translate("Day {day} of {count}", { day: music.status.day, count: music.status.length })}</TextR> : null}
-        <TextR>{translate(music.ready ? 'Downloaded alarm music keeps repeating until replaced.' : 'New alarm music is not ready. Your previous music will keep playing.')}</TextR>
-      </View>
-      <TourTarget id="alarm.modes" style={s.modeList}>
-        {modes.map((item) => (
-          <ModeCard
-            key={item.key}
-            active={mode === item.key}
-            item={item}
-            isSmall={isSmall}
-            onPress={() => {
-              setMode(item.key);
-            }}
-          />
-        ))}
-      </TourTarget>
+      ) : null}
 
       <TourTarget id="alarm.save">
         <Pressable
@@ -604,10 +522,28 @@ function SetupContent() {
           </TextR>
         </Pressable>
       </TourTarget>
+      {!onboardingMode && (
+        <View style={{ paddingHorizontal: 24, marginTop: 12 }}>
+          <OnboardingButton
+            secondary
+            label={translate('Alarm help')}
+            icon={<HelpCircle size={18} color={C.ink} strokeWidth={2.2} />}
+            disabled={saving}
+            onPress={() => {
+              if (focused && AppState.currentState === 'active' && !getAlarmPresentationState().active) {
+                trackControl('alarm_setup', 'open_help');
+                pushAppRoute(navigation, '/alarm/help');
+              }
+            }}
+          />
+        </View>
+      )}
       {onboardingMode && <OnboardingButton secondary label={translate('Set up later')} disabled={saving || onboarding.busy} style={{ marginTop: 12 }} onPress={() => {
         if (focused && AppState.currentState === 'active' && !getAlarmPresentationState().active) {
+          trackControl('onboarding', 'set_up_later');
           const attempt = ++commandGeneration.current;
           void onboarding.update(record => ({ ...record, completed: true, replaying: false })).then(saved => {
+            if (saved) track('onboarding_completed', { onboarding_path: 'set_up_later' });
             if (saved && attempt === commandGeneration.current && AppState.currentState === 'active' && !getAlarmPresentationState().active) replaceAppRoute(navigation, '/onboarding');
           });
         }
@@ -627,62 +563,6 @@ function SetupContent() {
         />
       )}
     </Screen>
-  );
-}
-
-function ModeCard({
-  active,
-  item,
-  onPress,
-  isSmall,
-}: {
-  active: boolean;
-  item: (typeof modes)[number];
-  onPress: () => void;
-  isSmall?: boolean;
-}) {
-  const { t: translate, text: translateText } = useLanguage();
-  const Icon = item.Icon;
-
-  return (
-    <Pressable
-      accessibilityLabel={`${translateText(item.title)}. ${translateText(item.description)}`}
-      accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.modeCard,
-        isSmall && s.modeCardSmall,
-        active ? s.modeCardActive : s.modeCardRest,
-        pressed && s.pressed,
-      ]}
-    >
-      <View style={[s.modeIcon, isSmall && s.modeIconSmall, active ? s.modeIconActive : s.modeIconRest]}>
-        <Icon
-          size={isSmall ? 22 : 25}
-          color={active ? C.white : item.iconColor}
-          fill={active && item.key === "gita" ? C.white : "transparent"}
-        />
-      </View>
-      <View style={s.modeBody}>
-        <View style={s.modeTitleLine}>
-          <TextR style={[s.modeTitle, isSmall && s.modeTitleSmall]}>{translateText(item.title)}</TextR>
-          {active && (
-            <View style={s.activePill}>
-              <TextR style={s.activePillText}>{translate("Active")}</TextR>
-            </View>
-          )}
-        </View>
-        <TextR style={[s.modeDescription, isSmall && s.modeDescriptionSmall]}>{translateText(item.description)}</TextR>
-      </View>
-      <View style={[s.radio, active && s.radioActive]}>
-        {active ? (
-          <Check size={16} color={C.white} strokeWidth={3} />
-        ) : (
-          <View style={s.radioDot} />
-        )}
-      </View>
-    </Pressable>
   );
 }
 
@@ -913,33 +793,6 @@ const s = StyleSheet.create({
   mainTitleSmall: {
     fontSize: 22,
     lineHeight: 28,
-  },
-  saveChip: {
-    minWidth: 76,
-    height: 38,
-    paddingHorizontal: 16,
-    borderRadius: 21,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFD8CA",
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.9)",
-    borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(180, 80, 30, 0.3)",
-    borderBottomWidth: 2,
-    shadowColor: C.saffron,
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  saveText: {
-    color: C.ink,
-    fontSize: 16,
-    fontWeight: "800",
-    letterSpacing: 0.3,
-  },
-  saveTextSmall: {
-    fontSize: 14,
   },
   buttonDisabled: { opacity: 0.55 },
   timeCard: {
@@ -1311,13 +1164,13 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    backgroundColor: C.saffron,
+    backgroundColor: C.primary,
     borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderColor: "rgba(255, 255, 255, 0.9)",
     borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(160, 50, 10, 0.4)",
+    borderBottomColor: "rgba(140, 45, 5, 0.45)",
     borderBottomWidth: 3,
-    shadowColor: C.saffron,
+    shadowColor: C.primary,
     shadowOpacity: 0.32,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },

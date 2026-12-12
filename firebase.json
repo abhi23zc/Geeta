@@ -25,6 +25,13 @@
     ],
     "rewrites": [
       {
+        "source": "/account-deletion",
+        "function": {
+          "functionId": "accountDeletion",
+          "region": "asia-south1"
+        }
+      },
+      {
         "source": "/api/app-updates",
         "function": {
           "functionId": "appUpdatesApi",

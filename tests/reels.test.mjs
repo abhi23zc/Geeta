@@ -212,3 +212,10 @@ test("startup cover visibility is observable and duplicate states do not restart
   unsubscribe();
   setStartupOverlayVisible(true);
 });
+
+test('reel analytics accepts only known milestones from the active player', () => {
+  const milestone = { token: 'player_1', type: 'milestone', percentage: 50 };
+  assert.deepEqual(parseReelPlayerEvent(JSON.stringify(milestone), 'player_1'), milestone);
+  assert.equal(parseReelPlayerEvent(JSON.stringify(milestone), 'player_2'), null);
+  assert.equal(parseReelPlayerEvent(JSON.stringify({ ...milestone, percentage: 51 }), 'player_1'), null);
+});

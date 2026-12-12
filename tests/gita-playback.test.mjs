@@ -93,7 +93,7 @@ test('complete text requires exact cue coverage and line alignment; one cue cann
 });
 test('tab changes cannot recreate focus callbacks or status subscriptions; replay never clears completion', () => {
   const screen = readFileSync(new URL('../src/app/gita.tsx', import.meta.url), 'utf8');
-  assert.match(screen, /controller.dispose\(\);[\s\S]*?subscription.remove\(\);[\s\S]*?\}, \[player, restored, sessionId, verse, persist\]\)/);
+  assert.match(screen, /controller.dispose\(\);[\s\S]*?subscription.remove\(\);[\s\S]*?\}, \[fromWidget, player, restored, sessionId, verse, persist\]\)/);
   const replay = screen.slice(screen.indexOf('const playFromStart'), screen.indexOf('const selectTab'));
   assert.doesNotMatch(replay, /setSessionComplete|setReadingAvailable|setReadingConfirmed|setViewTab/);
   assert.match(screen, /sessionComplete\s*\|\|\s*completingReward.current/);

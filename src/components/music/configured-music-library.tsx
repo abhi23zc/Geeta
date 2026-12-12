@@ -1,3 +1,4 @@
+import { track, trackControl } from '@/analytics/events';
 import { AudioSpectrumVisualizer } from "@/components/audio-spectrum-visualizer";
 import {
   DawnMeshBackdrop,
@@ -47,11 +48,17 @@ import {
   type MusicTheme,
 } from "../../../shared/music-presentation";
 import { libraryStyles as S } from "./library-styles";
+import { CategoryGrid, type CategoryGridItem } from "./category-grid";
 import { MusicArtwork } from "./music-artwork";
 import { formatUserFriendlyCatalogError } from "./music-player-error";
 import { Sacred3DTexture } from "./sacred-3d-texture";
 import { SmoothSegmentedTabs } from "./smooth-segmented-tabs";
 import { TactilePressable } from "./tactile-pressable";
+import {
+  ShowMoreTracks,
+  TRACK_PAGE_SIZE,
+  useTrackListPagination,
+} from "./track-list-pagination";
 import { useMusicDestination } from "./use-music-destination";
 import {
   TourHelpButton,
@@ -81,6 +88,7 @@ const time = (ms: number) =>
 type Row =
   | { key: string; type: "section"; section: MusicSection }
   | { key: string; type: "heading"; title: string; subtitle?: string }
+  | { key: string; type: "showMore"; listId: string }
   | {
       key: string;
       type: "track";
@@ -117,6 +125,9 @@ export function ConfiguredMusicLibrary() {
     (tab === "recent" && !config.tabs.showRecent)
       ? "explore"
       : tab;
+  const { limits, showMore } = useTrackListPagination(
+    JSON.stringify([activeTab, selected, query.trim().toLocaleLowerCase()]),
+  );
   const trackMap = useMemo(
     () => new Map(tracks.map((track) => [track.id, track])),
     [tracks],
@@ -133,6 +144,13 @@ export function ConfiguredMusicLibrary() {
     () => new Map(page.media.map((m) => [m.id, m])),
     [page.media],
   );
+  const categoryTrackCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const track of tracks) {
+      counts.set(track.category, (counts.get(track.category) ?? 0) + 1);
+    }
+    return counts;
+  }, [tracks]);
   const filtered = useMemo(() => {
     const source =
       activeTab === "favorites"
@@ -168,6 +186,24 @@ export function ConfiguredMusicLibrary() {
   const rows = useMemo((): Row[] => {
     const copy = (value: Parameters<typeof localized>[0]) =>
       localized(value, language);
+    const trackRows = (
+      listId: string,
+      queue: MusicTrack[],
+      theme?: MusicTheme,
+    ): Row[] => {
+      const limit = limits.get(listId) ?? TRACK_PAGE_SIZE;
+      const visible: Row[] = queue.slice(0, limit).map((track) => ({
+        key: `${listId}-track-${track.id}`,
+        type: "track",
+        track,
+        queue,
+        theme,
+      }));
+      if (queue.length > limit) {
+        visible.push({ key: `${listId}-showMore`, type: "showMore", listId });
+      }
+      return visible;
+    };
     if (!editorial) {
       const title =
         activeTab === "favorites"
@@ -179,12 +215,7 @@ export function ConfiguredMusicLibrary() {
               : copy(categoryMap.get(selected)!.name);
       return [
         { key: "results", type: "heading", title },
-        ...filtered.map((track) => ({
-          key: `result-${track.id}`,
-          type: "track" as const,
-          track,
-          queue: filtered,
-        })),
+        ...trackRows("results", filtered),
       ];
     }
     return config.sections
@@ -205,13 +236,7 @@ export function ConfiguredMusicLibrary() {
               title: copy(section.title),
               subtitle: copy(section.subtitle),
             },
-            ...queue.map((track) => ({
-              key: `${section.id}-${track.id}`,
-              type: "track" as const,
-              track,
-              queue,
-              theme: section.theme,
-            })),
+            ...trackRows(`section-${section.id}`, queue, section.theme),
           ];
         }
         return [{ key: section.id, type: "section", section }];
@@ -226,6 +251,7 @@ export function ConfiguredMusicLibrary() {
     trackMap,
     categoryMap,
     language,
+    limits,
   ]);
   const copy = (value: Parameters<typeof localized>[0]) =>
     localized(value, language);
@@ -527,7 +553,7 @@ export function ConfiguredMusicLibrary() {
               tint(section.theme),
               selected === id && S.categoryPillActive,
             ]}
-            onPress={() => setCategory(id)}
+            onPress={() => { trackControl('music_library', 'select_category'); setCategory(id); }}
           >
             {section.layout === "cards" && (
               <View style={S.playlistImageWrap}>
@@ -625,7 +651,7 @@ export function ConfiguredMusicLibrary() {
             section.layout === "list" ? S.trackCard : S.playlistCard,
             tint(section.theme),
           ]}
-          onPress={() => navigate({ type: "playlist", id })}
+          onPress={() => { track('feature_opened', { feature: 'playlist_detail', entry_point: 'manual' }); navigate({ type: "playlist", id }); }}
         >
           <View
             style={
@@ -681,6 +707,70 @@ export function ConfiguredMusicLibrary() {
       );
     });
     const chips = section.type === "categories" && section.layout === "chips";
+    if (chips) {
+      const gridItems: CategoryGridItem[] = ids.flatMap((id): CategoryGridItem[] => {
+        const cat = categoryMap.get(id);
+        if (!cat) return [];
+        const image = images.get(cat.imageId ?? "");
+        return [
+          {
+            id: cat.id,
+            title: copy(cat.name),
+            count: categoryTrackCounts.get(cat.id) ?? 0,
+            theme: cat.icon ?? cat.theme,
+            imageUri: image?.thumbnail,
+            imageAlt: image ? copy(image.alt) : undefined,
+          },
+        ];
+      });
+      const sectionTitle = copy(section.title).trim();
+      const sectionSubtitle = copy(section.subtitle).trim();
+      return (
+        <TourTarget id="library.categories" style={S.categoriesSection}>
+          <View style={S.categoriesHeaderRow}>
+            <View style={{ flex: 1 }}>
+              {!!sectionTitle && (
+                <TextR serif style={S.sectionHeading}>
+                  {sectionTitle}
+                </TextR>
+              )}
+              {!!sectionSubtitle && (
+                <TextR style={S.playlistSubtitle}>{sectionSubtitle}</TextR>
+              )}
+            </View>
+            <TactilePressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: selected === "all" }}
+              onPress={() => {
+                trackControl("music_library", "select_category");
+                setCategory("all");
+              }}
+              style={[
+                S.allFilterPill,
+                selected === "all" && S.allFilterPillActive,
+              ]}
+            >
+              <TextR
+                style={[
+                  S.allFilterPillText,
+                  selected === "all" && S.allFilterPillTextActive,
+                ]}
+              >
+                {t("All Sacred")} · {tracks.length}
+              </TextR>
+            </TactilePressable>
+          </View>
+          <CategoryGrid
+            items={gridItems}
+            selectedId={selected}
+            onSelect={(catId) => {
+              trackControl("music_library", "select_category");
+              setCategory(catId);
+            }}
+          />
+        </TourTarget>
+      );
+    }
     return (
       <View
         style={
@@ -696,29 +786,8 @@ export function ConfiguredMusicLibrary() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={chips ? S.categoryScroll : S.playlistScroll}
+            contentContainerStyle={S.playlistScroll}
           >
-            {chips && (
-              <TactilePressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: selected === "all" }}
-                onPress={() => setCategory("all")}
-                style={[
-                  S.categoryPill,
-                  selected === "all" && S.categoryPillActive,
-                ]}
-              >
-                {selected === "all" && <View style={styles.activeDot} />}
-                <TextR
-                  style={[
-                    S.categoryPillText,
-                    selected === "all" && S.categoryPillTextActive,
-                  ]}
-                >
-                  {t("All Sacred")}
-                </TextR>
-              </TactilePressable>
-            )}
             {items}
           </ScrollView>
         )}
@@ -764,6 +833,7 @@ export function ConfiguredMusicLibrary() {
           scrollEventThrottle={16}
           data={rows}
           keyExtractor={(row) => row.key}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             S.listContent,
@@ -884,6 +954,9 @@ export function ConfiguredMusicLibrary() {
             </View>
           }
           renderItem={({ item, index }) => {
+            if (item.type === "showMore") {
+              return <ShowMoreTracks onPress={() => showMore(item.listId)} />;
+            }
             const node =
               item.type === "heading"
                 ? heading(item.title, item.subtitle)

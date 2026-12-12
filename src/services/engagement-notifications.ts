@@ -3,6 +3,9 @@ import type { AppLanguage } from '@/i18n/model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import type { AlarmDayId } from './alarm';
+import type { ReminderPreferences } from './reminder-preferences';
+import { nativeTaskReminders, setNativeTaskReminders } from './native-task-reminders';
 
 export const JAAP_CHANNEL = 'jaap-reminders-v1';
 export const PRACTICE_CHANNEL = 'daily-practice-v1';
@@ -12,25 +15,64 @@ export const TASK_CHANNEL = 'personal-tasks-v2';
 export const PROGRESS_CHANNEL = 'progress-reminders-v1';
 const IDS_KEY = 'geeta:notification-ids-v1';
 const LAST_OPEN_KEY = 'geeta:last-opened-v1';
-const CLEANUP_KEY = 'geeta:notification-cleanup-v1';
+const PREFIX = 'aarambh-reminder:';
+const DAYS: AlarmDayId[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const RETURN_OFFSETS = [3, 6, 9, 12, 16, 21, 28];
 
-export type ReminderTask = { id: string; title: string; timeMinutes?: number; recurrence: 'daily' | 'once'; done: boolean; reminderEnabled?: boolean };
-export type NotificationSnapshot = { practiceCompleted: boolean; quizCompleted: boolean; hasSavedTeaching: boolean; tasks: ReminderTask[]; alarmEnabled: boolean; alarmTime: string; language?: AppLanguage; jaap?: { enabled: boolean; minutes: number; completed: boolean; language: AppLanguage } };
+export type ReminderTask = {
+  id: string;
+  title: string;
+  timeMinutes?: number;
+  recurrence: 'daily' | 'once';
+  done: boolean;
+  reminderEnabled?: boolean;
+  startDate?: string;
+  completedDates?: string[];
+};
+export type NotificationSnapshot = {
+  practiceCompleted: boolean;
+  quizCompleted: boolean;
+  hasSavedTeaching: boolean;
+  tasks: ReminderTask[];
+  alarmEnabled: boolean;
+  alarmTime: string;
+  alarmDays?: readonly AlarmDayId[];
+  language?: AppLanguage;
+  preferences: ReminderPreferences;
+  active: boolean;
+  jaap?: { enabled: boolean; minutes: number; completed: boolean; language: AppLanguage };
+};
 
-let listeners = new Set<() => void>();
-let synchronization: Promise<void> = Promise.resolve();
+const listeners = new Set<() => void>();
 export function notificationScheduleChanged() { listeners.forEach(listener => listener()); }
 export function onNotificationScheduleChanged(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); }
 
-function dateAt(days: number, minutes: number) {
-  const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() + days);
-  date.setMinutes(minutes); return date;
+function dateAt(base: Date, days: number, minutes: number) {
+  const date = new Date(base);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + days);
+  date.setHours(Math.floor(minutes / 60), minutes % 60);
+  return date;
 }
-function inAlarmQuietWindow(date: Date, alarmEnabled: boolean, alarmTime: string) {
-  if (!alarmEnabled) return false;
-  const [hour, minute] = alarmTime.split(':').map(Number);
-  const alarm = new Date(date); alarm.setHours(hour || 0, minute || 0, 0, 0);
-  return date.getTime() >= alarm.getTime() - 60 * 60_000 && date.getTime() <= alarm.getTime() + 90 * 60_000;
+
+function dayKey(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+function dateFromKey(key: string) {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function inAlarmQuietWindow(date: Date, snapshot: NotificationSnapshot) {
+  if (!snapshot.alarmEnabled) return false;
+  const [hour, minute] = snapshot.alarmTime.split(':').map(Number);
+  return [-1, 0, 1].some(offset => {
+    const alarm = dateAt(date, offset, hour * 60 + minute);
+    if (snapshot.alarmDays && !snapshot.alarmDays.includes(DAYS[alarm.getDay()])) return false;
+    const difference = date.getTime() - alarm.getTime();
+    return difference >= -60 * 60_000 && difference <= 90 * 60_000;
+  });
 }
 function notification(title: string, body: string, url: string, channelId: string) {
   const task = channelId === TASK_CHANNEL;
@@ -58,64 +100,155 @@ export async function requestEngagementNotificationPermission() {
   return current.granted || (await Notifications.requestPermissionsAsync()).granted;
 }
 
-async function replace(entries: { date: Date; content: Notifications.NotificationContentInput & { channelId?: string } }[]) {
-  // Earlier development builds could overlap their first sync and leave orphaned
-  // Expo requests. The native morning alarm is not an Expo scheduled request.
-  if ((await AsyncStorage.getItem(CLEANUP_KEY)) !== 'done') {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-    await AsyncStorage.setItem(CLEANUP_KEY, 'done');
+type Entry = { id: string; date: Date; content: ReturnType<typeof notification>; personal: boolean };
+
+function legacyReminder(request: Notifications.NotificationRequest, tracked: Set<string>) {
+  const data = request.content.data;
+  if (data?.kind === 'widget-invitation') return false;
+  if (tracked.has(request.identifier)) return true;
+  const url = data?.url;
+  if (data?.kind === 'task-reminder') return url === '/today';
+  if (data?.kind === 'jaap-reminder') return url === '/jaap';
+  return !!data && Object.keys(data).length === 1 &&
+    (url === '/gita' || url === '/quiz' || url === '/saved' || url === '/');
+}
+
+async function reconcile(entries: Entry[], afterMigration?: () => Promise<void> | undefined) {
+  let legacyIds: string[] = [];
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(IDS_KEY)) ?? '[]');
+    if (Array.isArray(saved)) legacyIds = saved.filter(id => typeof id === 'string');
+  } catch { /* Older untracked reminders can still be identified by their payload. */ }
+  const tracked = new Set(legacyIds);
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const existing = new Map(scheduled.map(request => [request.identifier, request]));
+  const upcoming = entries.filter(entry => entry.date.getTime() > Date.now())
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const desired = Platform.OS === 'ios'
+    ? [...upcoming.filter(entry => entry.personal), ...upcoming.filter(entry => !entry.personal)].slice(0, 60)
+    : upcoming;
+  const desiredIds = new Set(desired.map(entry => entry.id));
+
+  // Finish removing old task requests before starting the native replacements.
+  for (const request of scheduled) {
+    const id = request.identifier;
+    if (id.startsWith(PREFIX) ? !desiredIds.has(id) : legacyReminder(request, tracked)) {
+      await Notifications.cancelScheduledNotificationAsync(id);
+    }
   }
-  const old = JSON.parse((await AsyncStorage.getItem(IDS_KEY)) ?? '[]') as string[];
-  await Promise.all(old.map(id => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined)));
-  const now = Date.now();
-  const ids: string[] = [];
-  const upcoming = entries.filter(e => e.date.getTime() > now).sort((a,b) => a.date.getTime() - b.date.getTime());
-  const bounded = Platform.OS === 'ios' ? upcoming.slice(0, 60) : upcoming;
-  for (const entry of bounded) {
-    if (entry.date.getTime() <= now) continue;
+  if (legacyIds.length) await AsyncStorage.removeItem(IDS_KEY);
+  await afterMigration?.();
+
+  const failures: unknown[] = [];
+  for (const entry of desired) {
+    if (entry.date.getTime() <= Date.now()) continue;
     const { channelId, ...content } = entry.content;
-    ids.push(await Notifications.scheduleNotificationAsync({ content, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: entry.date, channelId } }));
+    const signature = JSON.stringify([entry.date.getTime(), channelId, content.title, content.body, content.sound, content.priority]);
+    if (existing.get(entry.id)?.content.data?.reminderSignature === signature) continue;
+    try {
+      await Notifications.scheduleNotificationAsync({
+        identifier: entry.id,
+        content: { ...content, data: { ...content.data, reminderSignature: signature } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: entry.date, channelId },
+      });
+    } catch (error) { failures.push(error); }
   }
-  await AsyncStorage.setItem(IDS_KEY, JSON.stringify(ids));
+  return failures;
 }
 
-/** Rebuild every ordinary reminder; alarm notifications are never included in this registry. */
+let queued: NotificationSnapshot | undefined;
+let synchronization: Promise<void> | undefined;
+
 export function syncEngagementNotifications(snapshot: NotificationSnapshot) {
-  const next = synchronization.catch(() => undefined).then(() => syncEngagementNotificationsNow(snapshot));
-  synchronization = next;
-  return next;
+  queued = snapshot;
+  return synchronization ??= drain().finally(() => {
+    synchronization = undefined;
+    if (queued) return syncEngagementNotifications(queued);
+  });
 }
 
-async function syncEngagementNotificationsNow(snapshot: NotificationSnapshot) {
-  if (Platform.OS === 'web') return;
-  await AsyncStorage.setItem(LAST_OPEN_KEY, new Date().toISOString());
-  const permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted) return;
-  const language = snapshot.language ?? snapshot.jaap?.language ?? 'en';
-  await configureEngagementNotifications(language);
-  const entries: { date: Date; content: Notifications.NotificationContentInput & { channelId?: string } }[] = [];
-  const t = (key: Parameters<typeof translate>[0]) => translate(key, undefined, language);
-  for (let day = 0; day < 31; day++) {
-    const today = day === 0;
-    if (snapshot.jaap?.enabled && !(today && snapshot.jaap.completed)) {
-      const at = dateAt(day, snapshot.jaap.minutes);
-      if (!inAlarmQuietWindow(at, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: at, content: notification(translate('A moment for your jaap', undefined, snapshot.jaap.language), translate('Your mala is ready whenever you are.', undefined, snapshot.jaap.language), '/jaap', JAAP_CHANNEL) });
-    }
-    const practiceAt = dateAt(day, 8 * 60);
-    const quizAt = dateAt(day, 15 * 60);
-    const streakAt = dateAt(day, 20 * 60 + 45);
-    const completed = today && snapshot.practiceCompleted;
-    if (!completed && !inAlarmQuietWindow(practiceAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: practiceAt, content: notification(t("Today's Gita is ready"), t('Take a moment to read or listen.'), '/gita', PRACTICE_CHANNEL) });
-    if (!(today && snapshot.quizCompleted) && !inAlarmQuietWindow(quizAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: quizAt, content: notification(t("Today's quiz is ready"), t('Try a short quiz when you have time.'), '/quiz', QUIZ_CHANNEL) });
-    if (!completed && !inAlarmQuietWindow(streakAt, snapshot.alarmEnabled, snapshot.alarmTime)) entries.push({ date: streakAt, content: notification(t("Time for today's practice"), t('Come back whenever you are ready.'), '/gita', PROGRESS_CHANNEL) });
-    for (const task of snapshot.tasks) {
-      if (!task.reminderEnabled || task.done || task.timeMinutes === undefined || (task.recurrence === 'once' && day > 0)) continue;
-      const at = dateAt(day, task.timeMinutes);
-      entries.push({ date: at, content: notification(task.title, t("It's time for your task."), '/today', TASK_CHANNEL) });
-    }
-    if (snapshot.hasSavedTeaching && dateAt(day, 18 * 60 + 30).getDay() === 1) entries.push({ date: dateAt(day, 18 * 60 + 30), content: notification(t('Read a saved teaching'), t('A teaching you saved is waiting for you.'), '/saved', PROGRESS_CHANNEL) });
+async function drain() {
+  let failure: unknown;
+  while (queued) {
+    const snapshot = queued;
+    queued = undefined;
+    try { await syncNow(snapshot); failure = undefined; }
+    catch (error) { failure = error; }
   }
-  // These are deliberately pre-scheduled so they still arrive if the app is not opened.
-  for (const days of [3, 6, 9, 12, 16, 21, 28]) entries.push({ date: dateAt(days, 18 * 60 + 30), content: notification(t('Your daily practice'), t('Come back whenever you are ready.'), '/', PROGRESS_CHANNEL) });
-  await replace(entries);
+  if (failure) throw failure;
+}
+
+async function syncNow(snapshot: NotificationSnapshot) {
+  if (Platform.OS === 'web') return;
+  const now = new Date();
+  const today = dayKey(now);
+  const savedActivity = await AsyncStorage.getItem(LAST_OPEN_KEY);
+  const legacyDate = savedActivity?.includes('T') ? new Date(savedActivity) : null;
+  const previousDay = legacyDate && Number.isFinite(legacyDate.getTime()) ? dayKey(legacyDate) : savedActivity;
+  const activeDay = snapshot.active || !previousDay || !/^\d{4}-\d{2}-\d{2}$/.test(previousDay) || previousDay > today
+    ? today : previousDay;
+  if (savedActivity !== activeDay) await AsyncStorage.setItem(LAST_OPEN_KEY, activeDay);
+
+  const permission = await Notifications.getPermissionsAsync();
+  const language = snapshot.language ?? snapshot.jaap?.language ?? 'en';
+  const t = (key: Parameters<typeof translate>[0]) => translate(key, undefined, language);
+  const hasNativeTasks = !!nativeTaskReminders?.setDailyTaskReminders;
+  const dailyTasks = snapshot.tasks.filter(task => task.recurrence === 'daily' && task.reminderEnabled && task.timeMinutes !== undefined);
+  const entries: Entry[] = [];
+  const add = (kind: string, date: Date, content: Entry['content'], personal = false) => {
+    entries.push({ id: PREFIX + kind + ':' + dayKey(date), date, content, personal });
+  };
+  const preferences = snapshot.preferences;
+  await configureEngagementNotifications(language);
+  if (permission.granted) {
+    for (let day = 0; day < 31; day++) {
+      const jaap = snapshot.jaap;
+      if (jaap?.enabled && !(day === 0 && jaap.completed)) {
+        const at = dateAt(now, day, jaap.minutes);
+        if (!inAlarmQuietWindow(at, snapshot)) {
+          add('jaap', at, notification(translate('A moment for your jaap', undefined, jaap.language),
+            translate('Your mala is ready whenever you are.', undefined, jaap.language), '/jaap', JAAP_CHANNEL), true);
+        }
+      }
+      const practiceAt = dateAt(now, day, 8 * 60);
+      const quizAt = dateAt(now, day, 15 * 60);
+      const eveningAt = dateAt(now, day, 20 * 60 + 45);
+      const practiceComplete = day === 0 && snapshot.practiceCompleted;
+      if (preferences.gita && !practiceComplete && !inAlarmQuietWindow(practiceAt, snapshot)) {
+        add('gita', practiceAt, notification(t("Today's Gita is ready"), t('Take a moment to read or listen.'), '/gita', PRACTICE_CHANNEL));
+      }
+      if (preferences.quiz && !(day === 0 && snapshot.quizCompleted) && !inAlarmQuietWindow(quizAt, snapshot)) {
+        add('quiz', quizAt, notification(t("Today's quiz is ready"), t('Try a short quiz when you have time.'), '/quiz', QUIZ_CHANNEL));
+      }
+      if (preferences.evening && !practiceComplete && !inAlarmQuietWindow(eveningAt, snapshot)) {
+        add('evening', eveningAt, notification(t("Time for today's practice"), t('Come back whenever you are ready.'), '/gita', PROGRESS_CHANNEL));
+      }
+      for (const task of snapshot.tasks) {
+        if (!task.reminderEnabled || task.timeMinutes === undefined) continue;
+        if (task.recurrence === 'once' ? day !== 0 || task.done : hasNativeTasks) continue;
+        const at = dateAt(now, day, task.timeMinutes);
+        const key = dayKey(at);
+        if ((task.startDate && key < task.startDate) || task.completedDates?.includes(key) || (day === 0 && task.done)) continue;
+        add('task:' + task.id, at, notification(task.title, t("It's time for your task."), '/today', TASK_CHANNEL), true);
+      }
+      const savedAt = dateAt(now, day, 18 * 60 + 30);
+      if (preferences.saved && snapshot.hasSavedTeaching && savedAt.getDay() === 1) {
+        add('saved', savedAt, notification(t('Read a saved teaching'), t('A teaching you saved is waiting for you.'), '/saved', PROGRESS_CHANNEL));
+      }
+    }
+    if (preferences.returnToPractice) {
+      for (const offset of RETURN_OFFSETS) {
+        add('return', dateAt(dateFromKey(activeDay), offset, 18 * 60 + 30),
+          notification(t('Your daily practice'), t('Come back whenever you are ready.'), '/', PROGRESS_CHANNEL));
+      }
+    }
+  }
+  const failures = await reconcile(entries, hasNativeTasks ? () => {
+    // Keep the native snapshot even while permission is off so task edits remain authoritative.
+    return setNativeTaskReminders(dailyTasks.map(task => ({
+      id: task.id, title: task.title, minutes: task.timeMinutes!, startDate: task.startDate,
+      completedDates: task.completedDates ?? (task.done ? [today] : []),
+    })), t("It's time for your task."));
+  } : undefined);
+  if (failures.length) throw new AggregateError(failures, 'Some reminders could not be scheduled.');
 }

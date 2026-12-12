@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { useEffect, useRef } from 'react';
 import { useProgress } from '@/features/progress/provider';
 import { useLanguage } from '@/i18n/provider';
@@ -124,10 +125,23 @@ export default function QuizHome() {
     router.setParams({ widget: undefined });
     const open = async () => {
       try {
-        const ready = effectiveActive || await commit(p => ({
-          ...p,
-          active: startSession(bank, p, { mode: 'quick', count: 5 }),
-        }));
+        track('feature_opened', { feature: 'quiz', entry_point: 'widget' });
+        let ready = !!effectiveActive;
+        if (!effectiveActive) {
+          const change: { started?: ReturnType<typeof startSession> } = {};
+          ready = await commit(p => {
+            const started = startSession(bank, p, { mode: 'quick', count: 5 });
+            change.started = started;
+            return { ...p, active: started };
+          });
+          const started = change.started;
+          if (ready && started) track('quiz_started', {
+            attempt_id: started.id, entry_point: 'widget',
+            question_count: started.questions.length, quiz_mode: started.mode,
+          });
+        } else if (effectiveActive.phase !== 'results') {
+          track('quiz_round_action', { action: 'resumed', attempt_id: effectiveActive.id, entry_point: 'widget', quiz_mode: effectiveActive.mode });
+        }
         const presentation = getAlarmPresentationState();
         if (ready && !presentation.active && !presentation.loading &&
             navigation.isFocused() && AppState.currentState === 'active') router.push('/quiz/play');
@@ -142,16 +156,8 @@ export default function QuizHome() {
     <QuizScreen
       title={t('Culture Quiz', 'संस्कृति क्विज़')}
       subtitle={t('Vedic Wisdom Arena', 'वैदिक ज्ञान साधना')}
-      showBack={false}
+      showBack
       helpScreenId="quiz-hub"
-      leftElement={
-        <View style={s.streakHeaderPill}>
-          <Flame size={15} color={C.saffron} />
-          <Copy small style={s.streakHeaderText}>
-            {appCopy('streakDays', { count: daily?.current ?? 0 })}
-          </Copy>
-        </View>
-      }
       rightElement={
         <Pressable
           accessibilityRole="button"
@@ -166,19 +172,27 @@ export default function QuizHome() {
       {/* ── 1. Daily Sacred Quest / Active Session Hero Card ───────────────── */}
       <TourTarget id="quizHub.quest" style={s.heroCard}>
         <View style={s.heroLeft}>
-          <View style={s.questChip}>
-            {effectiveActive ? (
-              <Zap size={12} color={C.goldDark} />
-            ) : (
-              <Flower2 size={12} color={C.goldDark} />
-            )}
-            <Copy small style={s.questChipText}>
-              {effectiveActive
-                ? effectiveActive.phase === 'results'
-                  ? t('ROUND COMPLETED', 'क्विज़ पूरी हुई')
-                  : t('IN PROGRESS', 'प्रगति पर है')
-                : t("TODAY'S SACRED QUEST", 'आज का दैनिक अभ्यास')}
-            </Copy>
+          <View style={s.heroChipsRow}>
+            <View style={s.questChip}>
+              {effectiveActive ? (
+                <Zap size={12} color={C.goldDark} />
+              ) : (
+                <Flower2 size={12} color={C.goldDark} />
+              )}
+              <Copy small style={s.questChipText}>
+                {effectiveActive
+                  ? effectiveActive.phase === 'results'
+                    ? t('ROUND COMPLETED', 'क्विज़ पूरी हुई')
+                    : t('IN PROGRESS', 'प्रगति पर है')
+                  : t("TODAY'S SACRED QUEST", 'आज का दैनिक अभ्यास')}
+              </Copy>
+            </View>
+            <View style={s.streakHeaderPill}>
+              <Flame size={13} color={C.saffron} />
+              <Copy small style={s.streakHeaderText}>
+                {appCopy('streakDays', { count: daily?.current ?? 0 })}
+              </Copy>
+            </View>
           </View>
 
           <Copy serif title style={s.heroTitle}>
@@ -206,7 +220,10 @@ export default function QuizHome() {
                     ? t('View results →', 'परिणाम देखें →')
                     : t('Resume quiz now →', 'क्विज़ जारी रखें →')
                 }
-                onPress={() => router.push('/quiz/play')}
+                onPress={() => {
+                  if (effectiveActive.phase !== 'results') track('quiz_round_action', { action: 'resumed', attempt_id: effectiveActive.id, quiz_mode: effectiveActive.mode, entry_point: 'manual' });
+                  router.push('/quiz/play');
+                }}
               />
             ) : (
               <Button
@@ -330,6 +347,12 @@ const s = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(229, 107, 39, 0.3)',
+  },
+  heroChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
   },
   streakHeaderText: {
     fontSize: 12,

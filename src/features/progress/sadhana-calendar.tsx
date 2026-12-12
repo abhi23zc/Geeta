@@ -1,3 +1,4 @@
+import { trackControl } from '@/analytics/events';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -66,7 +67,7 @@ export function SadhanaCalendar({ progress: p, today }: SadhanaCalendarProps) {
             s.monthNavButton3D,
             pressed && { opacity: 0.8 },
           ]}
-          onPress={() => changeMonth(-1)}
+          onPress={() => { trackControl('progress_calendar', 'previous_month'); changeMonth(-1); }}
         >
           <ChevronLeft size={18} color={C.ink} />
         </Pressable>
@@ -92,7 +93,7 @@ export function SadhanaCalendar({ progress: p, today }: SadhanaCalendarProps) {
             month >= today.slice(0, 7) && { opacity: 0.3 },
             pressed && { opacity: 0.8 },
           ]}
-          onPress={() => changeMonth(1)}
+          onPress={() => { trackControl('progress_calendar', 'next_month'); changeMonth(1); }}
         >
           <ChevronRight size={18} color={C.ink} />
         </Pressable>
@@ -139,7 +140,7 @@ export function SadhanaCalendar({ progress: p, today }: SadhanaCalendarProps) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${date}: ${t(status)}`}
-                onPress={() => setInspectedDate(date)}
+                onPress={() => { trackControl('progress_calendar', 'inspect_day'); setInspectedDate(date); }}
                 style={({ pressed }) => [
                   s.dayTile3D,
                   status === 'Complete' && s.dayTileComplete,

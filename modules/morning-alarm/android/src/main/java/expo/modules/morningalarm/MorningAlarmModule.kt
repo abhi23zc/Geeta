@@ -1,7 +1,9 @@
 package expo.modules.morningalarm
 
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
+import android.appwidget.AppWidgetManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -16,14 +18,54 @@ class MorningAlarmModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  private val widgetProviders = mapOf(
+    "shloka" to DailyShlokaWidget::class.java,
+    "jaap" to MyJaapWidget::class.java,
+    "growth" to MyGrowthTreeWidget::class.java,
+    "intentions" to TodayIntentionsWidget::class.java,
+    "alarm" to NextMorningAlarmWidget::class.java,
+    "pause" to OneMinutePauseWidget::class.java,
+    "quiz" to DailyQuizWidget::class.java,
+    "listening" to ContinueListeningWidget::class.java,
+  )
+
   override fun definition() = ModuleDefinition {
     Name("MorningAlarm")
-    Events("alarmTriggered", "alarmStopped", "alarmPresentationChanged", "alarmSnoozeRequested")
+    Events("alarmTriggered", "alarmStopped", "alarmPresentationChanged", "alarmSnoozeRequested", "taskReminderTapped")
+    OnNewIntent { intent ->
+      if (intent.hasExtra(TaskReminders.TAP)) sendEvent("taskReminderTapped", emptyMap<String, Any>())
+    }
+    AsyncFunction("takeTaskReminderTap") {
+      val intent = appContext.currentActivity?.intent
+      val id = intent?.getStringExtra(TaskReminders.TAP)
+      if (id != null) intent.removeExtra(TaskReminders.TAP)
+      id
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("setDailyTaskReminders") { json: String -> TaskReminders.update(context, json) }
     AsyncFunction("setAppLanguage") { language: String -> AlarmStrings.setLanguage(context, language) }.runOnQueue(Queues.MAIN)
     AsyncFunction("setDailyShlokaWindow") { json: String, readStartedAt: Double ->
       DailyShlokaSnapshots.publish(context, json, readStartedAt.toLong())
     }
     AsyncFunction("getDailyShloka") { key: String -> DailyShlokaSnapshots.read(context, key) }
+    AsyncFunction("requestHomeWidget") { kind: String ->
+      val provider = widgetProviders[kind] ?: throw IllegalArgumentException("Unknown widget")
+      val manager = AppWidgetManager.getInstance(context)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || appContext.currentActivity == null || !manager.isRequestPinAppWidgetSupported) false
+      else manager.requestPinAppWidget(ComponentName(context, provider), null, null)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("getHomeWidgets") {
+      val manager = AppWidgetManager.getInstance(context)
+      widgetProviders.filter { (_, provider) -> manager.getAppWidgetIds(ComponentName(context, provider)).isNotEmpty() }.keys.toList()
+    }
+    AsyncFunction("requestDailyShlokaWidget") {
+      val activity = appContext.currentActivity
+      val manager = AppWidgetManager.getInstance(context)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity == null || !manager.isRequestPinAppWidgetSupported) {
+        false
+      } else {
+        manager.requestPinAppWidget(ComponentName(context, DailyShlokaWidget::class.java), null, null)
+      }
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("setPracticeWidgetSnapshot") { kind: String, json: String ->
       PracticeWidgets.publish(context, kind, json)
     }

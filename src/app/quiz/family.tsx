@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { Users, User, Flower2 } from 'lucide-react-native';
@@ -49,13 +50,13 @@ export default function Family() {
           <Button
             label={t('Together • 10 Qs', 'मिलकर • 10 प्रश्न')}
             selected={mode === 'together'}
-            onPress={() => setMode('together')}
+            onPress={() => { track('quiz_option_changed', { option: 'mode', value: 'together' }); setMode('together'); }}
             style={{ flex: 1 }}
           />
           <Button
             label={t('Take Turns • 5 Qs Each', 'बारी-बारी • 5 प्रश्न')}
             selected={mode === 'turns'}
-            onPress={() => setMode('turns')}
+            onPress={() => { track('quiz_option_changed', { option: 'mode', value: 'turns' }); setMode('turns'); }}
             style={{ flex: 1 }}
           />
         </View>
@@ -74,7 +75,7 @@ export default function Family() {
                 key={n}
                 label={t(`${n} Players`, `${n} खिलाड़ी`)}
                 selected={count === n}
-                onPress={() => setCount(n)}
+                onPress={() => { track('quiz_option_changed', { option: 'count', value: n }); setCount(n); }}
                 style={{ flex: 1 }}
               />
             ))}

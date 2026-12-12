@@ -21,11 +21,6 @@ function player() {
       listeners.add(listener);
       return { remove: () => listeners.delete(listener) };
     },
-    end() {
-      this.playing = false;
-      this.currentTime = this.duration;
-      for (const listener of listeners) listener({ didJustFinish: true });
-    },
   };
 }
 
@@ -58,20 +53,40 @@ test('one loop is shared across counts, preserves its position on pause, and rew
   await Promise.resolve();
 });
 
-test('rapid valid counts do not overlap or queue voices while the music continues', async () => {
+test('the next valid count restarts a playing voice while the music continues', async () => {
   const { audio, music, voice, bell, state } = setup();
   audio.update(state);
   audio.captureCount()(107);
+  await Promise.resolve();
+  assert.equal(voice.playing, true);
+  voice.currentTime = 0.2;
+  music.currentTime = 17;
+  voice.calls.length = 0;
   audio.captureCount()(108);
+  assert.equal(voice.playing, false);
+  await Promise.resolve();
+  assert.deepEqual(voice.calls, ['pause', ['seek', 0], 'play']);
+  assert.equal(voice.playing, true);
   assert.equal(music.playing, true);
+  assert.equal(music.currentTime, 17);
+  assert.equal(music.calls.filter(value => value === 'play').length, 1);
   assert.equal(bell.playing, false);
-  assert.equal(voice.calls.filter(value => value === 'play').length, 1);
-  voice.end();
+  audio.suspend();
+});
+
+test('overlapping rewinds only play the latest count', async () => {
+  const { audio, voice, state } = setup();
+  audio.update(state);
+  const completeRewinds = [];
+  voice.seekTo = () => new Promise(resolve => completeRewinds.push(resolve));
+  audio.captureCount()(1);
+  audio.captureCount()(2);
+  completeRewinds[1]();
+  await Promise.resolve();
+  assert.equal(voice.playing, true);
+  completeRewinds[0]();
   await Promise.resolve();
   assert.equal(voice.calls.filter(value => value === 'play').length, 1);
-  audio.captureCount()(109);
-  await Promise.resolve();
-  assert.equal(voice.calls.filter(value => value === 'play').length, 2);
   audio.suspend();
 });
 
@@ -93,14 +108,16 @@ test('a count or a pending rewind cannot play stale voice after mute or a mantra
   assert.ok(!bell.calls.includes('play'));
   block();
   audio.captureCount()(2);
+  await Promise.resolve();
   assert.ok(!voice.calls.includes('play'));
   audio.suspend();
 });
 
-test('a loaded recording replaces the bell on count 108, with a bell fallback for unrecorded mantras', () => {
+test('a loaded recording replaces the bell on count 108, with a bell fallback for unrecorded mantras', async () => {
   const { audio, voice, bell, state } = setup();
   audio.update(state);
   audio.captureCount()(108);
+  await Promise.resolve();
   assert.equal(voice.playing, true);
   assert.equal(bell.playing, false);
   audio.update({ ...state, voiceSource: null });

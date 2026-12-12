@@ -1,6 +1,21 @@
 export const REELS_METADATA_TTL = 30 * 24 * 60 * 60 * 1000;
 export const REELS_LIMIT = 1000;
-export type ReelCategory = { id: string; title: string };
+export type ReelCategoryTitles = {
+  en?: string;
+  hi?: string;
+  hinglish?: string;
+};
+export type ReelCategory = {
+  id: string;
+  title: string;
+  titles?: ReelCategoryTitles;
+};
+export function reelCategoryTitle(
+  category: Pick<ReelCategory, "title" | "titles">,
+  language: "en" | "hi" | "hinglish",
+): string {
+  return category.titles?.[language]?.trim() || category.title;
+}
 export type Reel = {
   id: string;
   videoId: string;
@@ -36,11 +51,51 @@ export const emptyReels = (): ReelsCatalog => ({
   publishedAt: null,
   reels: [],
   categories: [
-    { id: "gita", title: "Gita Teachings" },
-    { id: "krishna", title: "Krishna’s Wisdom" },
-    { id: "sanatan", title: "Sanatan Dharma" },
-    { id: "stories", title: "Spiritual Stories" },
-    { id: "motivation", title: "Motivation" },
+    {
+      id: "gita",
+      title: "Gita Teachings",
+      titles: {
+        en: "Gita Teachings",
+        hi: "गीता उपदेश",
+        hinglish: "Gita Updesh",
+      },
+    },
+    {
+      id: "krishna",
+      title: "Krishna’s Wisdom",
+      titles: {
+        en: "Krishna’s Wisdom",
+        hi: "कृष्ण ज्ञान",
+        hinglish: "Krishna Gyaan",
+      },
+    },
+    {
+      id: "sanatan",
+      title: "Sanatan Dharma",
+      titles: {
+        en: "Sanatan Dharma",
+        hi: "सनातन धर्म",
+        hinglish: "Sanatan Dharma",
+      },
+    },
+    {
+      id: "stories",
+      title: "Spiritual Stories",
+      titles: {
+        en: "Spiritual Stories",
+        hi: "आध्यात्मिक कथाएँ",
+        hinglish: "Adhyatmik Kathayein",
+      },
+    },
+    {
+      id: "motivation",
+      title: "Motivation",
+      titles: {
+        en: "Motivation",
+        hi: "प्रेरणा",
+        hinglish: "Prerna",
+      },
+    },
   ],
 });
 export function youtubeVideoId(input: string): string {
@@ -78,6 +133,18 @@ function id(value: unknown): string {
   if (!/^[\w-]+$/.test(s)) throw Error("Invalid Reels identifier");
   return s;
 }
+function parseCategoryTitles(input: unknown): ReelCategoryTitles | undefined {
+  if (input === undefined || input === null) return undefined;
+  const t = record(input);
+  const out: ReelCategoryTitles = {};
+  for (const lang of ["en", "hi", "hinglish"] as const) {
+    if (t[lang] !== undefined && t[lang] !== null) {
+      const value = text(t[lang], 100, true);
+      if (value) out[lang] = value;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 export function parseReelsCatalog(input: unknown): ReelsCatalog {
   const v = record(input);
   if (
@@ -91,7 +158,10 @@ export function parseReelsCatalog(input: unknown): ReelsCatalog {
     throw Error("Invalid Reels catalog");
   const categories = v.categories.map((item) => {
     const c = record(item);
-    return { id: id(c.id), title: text(c.title, 100) };
+    const titles = parseCategoryTitles(c.titles);
+    return titles
+      ? { id: id(c.id), title: text(c.title, 100), titles }
+      : { id: id(c.id), title: text(c.title, 100) };
   });
   const keys = new Set(categories.map((c) => c.id));
   if (keys.has("all") || keys.has("saved"))

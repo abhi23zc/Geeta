@@ -137,6 +137,7 @@ export async function toggleSavedReel(id: string) {
     .then(() => AsyncStorage.setItem(SAVED, JSON.stringify(saved)));
   try {
     await writer;
+    return { saved: saved.includes(id) };
   } catch {
     emit({ error: "Could not save bookmarks on this device." });
   }

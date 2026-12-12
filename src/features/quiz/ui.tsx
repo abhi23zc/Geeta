@@ -394,9 +394,12 @@ export function QuizScreen({
             accessibilityLabel={t('Back', 'वापस')}
             onPress={handleBack}
             disabled={busy}
-            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.75, transform: [{ scale: 0.94 }] }]}
+            style={({ pressed }) => [
+              styles.backBtn,
+              pressed && styles.backBtnPressed,
+            ]}
           >
-            <ChevronLeft size={22} color={C.ink} />
+            <ChevronLeft size={22} color={C.ink} strokeWidth={2.4} />
           </Pressable>
         ) : leftElement ? (
           <View style={styles.headerLeftWrap}>{leftElement}</View>
@@ -531,16 +534,23 @@ export const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: '#FFFDF9',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(225, 205, 190, 0.8)',
+    borderWidth: 1.5,
+    borderColor: '#F0DCCB',
+    borderTopColor: '#FFFFFF',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#D9B99F',
     shadowColor: '#5C2B0B',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  backBtnPressed: {
+    borderBottomWidth: 1.5,
+    transform: [{ translateY: 1.5 }, { scale: 0.96 }],
   },
   headerTitleWrap: {
     flex: 1,

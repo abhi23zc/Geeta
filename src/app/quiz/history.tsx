@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -90,7 +91,7 @@ export default function QuizHistory() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: filter === value }}
                     accessibilityLabel={t(filterLabels[value])}
-                    onPress={() => setFilter(value)}
+                    onPress={() => { track('quiz_option_changed', { option: 'history_filter', value }); setFilter(value); }}
                     style={[s.filterPill, selected && s.selectedFilterPill]}
                   >
                     <Copy
@@ -120,7 +121,7 @@ export default function QuizHistory() {
               <Button
                 variant="outline"
                 label={t('Show all rounds')}
-                onPress={() => setFilter('all')}
+                onPress={() => { track('quiz_option_changed', { option: 'history_filter', value: 'all' }); setFilter('all'); }}
               />
             ) : (
               <>

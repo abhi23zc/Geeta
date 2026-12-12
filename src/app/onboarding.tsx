@@ -1,8 +1,10 @@
+import { track } from '@/analytics/events';
 import { AruMascot } from "@/components/aru-mascot";
 import { TreeGrowthOnboardingStage } from "@/components/onboarding/tree-growth-stage";
 import { Screen, TextR } from "@/components/ritual-ui";
 import { SacredLotusCoin } from "@/components/sacred-lotus-coin";
 import { C, R } from "@/constants/ritual-theme";
+import { ProgressAccountControls } from "@/features/progress/account-controls";
 import { OnboardingButton } from "@/features/onboarding/button";
 import {
   needsIntroduction,
@@ -119,6 +121,17 @@ export default function OnboardingScreen() {
     };
   }, []);
   const step: OnboardingStep = record?.step ?? "welcome";
+  const introVisible = focused && !!record && needsIntroduction(record) && !alarm.active;
+  const startedIntro = useRef(false);
+  const replaying = record?.replaying ?? false;
+  useEffect(() => {
+    if (!introVisible) return;
+    if (!startedIntro.current) {
+      startedIntro.current = true;
+      track('onboarding_started', { replay: replaying });
+    }
+    track('onboarding_step_viewed', { step });
+  }, [introVisible, replaying, step]);
 
   // Resume older records that stopped on the removed alarm introduction.
   useEffect(() => {
@@ -133,7 +146,9 @@ export default function OnboardingScreen() {
         ...value,
         completed: true,
         replaying: false,
-      }));
+      })).then(saved => {
+        if (saved) track('onboarding_completed', { onboarding_path: 'ready' });
+      });
     }
   }, [step, eligible, update]);
 
@@ -188,7 +203,9 @@ export default function OnboardingScreen() {
       void update((value) => ({
         ...value,
         step: nextIntroductionStep(value.step),
-      }));
+      })).then(saved => {
+        if (saved) track('onboarding_step_completed', { step });
+      });
     }
   };
 
@@ -618,6 +635,7 @@ export default function OnboardingScreen() {
 
         {/* ── 3. Bottom Pinned Action Bar (Full Width & Elevated) ─────── */}
         <View style={s.bottomActionBar}>
+          {step === "welcome" && !blocked && <ProgressAccountControls onboarding />}
           {step === "welcome" && (
             <OnboardingButton
               label={t("Get started")}
@@ -992,6 +1010,7 @@ const s = StyleSheet.create({
     fontWeight: "600",
   },
   bottomActionBar: {
+    gap: 8,
     width: "100%",
     paddingTop: 12,
   },

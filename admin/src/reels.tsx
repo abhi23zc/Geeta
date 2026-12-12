@@ -243,33 +243,69 @@ export function ReelsWorkspace({ user }: { user: User }) {
       <details>
         <summary>Manage categories</summary>
         <fieldset disabled={busy || !ready}>
-          {catalog.categories.map((c) => (
-            <div className="reels-category" key={c.id}>
-              <input
-                aria-label="Category name"
-                value={c.title}
-                onChange={(e) =>
-                  edit({
-                    ...catalog,
-                    categories: catalog.categories.map((v) =>
-                      v.id === c.id ? { ...v, title: e.target.value } : v,
-                    ),
-                  })
-                }
-              />
-              <button
-                disabled={catalog.reels.some((r) => r.categoryId === c.id)}
-                onClick={() =>
-                  edit({
-                    ...catalog,
-                    categories: catalog.categories.filter((v) => v.id !== c.id),
-                  })
-                }
-              >
-                Remove category
-              </button>
-            </div>
-          ))}
+          {catalog.categories.map((c) => {
+            const updateCategory = (
+              patch: Partial<typeof c> & {
+                titles?: { en?: string; hi?: string; hinglish?: string };
+              },
+            ) =>
+              edit({
+                ...catalog,
+                categories: catalog.categories.map((v) =>
+                  v.id === c.id ? { ...v, ...patch } : v,
+                ),
+              });
+            return (
+              <div className="reels-category" key={c.id}>
+                <input
+                  aria-label="Category name (English)"
+                  placeholder="English"
+                  value={c.title}
+                  onChange={(e) =>
+                    updateCategory({
+                      title: e.target.value,
+                      titles: { ...c.titles, en: e.target.value },
+                    })
+                  }
+                />
+                <input
+                  aria-label="Category name (Hindi)"
+                  placeholder="Hindi (हिंदी)"
+                  value={c.titles?.hi ?? ""}
+                  onChange={(e) =>
+                    updateCategory({
+                      titles: { ...c.titles, en: c.title, hi: e.target.value },
+                    })
+                  }
+                />
+                <input
+                  aria-label="Category name (Hinglish)"
+                  placeholder="Hinglish"
+                  value={c.titles?.hinglish ?? ""}
+                  onChange={(e) =>
+                    updateCategory({
+                      titles: {
+                        ...c.titles,
+                        en: c.title,
+                        hinglish: e.target.value,
+                      },
+                    })
+                  }
+                />
+                <button
+                  disabled={catalog.reels.some((r) => r.categoryId === c.id)}
+                  onClick={() =>
+                    edit({
+                      ...catalog,
+                      categories: catalog.categories.filter((v) => v.id !== c.id),
+                    })
+                  }
+                >
+                  Remove category
+                </button>
+              </div>
+            );
+          })}
           <button
             onClick={() => {
               const id = crypto.randomUUID();
@@ -277,7 +313,11 @@ export function ReelsWorkspace({ user }: { user: User }) {
                 ...catalog,
                 categories: [
                   ...catalog.categories,
-                  { id, title: "New category" },
+                  {
+                    id,
+                    title: "New category",
+                    titles: { en: "New category", hi: "", hinglish: "" },
+                  },
                 ],
               });
               if (!category) setCategory(id);

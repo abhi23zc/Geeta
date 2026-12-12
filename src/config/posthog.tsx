@@ -33,7 +33,6 @@ export const posthog = projectToken && host
           console: [],
         },
       },
-      debug: __DEV__,
       preloadFeatureFlags: true,
       logs: {
         serviceName: 'geeta-mobile',
@@ -51,10 +50,7 @@ export function PostHogAppProvider({ children }: PropsWithChildren) {
   return (
     <PostHogProvider
       client={posthog}
-      autocapture={{
-        captureScreens: true,
-        captureTouches: true,
-      }}
+      autocapture={false}
     >
       {children}
     </PostHogProvider>

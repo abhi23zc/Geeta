@@ -6,7 +6,13 @@ import type { GitaVerse } from '@/data/gita-verses';
 const widget = Platform.OS === 'android' ? requireOptionalNativeModule<{
   setDailyShlokaWindow?: (json: string, readStartedAt: number) => Promise<void>;
   getDailyShloka?: (key: string) => Promise<string | null>;
+  requestDailyShlokaWidget?: () => Promise<boolean>;
 }>('MorningAlarm') : null;
+
+export async function requestDailyShlokaWidget(): Promise<boolean> {
+  if (!widget?.requestDailyShlokaWidget) return false;
+  return widget.requestDailyShlokaWidget();
+}
 
 export async function publishDailyShlokaWindow(days: Record<string, GitaVerse>, readStartedAt: number) {
   if (!widget?.setDailyShlokaWindow) return;

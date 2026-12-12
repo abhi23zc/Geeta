@@ -56,6 +56,21 @@ test('notification API authorization and durable delivery lifecycle with fake FC
  await registerInstallation(db,uid,{...reg,token:'fcm-test-token-fresh'});
  const testId=randomUUID();await testCampaign(db,'owner',testId,{...content,audience:{}},[code]);await testCampaign(db,'owner',testId,{...content,audience:{}},[code]);assert.deepEqual((await db.doc(`notificationCampaigns/${testId}`).get()).data().audience,{codes:[code]});
  const stolen=`other-${randomUUID()}`;await registerInstallation(db,stolen,{...reg,token:'fcm-test-token-fresh'});assert.equal((await db.doc(`notificationInstallations/${uid}`).get()).data().tokenValid,false);
+ const batchCodes = await Promise.all(Array.from({ length: 25 }, async (_, index) => {
+   const recipient = `batch-${index}-${randomUUID()}`;
+   return (await registerInstallation(db, recipient, { ...reg, token: `fcm-test-${recipient}` })).code;
+ }));
+ const batchId = randomUUID();
+ await saveCampaign(db, 'owner', batchId, { ...content, audience: { codes: batchCodes } });
+ await commitCampaign(db, 'owner', batchId, 1, false);
+ assert.equal(await runDispatch(db, batchId, provider), true);
+ assert.equal(messages.length, 20);
+ assert.equal(await runDispatch(db, batchId, provider), false);
+ assert.equal(messages.length, 5);
+ const batch = (await db.doc(`notificationCampaigns/${batchId}`).get()).data();
+ assert.equal(batch.state, 'completed');
+ assert.equal(batch.counts.providerAccepted, 25);
+ assert.equal(batch.counts.submitting, 0);
  await setDispatchPause(db,'owner',true);
  await auth.deleteUser(anonymous.localId);
 });

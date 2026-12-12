@@ -46,6 +46,8 @@ export function TreeGrowthOnboardingStage() {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
     try {
+      // Expo Video exposes seeking through this mutable player property.
+      // eslint-disable-next-line react-hooks/immutability
       player.currentTime = 0;
       player.play();
     } catch {}

@@ -1,3 +1,4 @@
+import { createReminderTapQueue, reminderDestination } from '../src/services/owner-opening.ts';
 import test from 'node:test';
 import { queueOwnerOpening, deferOwnerNavigation } from '../src/services/owner-opening.ts';
 import assert from 'node:assert/strict';
@@ -47,4 +48,19 @@ test('FCM payloads unpack SDK JSON data and normalize string version fields',()=
  assert.deepEqual(parseOwnerPayload({...p,version:'1'}),p);
  assert.equal(parseOwnerPayload({body:'{broken json'}),null);
  assert.equal(parseOwnerPayload({body:JSON.stringify({...p,destination:'alarm'})}),null);
+});
+
+
+test('reminder taps queue behind startup and alarm gates and open only once', () => {
+  const queue = createReminderTapQueue();
+  const url = reminderDestination({ kind: 'task-reminder', url: '/today' });
+  assert.equal(url, '/today');
+  assert.equal(queue.enqueue('task-1', url, 'task-1'), true);
+  assert.equal(queue.enqueue('task-1', url, 'task-1'), false);
+  assert.deepEqual(queue.drain(false), []);
+  assert.deepEqual(queue.drain(true), [{ url: '/today', expoId: 'task-1' }]);
+  assert.deepEqual(queue.drain(true), []);
+  assert.equal(reminderDestination({ url: 'https://example.com' }), null);
+  assert.equal(reminderDestination({ url: '/jaap' }), null);
+  assert.equal(reminderDestination({ url: '/widgets', kind: 'widget-invitation' }), '/widgets');
 });

@@ -1,3 +1,5 @@
+import { trackControl } from '@/analytics/events';
+import { useBlockStoreReview } from '@/features/reviews/coordinator';
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
 import { useLanguage } from "@/i18n/provider";
@@ -79,8 +81,10 @@ export function GrowthCelebrationHost() {
             live.current.eligible &&
             next.date === live.current.today &&
             next.profile === live.current.profile
-          )
+          ) {
+            trackControl('progress', 'growth_milestone_shown');
             setEvent(next);
+          }
         })
         .finally(() => {
           claiming.current = false;
@@ -94,6 +98,7 @@ export function GrowthCelebrationHost() {
     return () => clearTimeout(timer);
   }, [eligible, today, event]);
   const router = useRouter();
+  useBlockStoreReview(!!event && eligible);
   if (!event || !eligible) return null;
   return (
     <GrowthCelebration

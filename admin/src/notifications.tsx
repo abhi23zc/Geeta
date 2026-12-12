@@ -12,6 +12,7 @@ function wallTime(n: number, zone: string) { const p = new Intl.DateTimeFormat('
 export function NotificationsWorkspace({ user }: { user: User }) {
   const [form, setForm] = useState(empty), [id, setId] = useState<string>(() => crypto.randomUUID()), [revision, setRevision] = useState<number | undefined>();
   const [codes, setCodes] = useState(''), [tests, setTests] = useState(''), [search, setSearch] = useState(''), [scheduled, setScheduled] = useState(false), [wall, setWall] = useState('');
+  const [deviceStats, setDeviceStats] = useState<Pick<Preview, 'total' | 'eligible' | 'excluded'> | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]), [selected, setSelected] = useState<Campaign | null>(null), [diagnostics, setDiagnostics] = useState<{code:string;state:string;attempts:number;error?:string;nextAttempt:number}[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null), [review, setReview] = useState<{ content: CampaignInput; preview: Preview; scheduled: boolean } | null>(null);
   const [paused, setPaused] = useState(true), [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [dirty, setDirty] = useState(false);
@@ -32,6 +33,15 @@ export function NotificationsWorkspace({ user }: { user: User }) {
     <section><h2>Owner notifications</h2><p className={paused?'notice':'success'}>{paused?'Dispatch is paused. Campaigns and tests will wait until dispatch is enabled.':'Dispatch is enabled.'}</p>
       <button disabled={busy} onClick={()=>void action(async()=>{await api('pause',{paused:!paused});await history();setStatus(paused?'Dispatch enabled':'Dispatch paused');})}>{paused?'Enable dispatch':'Pause all dispatch'}</button>
       <button disabled={busy} onClick={()=>void action(async()=>{await history();if(selected) await load(selected.id);setStatus('History refreshed');})}>Refresh status</button><button disabled={busy} onClick={reset}>New draft</button>
+      <button disabled={busy} onClick={() => void action(async () => {
+        const { total, eligible, excluded } = await api('preview', { audience: {} }) as Preview;
+        setDeviceStats({ total, eligible, excluded });
+        setStatus('Device counts refreshed');
+      })}>Check registered devices</button>
+      {deviceStats && <div>
+        <p>{deviceStats.total} registered installations · {deviceStats.eligible} eligible for a broadcast</p>
+        {Object.entries(deviceStats.excluded).map(([reason, count]) => <p key={reason}>{count} · {reason}</p>)}
+      </div>}
       <p>Scheduled messages have no quiet hours or daily limit. Cancellation stops unsent recipients; submitted messages cannot be recalled.</p>
     </section>
     <fieldset disabled={busy || frozen}>
@@ -64,6 +74,6 @@ export function NotificationsWorkspace({ user }: { user: User }) {
       <button className="primary" disabled={busy||!review.preview.eligible} onClick={()=>void action(async()=>{const saved=await save(review.content);await api(review.scheduled?'schedule':'send',{id:saved.id,revision:saved.revision});setReview(null);await history();await load(saved.id);setStatus(review.scheduled?'Campaign scheduled':'Campaign queued');})}>{review.scheduled?'Schedule reviewed campaign':'Send reviewed campaign'}</button>
     </section>}
     <section><h2>History</h2><div className="notification-table"><table><thead><tr><th>Title</th><th>State</th><th>Send time</th><th>Actions</th></tr></thead><tbody>{campaigns.map(c=><tr key={c.id}><td>{c.test?'[Test] ':''}{c.title}</td><td>{c.state}</td><td>{dateTime(c.sendAt,c.timezone)} ({c.timezone})</td><td><button disabled={busy} onClick={()=>void action(()=>load(c.id))}>Inspect</button>{['draft','scheduled'].includes(c.state)&&<button disabled={busy} onClick={()=>{if(dirty&&!confirm('Discard unsaved notification changes?'))return;void action(()=>load(c.id,true));}}>Edit</button>}{!['completed','cancelled','failed'].includes(c.state)&&<button disabled={busy} onClick={()=>void action(async()=>{await api('cancel',{id:c.id});await history();await load(c.id);setStatus('Cancellation recorded; submitted notifications cannot be recalled');})}>Cancel</button>}</td></tr>)}</tbody></table></div></section>
-    {selected&&<section><h2>Delivery diagnostics · {selected.title}</h2><p>{selected.id} · {selected.state}</p>{selected.failure&&<p>{selected.failure}</p>}<div className="notification-counts">{Object.entries(selected.counts??{}).map(([k,v])=><p key={k}><strong>{k==='accepted'?'Legacy acceptance':k==='providerAccepted'?'FCM accepted':k}</strong>: {v}</p>)}</div><p>Provider acceptance does not confirm display on the device. Unknown submissions are never automatically resent. Detailed delivery and opening records are retained for 90 days.</p>{diagnostics.map((d,i)=><p key={i}>{d.code} · {d.state} · {d.attempts} attempts · {d.error??'Waiting'}{d.state==='pending'&&d.nextAttempt?` · Retry after ${new Date(d.nextAttempt).toLocaleString()}`:''}</p>)}</section>}
+    {selected&&<section><h2>Delivery diagnostics · {selected.title}</h2><p>{selected.id} · {selected.state}</p>{selected.failure&&<p>{selected.failure}</p>}{selected.state === 'completed' && selected.deliveryProvider === 'fcm' && (selected.counts?.providerAccepted ?? 0) === 0 && <p className="notice">Firebase did not confirm acceptance for any device in this campaign.</p>}<div className="notification-counts">{Object.entries(selected.counts??{}).map(([k,v])=><p key={k}><strong>{k==='accepted'?'Legacy acceptance':k==='providerAccepted'?'FCM accepted':k}</strong>: {v}</p>)}</div><p>Provider acceptance does not confirm display on the device. Unknown submissions are never automatically resent. Detailed delivery and opening records are retained for 90 days.</p>{diagnostics.map((d,i)=><p key={i}>{d.code} · {d.state} · {d.attempts} attempts · {d.error??'Waiting'}{d.state==='pending'&&d.nextAttempt?` · Retry after ${new Date(d.nextAttempt).toLocaleString()}`:''}</p>)}</section>}
   </div>;
 }

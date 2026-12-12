@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DailyGoalCard } from '@/features/progress/daily-goal-card';
 import {
   AccessibilityInfo,
@@ -26,7 +26,8 @@ import {
 } from 'lucide-react-native';
 
 import { AruMascot } from '@/components/aru-mascot';
-import { posthog } from '@/config/posthog';
+import { track } from '@/analytics/events';
+import { offerStoreReview } from '@/features/reviews/coordinator';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import {
   bestKey,
@@ -62,6 +63,23 @@ export default function Play() {
   const alarm = useAlarmPresentation();
 
   const session = progress?.active;
+  const visibleResults = useRef<string | null>(null);
+  const [finishedAttempt, setFinishedAttempt] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    visibleResults.current = focused && session?.phase === 'results' ? session.id : null;
+    return () => { visibleResults.current = null; };
+  }, [focused, session]);
+  useEffect(() => {
+    if (!finishedAttempt || session?.id !== finishedAttempt || session.phase !== 'results') return;
+    setFinishedAttempt(null);
+    if (focused) {
+      offerStoreReview({
+        trigger: 'quiz',
+        destination: '/quiz/play',
+        stillRelevant: () => visibleResults.current === finishedAttempt,
+      });
+    }
+  }, [finishedAttempt, focused, session]);
   const q = session?.questions[session.index];
   const lang = progress?.settings.language ?? 'hi';
   useScreenTour('quiz-play', {
@@ -136,24 +154,28 @@ export default function Play() {
 
   const saveQuestion = () => {
     if (q) {
+      const saved = !progress?.saved.includes(q.id);
       void commit(p => ({
         ...p,
         saved: p.saved.includes(q.id)
           ? p.saved.filter(id => id !== q.id)
           : [...p.saved, q.id],
-      }));
+      })).then(committed => {
+        if (committed) track('content_saved', { content_type: 'quiz', content_id: q.id, saved });
+      });
     }
   };
 
   const submit = async () => {
-    if (!selected) return;
+    if (!selected || !session || !q) return;
     const success = await commit(p => submitAnswer(p, selected));
     if (success) {
-      posthog?.capture('quiz_answer_submitted', {
+      track('quiz_answer_submitted', {
         is_correct: selected === q?.correct,
         question_difficulty: q?.difficulty ?? 'unknown',
-        question_index: session?.index + 1,
-        quiz_mode: session?.mode,
+        attempt_id: session.id,
+        question_index: session.index + 1,
+        quiz_mode: session.mode,
       });
       AccessibilityInfo.announceForAccessibility(
         selected === q?.correct
@@ -573,11 +595,15 @@ export default function Play() {
                 const completesRound = session.index + 1 === session.questions.length;
                 void commit(p => continueSession(p, bank)).then(success => {
                   if (success && completesRound) {
-                    posthog?.capture('quiz_completed', {
+                    track('quiz_completed', {
+                      attempt_id: session.id,
                       correct_answer_count: scoreSession(session),
                       question_count: session.questions.length,
                       quiz_mode: session.mode,
                     });
+                    if (navigation.isFocused()) {
+                      setFinishedAttempt(session.id);
+                    }
                   }
                 });
               }}

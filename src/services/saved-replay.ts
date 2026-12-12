@@ -26,6 +26,7 @@ export function createSavedReplay<T extends Recording>(options: {
         options.play(recording);
         release = recording.release;
         recording = null;
+        return true;
       } catch (error) {
         recording?.release();
         if (!disposed && command === generation && options.eligible()) options.error(error);

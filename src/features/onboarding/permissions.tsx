@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { TextR } from '@/components/ritual-ui';
@@ -5,6 +6,7 @@ import { C } from '@/constants/ritual-theme';
 import { posthog } from '@/config/posthog';
 import { useLanguage } from '@/i18n/provider';
 import { alarmGuideManufacturer } from '@/services/alarm-device';
+import { notificationScheduleChanged } from '@/services/engagement-notifications';
 import { isNativeAlarmAvailable } from '@/services/alarm';
 import { useOnboarding } from './provider';
 import { useAlarmReliability } from './alarm-reliability';
@@ -33,6 +35,13 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
   const page = pages.find(item => item.id === id);
   const blocked = (!onFinish && busy) || controller.busy;
   const ready = !!page?.required && !!status && !controller.error && nativePageReady(page.id, status);
+  useEffect(() => {
+    if (!page?.required || !status) return;
+    track('permission_reviewed', { permission: page.id, outcome: ready ? 'ready' : 'not_ready', entry_point: onFinish ? 'manual' : 'onboarding' });
+  }, [onFinish, page?.id, page?.required, ready, !!status]);
+  useEffect(() => {
+    if (page?.id === 'notifications' && ready) notificationScheduleChanged();
+  }, [page?.id, ready]);
   const isLastPage = index === ids.length - 1;
   const hasReviewed = !!reviewedPages[id];
   const move = useCallback(async (destination: string | undefined) => {
@@ -57,7 +66,7 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
     else void update(value => ({ ...value, completed: true, replaying: false, permissionPageId: undefined }))
       .then(completed => {
         if (completed) {
-          posthog?.capture('onboarding_completed', { onboarding_path: 'alarm_permissions' });
+          track('onboarding_completed', { onboarding_path: 'alarm_permissions' });
           posthog?.logger.info('onboarding_completed', { onboarding_path: 'alarm_permissions' });
         }
       });
@@ -99,6 +108,7 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
               onPress={() => {
                 setReviewedPages(prev => ({ ...prev, [id]: true }));
                 setAutoAdvance(true); lastAutomaticId.current = undefined;
+                track('permission_reviewed', { permission: id, outcome: 'requested', entry_point: onFinish ? 'manual' : 'onboarding' });
                 void controller.open(id, !page.required || ready);
               }}
             />

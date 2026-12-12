@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import { Image } from 'expo-image';
 import { localDateKey } from '@/data/gita-verses';
 import { prepareAlarmImage } from '@/services/content-cache';
@@ -187,7 +188,9 @@ export default function Wake() {
       if (!replaceAppRoute(navigation, result.stage === 'gita' ? '/gita' : '/breathe', { entry: "alarm" })) {
         throw new Error(translate("The breathing screen is not ready. Please try again."));
       }
+      track('alarm_wake_action', { action: 'start_day', outcome: 'succeeded' });
     } catch (error) {
+      track('alarm_wake_action', { action: 'start_day', outcome: 'failed' });
       if (!mounted.current) return;
       dismissing.current = false;
       setStarted(false);
@@ -366,8 +369,9 @@ export default function Wake() {
             const id = session.current;
             if (!id || dismissing.current || !navigation.isFocused() || AppState.currentState !== 'active') return;
             dismissing.current = true; cancelHold(); setStarted(true);
-            try { await snoozeAlarm(id); if (mounted.current && navigation.isFocused() && !getAlarmPresentationState().active) replaceAppRoute(navigation, '/'); }
+            try { await snoozeAlarm(id); track('alarm_wake_action', { action: 'snooze', outcome: 'succeeded' }); if (mounted.current && navigation.isFocused() && !getAlarmPresentationState().active) replaceAppRoute(navigation, '/'); }
             catch {
+              track('alarm_wake_action', { action: 'snooze', outcome: 'failed' });
               const latest = getAlarmPresentationState();
               if (mounted.current && navigation.isFocused() && latest.active && latest.sessionId === id) {
                 setStarted(false); Alert.alert(translate('Could not snooze. Please retry.'));

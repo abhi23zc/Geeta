@@ -89,7 +89,7 @@ test('paused player remount never autoplays; an early pause also suppresses a la
   for(const initiallyPlaying of [true,false]){
     let options,plays=0;
     const window={addEventListener(){},ReactNativeWebView:{postMessage(){}}};
-    const context={window,document:{createElement:()=>({}),head:{appendChild(){}}},YT:{Player:function(_,value){options=value;return {playVideo(){plays++;},pauseVideo(){}};}}};
+    const context={window,setInterval(){},document:{createElement:()=>({}),head:{appendChild(){}}},YT:{Player:function(_,value){options=value;return {playVideo(){plays++;},pauseVideo(){}};}}};
     const html=reelPlayerHtml('abcdefghijk','test_token','https://com.zrf.aarambh',initiallyPlaying);
     runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
     context.onYouTubeIframeAPIReady();

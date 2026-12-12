@@ -1,3 +1,5 @@
+import { track } from '@/analytics/events';
+import { analyticsScreen } from '@/analytics/screens';
 import { C, R } from "@/constants/ritual-theme";
 import { TourScrollProvider, useScrollViewTourBridge } from "@/features/screen-tour/scroll-context";
 import { useDecorativeMotion } from "@/hooks/use-motion-environment";
@@ -535,6 +537,7 @@ export function Header({
   showActions = true,
   rightAction,
   containerRef,
+  responsive = false,
 }: {
   eyebrow?: string;
   title?: string;
@@ -544,8 +547,10 @@ export function Header({
   showActions?: boolean;
   rightAction?: ReactNode;
   containerRef?: React.RefObject<View | null>;
+  responsive?: boolean;
 }) {
   const { text: translateText } = useLanguage();
+  const router = useRouter();
   const color = night ? "#F1F3F9" : C.ink;
   const eyebrowColor = night ? "#F4B942" : C.saffron;
 
@@ -554,15 +559,25 @@ export function Header({
       ref={containerRef}
       accessible
       accessibilityRole="header"
-      style={styles.header}
+      style={responsive ? styles.responsiveHeader : styles.header}
     >
-      <View style={styles.brand}>
+      <View style={[styles.brand, responsive && styles.responsiveBrand]}>
         {back ? (
-          <Link href="/" asChild>
-            <Pressable style={styles.backBtn}>
-              <ChevronLeft size={28} color={color} />
-            </Pressable>
-          </Link>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={translateText("Back")}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/");
+            }}
+            style={({ pressed }) => [
+              styles.backBtn,
+              night && styles.backBtnNight,
+              pressed && styles.backBtnPressed,
+            ]}
+          >
+            <ChevronLeft size={22} color={color} strokeWidth={2.4} />
+          </Pressable>
         ) : logo ? (
           logo
         ) : (
@@ -599,7 +614,7 @@ export function Header({
         </View>
       </View>
       {rightAction ? (
-        <View style={styles.headerActions}>{rightAction}</View>
+        <View style={[styles.headerActions, responsive && styles.responsiveHeaderActions]}>{rightAction}</View>
       ) : showActions ? (
         <View style={styles.headerActions}>
           <Pressable
@@ -794,7 +809,11 @@ export function TabBar({ night }: { night?: boolean }) {
               tab={t}
               active={active}
               night={isNight}
-              onPress={() => router.navigate(t.href as any)}
+              onPress={() => {
+                const destination = analyticsScreen(t.href, __DEV__);
+                if (!active && destination) track('feature_opened', { feature: destination, entry_point: 'navigation' });
+                router.navigate(t.href as any);
+              }}
             />
           );
         })}
@@ -879,6 +898,21 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 16,
   },
+  responsiveHeader: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8,
+    marginBottom: 16,
+  },
+  responsiveBrand: {
+    flex: 1,
+    minWidth: 0,
+  },
+  responsiveHeaderActions: {
+    flexShrink: 0,
+  },
   brand: {
     flexDirection: "row",
     alignItems: "center",
@@ -887,8 +921,31 @@ export const styles = StyleSheet.create({
   backBtn: {
     width: 40,
     height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#FFFDF9",
+    borderWidth: 1.5,
+    borderColor: "#F0DCCB",
+    borderTopColor: "#FFFFFF",
+    borderBottomWidth: 3.5,
+    borderBottomColor: "#D9B99F",
+    shadowColor: "#5C2B0B",
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  backBtnNight: {
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderTopColor: "rgba(255, 255, 255, 0.35)",
+    borderBottomColor: "rgba(0, 0, 0, 0.45)",
+    shadowColor: "#000000",
+  },
+  backBtnPressed: {
+    borderBottomWidth: 1.5,
+    transform: [{ translateY: 1.5 }, { scale: 0.96 }],
   },
   diyaContainer: {
     width: 44,

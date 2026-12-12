@@ -7,6 +7,8 @@ export const jaapAudioAssets: {
 } = {
   background: require('../../../assets/jaap/tanpura-loop.mp3'),
   voices: {
+    'shiva': require('../../../assets/jaap/voices/shiva.m4a'),
+    'ganesh': require('../../../assets/jaap/voices/ganesh.m4a'),
     'radha': require('../../../assets/jaap/voices/radha.m4a'),
     'radha-krishna': require('../../../assets/jaap/voices/radha-krishna.m4a'),
     'krishna': require('../../../assets/jaap/voices/krishna.m4a'),

@@ -1,3 +1,4 @@
+import { analyticsAttemptId, track, trackControl } from '@/analytics/events';
 import { subscribeUpdateGate, updateGateVisible } from '@/features/app-updates/visibility';
 import {
   startupOverlaySnapshot,
@@ -16,6 +17,7 @@ import {
 } from "@/features/reels/repository";
 import type { YouTubePlayerHandle } from "@/features/reels/youtube-player";
 import { useLanguage } from "@/i18n/provider";
+import { reelCategoryTitle } from "../../shared/reels";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
 import { useMusicPlayer } from "@/state/music-player-store";
 import * as Haptics from "expo-haptics";
@@ -38,6 +40,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -58,11 +61,16 @@ import Svg, {
   Stop,
   LinearGradient as SvgLinearGradient,
 } from "react-native-svg";
+import { reelsForFeed } from "@/features/reels/checkpoint";
 import {
-  checkpointFor,
-  resolveReelsCheckpoint,
-  type ReelsCheckpoint,
-} from "@/features/reels/checkpoint";
+  feedCheckpoint,
+  moveShuffledFeed,
+  reelAt,
+  reelPagerWindow,
+  refreshShuffledFeed,
+  startShuffledFeed,
+  type ShuffledFeed,
+} from "@/features/reels/shuffled-feed";
 import { ReelShareCard } from "@/features/reels/share-card";
 import { useReelShare } from "@/features/reels/use-reel-share";
 import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
@@ -70,9 +78,9 @@ import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tou
 export default function ReelsScreen() {
   const router = useRouter(),
     insets = useSafeAreaInsets(),
-    { text: t } = useLanguage();
+    { text: t, language } = useLanguage();
 
-  const { catalog, saved, ready, loading, error, checkpoint, checkpointError } =
+  const { catalog, saved, ready, loading, error, checkpointError } =
     useSyncExternalStore(
     subscribeReels,
     reelsSnapshot,
@@ -100,27 +108,30 @@ export default function ReelsScreen() {
   const [focused, setFocused] = useState(false),
     [foreground, setForeground] = useState(AppState.currentState === "active");
   const [moving, setMoving] = useState(false),
-    [selection, setSelection] = useState<ReelsCheckpoint | null>(null),
+    [order, setOrder] = useState<ShuffledFeed | null>(null),
     [attempt, setAttempt] = useState(0);
   const [playback, setPlayback] = useState({ id: "", status: "loading" }),
     [failure, setFailure] = useState("");
   const [showCategories, setShowCategories] = useState(false);
   const [sharePaused, setSharePaused] = useState(false);
 
-  const restored = useRef(false);
+  const feedEntry = useRef(0);
+  const liveOrder = useRef<ShuffledFeed | null>(null);
+  const movingNow = useRef(false);
   const entryActive = useRef(false);
   const livePager = useRef("");
-  const resolved =
-    ready && selection ? resolveReelsCheckpoint(catalog, saved, selection) : null;
-  const reels = resolved?.reels ?? [];
-  const index = resolved?.checkpoint.index ?? 0;
-  const current = reels[index];
-  const category = resolved?.checkpoint.feed ?? "all";
+  const pageWindow = useMemo(() => order && reelPagerWindow(order), [order]);
+  const sequence = pageWindow?.key ?? "";
+  const index = order?.index ?? 0;
+  const current = order && catalog.reels.length ? reelAt(order, index) : undefined;
+  const category = order?.feed ?? "all";
   const savedOnly = category === "saved";
-  const completed = resolved?.checkpoint.completed ?? false;
+  const completed = order?.completed ?? false;
+  const hasNext = !!order && !!reelAt(order, index + 1);
+  const hasCurrent = !!current;
 
   const eligible =
-    focused && foreground && !alarm.active && !moving && !startupCovered && !updateCovered;
+    !!current && focused && foreground && !alarm.active && !moving && !startupCovered && !updateCovered;
   const tour = useScreenTour("reels", {
     enabled: ready && !!current && !showCategories && !startupCovered && !updateCovered,
     night: true,
@@ -128,12 +139,24 @@ export default function ReelsScreen() {
   const videoPaused = sharePaused || tour.active;
   const sharing = useReelShare(`${current?.id}:${current?.videoId}:${category}`, focused && foreground && !alarm.active);
   const { cancel: cancelShare } = sharing;
-  const playbackKey = `${current?.id}_${current?.videoId}_${attempt}`;
+  const playbackKey = `${sequence}:${index}:${current?.videoId}:${attempt}`;
   const status = completed
     ? "ended"
     : videoPaused ? "paused"
     : playback.id === playbackKey ? playback.status : "loading";
   const livePlayback = useRef("");
+  const analyticsPlay = useRef<{ key: string; content_id: string; attempt_id: string; started: boolean; ended: boolean; milestones: Set<number> } | undefined>(undefined);
+  const reelId = current?.id;
+  useEffect(() => {
+    if (!focused || !reelId) return;
+    track('reel_viewed', { content_id: reelId, category });
+  }, [category, focused, reelId]);
+  useEffect(() => () => {
+    const play = analyticsPlay.current;
+    if (!play || play.key !== playbackKey || play.ended || !play.started) return;
+    play.ended = true;
+    track('reel_playback_ended', { content_id: play.content_id, attempt_id: play.attempt_id, outcome: 'left' });
+  }, [focused, playbackKey]);
   useLayoutEffect(() => {
     livePlayback.current = eligible && !completed && !videoPaused ? playbackKey : "";
     return () => {
@@ -141,42 +164,62 @@ export default function ReelsScreen() {
     };
   }, [eligible, completed, playbackKey, videoPaused]);
 
-  useEffect(() => {
-    if (!focused || !ready) return;
-    const next = resolveReelsCheckpoint(
-      catalog, saved, restored.current ? selection : checkpoint,
-    );
-    if (!next) return;
-    if (
-      !restored.current ||
-      JSON.stringify(next.checkpoint) !== JSON.stringify(selection)
-    ) {
-      restored.current = true;
-      setSelection(next.checkpoint);
-      void saveReelsCheckpoint(next.checkpoint);
+  const commit = useCallback((next: ShuffledFeed) => {
+    const previous = liveOrder.current;
+    if (previous === next) return;
+    if (previous && reelPagerWindow(previous).key !== reelPagerWindow(next).key) {
+      // Ignore callbacks from the old native pager after replacing its pages.
+      livePager.current = "";
+      livePlayback.current = "";
+      movingNow.current = false;
+      setMoving(false);
     }
-  }, [focused, ready, catalog, saved, selection, checkpoint]);
+    liveOrder.current = next;
+    setOrder(next);
+    const value = feedCheckpoint(next);
+    const remembered = reelsSnapshot().checkpoint;
+    if (value && (value.feed !== remembered?.feed || value.reelId !== remembered.reelId ||
+      value.videoId !== remembered.videoId || value.index !== remembered.index ||
+      value.completed !== remembered.completed)) {
+      void saveReelsCheckpoint(value);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!focused || !ready) return;
+    const previous = liveOrder.current;
+    const remembered = reelsSnapshot().checkpoint;
+    const { feed, reels } = reelsForFeed(catalog, saved, previous?.feed ?? remembered?.feed ?? "all");
+    if (!reels.length) {
+      livePager.current = "";
+      livePlayback.current = "";
+      movingNow.current = false;
+      setMoving(false);
+      return;
+    }
+    const fallback = previous ? feedCheckpoint(previous) : remembered;
+    commit(previous?.feed === feed
+      ? refreshShuffledFeed(previous, reels)
+      : startShuffledFeed(++feedEntry.current, feed, reels, fallback));
+  }, [focused, ready, catalog, saved, commit]);
 
   const setStatus = (value: string) =>
-    setPlayback({
-      id: `${current?.id}_${current?.videoId}_${attempt}`,
-      status: value,
-    });
+    setPlayback({ id: playbackKey, status: value });
 
-  const sequence = `${category}:${reels.map((r) => `${r.id}:${r.videoId}`).join("|")}`;
   useLayoutEffect(() => {
-    livePager.current = sequence;
+    livePager.current = hasCurrent ? sequence : "";
     return () => {
       livePager.current = "";
     };
-  }, [sequence]);
+  }, [hasCurrent, sequence]);
 
   useFocusEffect(
     useCallback(() => {
       entryActive.current = true;
-      restored.current = false;
+      liveOrder.current = null;
+      movingNow.current = false;
       setPlayback({ id: "", status: "loading" });
-      setSelection(null);
+      setOrder(null);
       setMoving(false);
       setFocused(true);
       adapter.pause();
@@ -215,43 +258,46 @@ export default function ReelsScreen() {
     }
   }, [alarm.active, cancelShare]);
 
-  function select(next: number) {
-    if (next < 0 || next >= reels.length || next === index) return;
+  function select(next: number, rememberBeforeMoving = false) {
+    const active = liveOrder.current;
+    if (!active || !pageWindow || !pager.current || livePager.current !== sequence ||
+        movingNow.current || next === active.index ||
+        !pageWindow.reels[next - pageWindow.start]) return;
     cancelShare();
     livePlayback.current = "";
     player.current?.pause();
+    // Preserve the next reel if the app closes before autoplay navigation settles.
+    const successor = rememberBeforeMoving ? feedCheckpoint(active, next) : null;
+    if (successor) void saveReelsCheckpoint(successor);
+    movingNow.current = true;
     setMoving(true);
-    pager.current?.select(next);
+    pager.current.select(next - pageWindow.start);
   }
 
-  function commit(next: ReelsCheckpoint) {
-    setSelection(next);
-    void saveReelsCheckpoint(next);
-  }
-
-  function filter(next: string, onlySaved: boolean) {
-    const feed = onlySaved ? "saved" : next;
-    const first = catalog.reels.find(r =>
-      feed === "all" || (feed === "saved" ? saved.includes(r.id) : r.categoryId === feed),
-    );
-    const target = first && resolveReelsCheckpoint(
-      catalog, saved, checkpointFor(first, 0, feed),
-    );
-    const fallback = target ?? resolveReelsCheckpoint(catalog, saved, null);
-    if (!fallback || fallback.checkpoint.feed === category) return;
+  function filter(requestedFeed: string) {
+    const { feed, reels } = reelsForFeed(catalog, saved, requestedFeed);
+    if (!reels.length || feed === liveOrder.current?.feed) return;
     cancelShare();
     livePlayback.current = "";
     livePager.current = "";
     player.current?.pause();
-    commit(fallback.checkpoint);
-    setMoving(false);
+    track('reel_category_changed', { category: feed });
+    commit(startShuffledFeed(++feedEntry.current, feed, reels));
   }
 
+  const categoryLabel = useCallback(
+    (item: Parameters<typeof reelCategoryTitle>[0]) =>
+      item.titles?.[language]?.trim() || t(reelCategoryTitle(item, language)),
+    [language, t],
+  );
   const activeCategoryTitle = savedOnly
     ? t("Saved")
     : category === "all"
       ? t("All")
-      : (catalog.categories.find((c) => c.id === category)?.title ?? t("All"));
+      : (() => {
+          const match = catalog.categories.find((c) => c.id === category);
+          return match ? categoryLabel(match) : t("All");
+        })();
 
   const isSaved = current ? saved.includes(current.id) : false;
   const dockHeight = useDockHeight();
@@ -267,14 +313,17 @@ export default function ReelsScreen() {
       <StatusBar style="light" />
       {sharing.request && <ReelShareCard key={sharing.request.token} request={sharing.request}
         onReady={uri => void sharing.ready(sharing.request!.token, uri)}
-        onError={() => sharing.failed(sharing.request!.token)} /> }
+        onError={() => {
+          if (current) track('content_share_failed', { content_type: 'reel', content_id: current.id });
+          sharing.failed(sharing.request!.token);
+        }} /> }
 
-      {!ready || (catalog.reels.length > 0 && !selection) || (loading && !current) ? (
+      {!ready || (catalog.reels.length > 0 && !order) || (loading && !current) ? (
         <View style={s.empty}>
           <ActivityIndicator color="#f8ab6e" size="large" />
           <TextR style={s.dim}>{t("Loading Reels…")}</TextR>
         </View>
-      ) : !current ? (
+      ) : !current || !pageWindow ? (
         <View style={s.empty}>
           <Bookmark size={42} color="#b79073" />
           <TextR style={s.heading}>
@@ -305,8 +354,8 @@ export default function ReelsScreen() {
           <ReelsPager
             ref={pager}
             key={sequence}
-            count={reels.length}
-            initialIndex={index}
+            count={pageWindow.reels.length}
+            initialIndex={index - pageWindow.start}
             onMoving={(value) => {
               if (!entryActive.current || livePager.current !== sequence) return;
               if (value) {
@@ -314,19 +363,21 @@ export default function ReelsScreen() {
                 livePlayback.current = "";
                 player.current?.pause();
               }
+              movingNow.current = value;
               setMoving(value);
             }}
-            onSelect={(next) => {
-              if (!entryActive.current || livePager.current !== sequence || !reels[next]) return;
-              if (next !== index) {
-                livePlayback.current = "";
-                player.current?.pause();
-                commit(checkpointFor(reels[next], next, category));
-              }
+            onSelect={(page) => {
+              const active = liveOrder.current;
+              if (!entryActive.current || livePager.current !== sequence || !active || !pageWindow.reels[page]) return;
+              const next = moveShuffledFeed(active, pageWindow.start + page);
+              if (next === active) return;
+              livePlayback.current = "";
+              player.current?.pause();
+              commit(next);
             }}
             renderPage={(i) => {
-              const reelItem = reels[i];
-              const isActive = i === index;
+              const reelItem = pageWindow.reels[i];
+              const isActive = pageWindow.start + i === index;
               return (
                 <View style={s.pageContainer}>
                   {/* Poster thumbnail always rendered in background */}
@@ -347,20 +398,36 @@ export default function ReelsScreen() {
                   {isActive && eligible && !completed ? (
                     <View style={StyleSheet.absoluteFill}>
                       <ActiveReelPlayer
-                        key={`${current.id}_${current.videoId}_${attempt}`}
+                        key={playbackKey}
                         ref={player}
                         videoId={current.videoId}
                         paused={videoPaused}
                         onEvent={(event) => {
                           if (livePlayback.current !== playbackKey) return;
+                          if (!analyticsPlay.current || analyticsPlay.current.key !== playbackKey || (event.type === 'playing' && analyticsPlay.current.ended)) {
+                            analyticsPlay.current = { key: playbackKey, content_id: current.id, attempt_id: analyticsAttemptId(), started: false, ended: false, milestones: new Set() };
+                          }
+                          const play = analyticsPlay.current;
+                          const eventProperties = { content_id: play.content_id, attempt_id: play.attempt_id };
+                          if (event.type === 'playing' && !play.started) {
+                            play.started = true;
+                            track('reel_played', { ...eventProperties, category });
+                          }
+                          if (event.type === 'milestone' && event.percentage && !play.ended && !play.milestones.has(event.percentage)) {
+                            play.milestones.add(event.percentage);
+                            track('reel_watch_milestone', { ...eventProperties, percentage: event.percentage });
+                          }
+                          if ((event.type === 'ended' || event.type === 'error') && !play.ended) {
+                            play.ended = true;
+                            track('reel_playback_ended', { ...eventProperties, outcome: event.type === 'ended' ? 'completed' : 'failed' });
+                          }
                           if (event.type === "ended") {
                             livePlayback.current = "";
-                            if (index < reels.length - 1) {
-                              // Remember the successor before starting the advance animation.
-                              commit(checkpointFor(reels[index + 1], index + 1, category));
-                              select(index + 1);
+                            if (hasNext) {
+                              select(index + 1, true);
                             } else {
-                              commit(checkpointFor(current, index, category, true));
+                              const active = liveOrder.current;
+                              if (active) commit({ ...active, completed: true });
                               setStatus("ended");
                             }
                           } else if (event.type === "error") {
@@ -550,7 +617,9 @@ export default function ReelsScreen() {
                 void Haptics.impactAsync(
                   Haptics.ImpactFeedbackStyle.Medium,
                 ).catch(() => undefined);
-                void toggleSavedReel(current.id);
+                void toggleSavedReel(current.id).then(result => {
+                  if (result) track('content_saved', { content_type: 'reel', content_id: current.id, saved: result.saved });
+                });
               }}
               style={s.sideAction}
             >
@@ -576,7 +645,7 @@ export default function ReelsScreen() {
               accessibilityLabel={t("Share")}
               disabled={sharing.busy}
               accessibilityState={{ disabled: sharing.busy, busy: sharing.busy }}
-              onPress={() => sharing.start({
+              onPress={() => { track('content_share_requested', { content_type: 'reel', content_id: current.id }); sharing.start({
                 thumbnail: current.youtube.thumbnail,
                 tagline: t("Discover spiritual wisdom on Aarambh."),
                 unavailable: t("Thumbnail unavailable"),
@@ -584,7 +653,7 @@ export default function ReelsScreen() {
                 livePlayback.current = "";
                 player.current?.pause();
                 setSharePaused(true);
-              })}
+              }); }}
               style={s.sideAction}
             >
               <View style={s.sideIconCircle}>
@@ -607,9 +676,14 @@ export default function ReelsScreen() {
                 onPress={() => {
                   setSharePaused(false);
                   if (status === "ended") {
-                    commit(checkpointFor(current, index, category));
-                    setAttempt((v) => v + 1);
-                  } else if (status === "error") setAttempt((v) => v + 1);
+                    const active = liveOrder.current;
+                    if (active) commit({ ...active, completed: false });
+                    trackControl('reels', 'replay');
+                    setAttempt(v => v + 1);
+                  } else if (status === "error") {
+                    trackControl('reels', 'retry_playback');
+                    setAttempt(v => v + 1);
+                  }
                   else player.current?.play();
                 }}
                 style={s.sideAction}
@@ -652,11 +726,11 @@ export default function ReelsScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Next")}
-                disabled={index === reels.length - 1}
+                disabled={!hasNext}
                 onPress={() => select(index + 1)}
                 style={[
                   s.chevronBtn,
-                  index === reels.length - 1 && { opacity: 0.28 },
+                  !hasNext && { opacity: 0.28 },
                 ]}
               >
                 <ChevronDown size={20} color="#fff" />
@@ -734,7 +808,10 @@ export default function ReelsScreen() {
                   {[
                     { id: "all", title: t("All") },
                     { id: "saved", title: t("Saved") },
-                    ...catalog.categories,
+                    ...catalog.categories.map((c) => ({
+                      ...c,
+                      title: categoryLabel(c),
+                    })),
                   ].map((c) => {
                     const active =
                       c.id === "saved"
@@ -757,10 +834,7 @@ export default function ReelsScreen() {
                           void Haptics.impactAsync(
                             Haptics.ImpactFeedbackStyle.Light,
                           ).catch(() => undefined);
-                          filter(
-                            c.id === "saved" ? "all" : c.id,
-                            c.id === "saved",
-                          );
+                          filter(c.id);
                           setShowCategories(false);
                         }}
                         style={[s.categoryCard, active && s.categoryCardActive]}

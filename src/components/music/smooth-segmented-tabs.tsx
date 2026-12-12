@@ -52,13 +52,13 @@ export function SmoothSegmentedTabs<T extends string = string>({
       if (!m) return;
 
       if (animated && motion) {
-        pillX.value = withSpring(m.x, { damping: 20, stiffness: 220, mass: 0.8 });
-        pillWidth.value = withSpring(m.width, { damping: 20, stiffness: 220, mass: 0.8 });
-        pillOpacity.value = withSpring(1, { damping: 20, stiffness: 220 });
+        pillX.set(withSpring(m.x, { damping: 20, stiffness: 220, mass: 0.8 }));
+        pillWidth.set(withSpring(m.width, { damping: 20, stiffness: 220, mass: 0.8 }));
+        pillOpacity.set(withSpring(1, { damping: 20, stiffness: 220 }));
       } else {
-        pillX.value = m.x;
-        pillWidth.value = m.width;
-        pillOpacity.value = 1;
+        pillX.set(m.x);
+        pillWidth.set(m.width);
+        pillOpacity.set(1);
       }
     },
     [motion, pillOpacity, pillWidth, pillX]

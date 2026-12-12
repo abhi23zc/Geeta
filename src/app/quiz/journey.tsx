@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -68,7 +69,7 @@ export default function Journey() {
             return (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setSelectedTopic(item.id)}
+                onPress={() => { track('quiz_option_changed', { option: 'topic', value: item.id }); setSelectedTopic(item.id); }}
                 style={[
                   s.filterChip,
                   isSelected && s.filterChipSelected,

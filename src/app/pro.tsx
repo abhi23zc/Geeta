@@ -1,3 +1,4 @@
+import { trackControl } from '@/analytics/events';
 import { useState } from 'react';
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -57,6 +58,7 @@ function DevelopmentProScreen() {
           <TextR style={styles.title}>{plan.title}</TextR>
           <TextR style={styles.body}>{plan.detail}{plan.package ? ` · ${plan.package.product.priceString}` : ' · Currently unavailable'}</TextR>
           {button(`Choose ${plan.title.toLowerCase()}`, () => {
+            trackControl('pro', 'choose_plan');
             if (plan.package) void finish(() => subscription.purchase(plan.package!));
           }, disabled || !plan.package)}
         </View>)}
@@ -64,7 +66,7 @@ function DevelopmentProScreen() {
       </>}
       {button('Restore purchases', () => { void finish(subscription.restore, true); })}
       {subscription.customerInfo && button('Manage purchases', () => { void finish(subscription.presentCustomerCenter); })}
-      {button('Refresh membership', () => { setNotice(null); void subscription.refresh(); }, subscription.busy)}
+      {button('Refresh membership', () => { setNotice(null); trackControl('pro', 'refresh_membership'); void subscription.refresh(); }, subscription.busy)}
     </View>
   </Screen>;
 }

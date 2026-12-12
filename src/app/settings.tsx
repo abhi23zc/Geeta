@@ -1,0 +1,202 @@
+import { useRouter } from 'expo-router';
+import { Bell, ChevronRight, Globe, MessageSquare, Star, Trash2 } from 'lucide-react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { track } from '@/analytics/events';
+import { Header, Screen, TextR } from '@/components/ritual-ui';
+import { C } from '@/constants/ritual-theme';
+import { AARAMBH_PLAY_STORE_URL } from '@/features/reels/share-model';
+import { ProgressAccountControls } from '@/features/progress/account-controls';
+import { progressProjectId } from '@/services/progress-auth';
+import { useLanguage } from '@/i18n/provider';
+
+function getFeedbackUrl() {
+  try {
+    const value = process.env.EXPO_PUBLIC_FEEDBACK_SURVEY_URL?.trim();
+    if (!value) return null;
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password &&
+      !url.searchParams.has('distinct_id') ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const feedbackUrl = getFeedbackUrl();
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const { t } = useLanguage();
+  const canRate = Platform.OS === 'android';
+
+  const open = async (url: string, feedback: boolean) => {
+    if (!feedback) track('play_store_rating_link_tapped', { entry_point: 'settings' });
+    try {
+      await Linking.openURL(url);
+      if (feedback) track('feedback_opened', { entry_point: 'settings' });
+    } catch {
+      Alert.alert(t(feedback ? 'Could not open feedback. Please try again.' : 'Could not open Google Play. Please try again.'));
+    }
+  };
+
+  return (
+    <Screen contentStyle={styles.screenContent}>
+      <Header title={t('Settings')} back showActions={false} />
+
+      <View style={styles.section}>
+        <View style={styles.card}>
+          <SettingsAction label={t('App language')} Icon={Globe} onPress={() => router.push('/language')} />
+          {Platform.OS !== 'web' && (
+            <>
+              <View style={styles.divider} />
+              <SettingsAction label={t('Notification settings')} Icon={Bell} onPress={() => router.push('/notifications')} />
+            </>
+          )}
+        </View>
+      </View>
+
+      {canRate && (
+        <View style={styles.section}>
+          <TextR accessibilityRole="header" style={styles.heading}>{t('Progress account')}</TextR>
+          <View style={styles.card}>
+            <View style={styles.cardInset}>
+              <ProgressAccountControls />
+            </View>
+            {progressProjectId && (
+              <>
+                <View style={styles.divider} />
+                <SettingsAction
+                  destructive
+                  label={t('Request account deletion')}
+                  Icon={Trash2}
+                  onPress={() => {
+                    void Linking.openURL(`https://${progressProjectId}.web.app/account-deletion`).catch(() => Alert.alert(t('Could not open the account deletion page.')));
+                  }}
+                />
+              </>
+            )}
+          </View>
+        </View>
+      )}
+
+      {(feedbackUrl || canRate) && (
+        <View style={styles.section}>
+          <TextR accessibilityRole="header" style={styles.heading}>{t('Feedback & ratings')}</TextR>
+          <View style={styles.card}>
+            {feedbackUrl && (
+              <SettingsAction
+                label={t('Send feedback')}
+                Icon={MessageSquare}
+                onPress={() => { void open(feedbackUrl, true); }}
+              />
+            )}
+            {feedbackUrl && canRate && <View style={styles.divider} />}
+            {canRate && (
+              <SettingsAction
+                label={t('Rate on Google Play')}
+                Icon={Star}
+                onPress={() => { void open(AARAMBH_PLAY_STORE_URL, false); }}
+              />
+            )}
+          </View>
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+function SettingsAction({ label, Icon, onPress, destructive = false }: {
+  label: string;
+  Icon: typeof Star;
+  onPress: () => void;
+  destructive?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <View style={[styles.iconMedallion, destructive && styles.iconMedallionDestructive]}>
+        <Icon size={19} color={destructive ? '#B93829' : C.primary} strokeWidth={2.1} />
+      </View>
+      <TextR style={[styles.label, destructive && styles.labelDestructive]}>{label}</TextR>
+      <View style={styles.chevronBtn}>
+        <ChevronRight size={16} color={C.primary} strokeWidth={2.3} />
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screenContent: { paddingBottom: 36 },
+  section: { marginHorizontal: 16, marginTop: 22, gap: 10 },
+  heading: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    color: C.saffron,
+    marginLeft: 6,
+  },
+  card: {
+    backgroundColor: '#FFF9F3',
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: '#F3DFCF',
+    borderBottomWidth: 3,
+    borderBottomColor: '#DFBFA8',
+    overflow: 'hidden',
+  },
+  cardInset: {
+    padding: 16,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#F3E5D8',
+    marginHorizontal: 16,
+  },
+  row: {
+    minHeight: 60,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+  },
+  iconMedallion: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FEE6D2',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconMedallionDestructive: {
+    backgroundColor: '#FDE8E5',
+  },
+  label: {
+    flex: 1,
+    fontSize: 15.5,
+    fontWeight: '600',
+    color: C.ink,
+  },
+  labelDestructive: {
+    color: '#9F2F22',
+  },
+  chevronBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFF3E8',
+    borderWidth: 1,
+    borderColor: '#F3D6BE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    backgroundColor: '#FFF2E5',
+  },
+});

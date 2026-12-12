@@ -25,6 +25,7 @@ export const SCREEN_TOUR_IDS = [
   'jaap-mantras',
   'jaap-history',
   'jaap-preferences',
+  'widgets',
 ] as const;
 
 export type ScreenTourId = (typeof SCREEN_TOUR_IDS)[number];
@@ -54,6 +55,7 @@ export const SCREEN_TOUR_VERSIONS: Record<ScreenTourId, number> = {
   'jaap-mantras': 1,
   'jaap-history': 1,
   'jaap-preferences': 1,
+  widgets: 1,
 };
 
 export type ScreenTourRecord = {

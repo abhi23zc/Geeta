@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import { createLocaleFormatters } from './formatters';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,7 +63,7 @@ export function LanguageProvider({ children }: React.PropsWithChildren) {
   const setLanguage = useCallback(async (next: AppLanguage) => {
     if (!hydrated.current) return false;
     pending.current++; setBusy(true);
-    try { await writer.current!(next); if (alive.current) setError(null); return true; }
+    try { const previous = languageRef.current; await writer.current!(next); if (previous !== next) track('language_changed', { language: next }); if (alive.current) setError(null); return true; }
     catch { if (alive.current) setError('Language could not be saved. Please try again.'); return false; }
     finally { pending.current--; if (alive.current) setBusy(pending.current > 0); }
   }, []);

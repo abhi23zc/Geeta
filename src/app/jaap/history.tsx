@@ -1,3 +1,4 @@
+import { trackControl } from '@/analytics/events';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronLeft, ChevronRight, Flame, Trophy } from 'lucide-react-native';
@@ -58,7 +59,7 @@ export default function HistoryScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Previous month')}
-            onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1, 12))}
+            onPress={() => { trackControl('jaap_history', 'previous_month'); setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1, 12)); }}
             style={({ pressed }) => [s.navBtn, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           >
             <ChevronLeft size={18} color={C.saffron} strokeWidth={2.5} />
@@ -71,7 +72,7 @@ export default function HistoryScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Next month')}
-            onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1, 12))}
+            onPress={() => { trackControl('jaap_history', 'next_month'); setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1, 12)); }}
             style={({ pressed }) => [s.navBtn, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           >
             <ChevronRight size={18} color={C.saffron} strokeWidth={2.5} />
@@ -103,7 +104,7 @@ export default function HistoryScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${date}, ${formatNumber(jaap.state.days[date]?.total ?? 0)} ${t('jaap')}`}
                 accessibilityState={{ selected: isSelected }}
-                onPress={() => setSelected(date)}
+                onPress={() => { trackControl('jaap_history', 'inspect_day'); setSelected(date); }}
                 style={({ pressed }) => [
                   s.dayCell,
                   isSelected && s.dayCellSelected,

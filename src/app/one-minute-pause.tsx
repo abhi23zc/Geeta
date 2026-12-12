@@ -1,3 +1,4 @@
+import { analyticsAttemptId, track } from '@/analytics/events';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { ChevronLeft, Wind } from 'lucide-react-native';
@@ -29,6 +30,7 @@ export default function OneMinutePause() {
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const accumulated = useRef(0);
+  const analyticsSession = useRef<{ id: string; widget: boolean; complete: boolean } | undefined>(undefined);
   const startTime = useRef<number | null>(null);
   const scale = useSharedValue(1);
   const minutes = elapsed === 0 ? '1:00' : `0:${String(60 - elapsed).padStart(2, '0')}`;
@@ -46,6 +48,15 @@ export default function OneMinutePause() {
   }, []);
 
   const begin = useCallback((restart = false) => {
+    const previous = analyticsSession.current;
+    if (!previous || previous.complete || restart) {
+      const id = analyticsAttemptId();
+      analyticsSession.current = { id, widget: restart, complete: false };
+      if (restart) track('feature_opened', { feature: 'one_minute_pause', entry_point: 'widget' });
+      track('one_minute_pause_started', { attempt_id: id, entry_point: restart ? 'widget' : 'manual' });
+    } else {
+      track('one_minute_pause_resumed', { attempt_id: previous.id, entry_point: previous.widget ? 'widget' : 'manual', duration_seconds: Math.floor(accumulated.current / 1000) });
+    }
     if (restart || accumulated.current >= DURATION_MS) {
       accumulated.current = 0;
       setElapsed(0);
@@ -68,7 +79,14 @@ export default function OneMinutePause() {
     const update = () => {
       if (startTime.current === null) return;
       const ms = accumulated.current + performance.now() - startTime.current;
-      if (ms >= DURATION_MS) pause();
+      if (ms >= DURATION_MS) {
+        const session = analyticsSession.current;
+        if (session && !session.complete) {
+          session.complete = true;
+          track('one_minute_pause_completed', { attempt_id: session.id, entry_point: session.widget ? 'widget' : 'manual', duration_seconds: 60 });
+        }
+        pause();
+      }
       else setElapsed(Math.floor(ms / 1_000));
     };
     const timer = setInterval(update, 160);
@@ -98,7 +116,15 @@ export default function OneMinutePause() {
     <Screen>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.back}
-          onPress={() => { if (router.canGoBack()) router.back(); else router.replace('/'); }}>
+          onPress={() => {
+            pause();
+            const session = analyticsSession.current;
+            if (session && !session.complete) {
+              track('one_minute_pause_exited', { attempt_id: session.id, duration_seconds: Math.floor(accumulated.current / 1000) });
+              analyticsSession.current = undefined;
+            }
+            if (router.canGoBack()) router.back(); else router.replace('/');
+          }}>
           <ChevronLeft size={23} color={C.ink} />
         </Pressable>
         <TextR style={styles.title}>{copy.title}</TextR>
@@ -112,7 +138,12 @@ export default function OneMinutePause() {
         <TextR accessibilityLiveRegion="polite" style={styles.label}>{label}</TextR>
         <TextR style={styles.timer}>{minutes}</TextR>
         <Pressable accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-          onPress={() => { if (running) pause(); else begin(); }}>
+          onPress={() => {
+            if (!running) { begin(); return; }
+            pause();
+            const session = analyticsSession.current;
+            if (session) track('one_minute_pause_paused', { attempt_id: session.id, duration_seconds: Math.floor(accumulated.current / 1000) });
+          }}>
           <TextR style={styles.buttonText}>{complete ? copy.again : running ? copy.pause : elapsed === 0 ? copy.start : copy.resume}</TextR>
         </Pressable>
       </View>

@@ -1,6 +1,8 @@
+import { track, trackControl } from '@/analytics/events';
 import { StorageRecoveryNotice } from "@/components/storage-recovery-notice";
 import { TodayHomeCard } from "@/components/today-home-card";
 import { JaapHomeCard } from "@/features/jaap/home-card";
+import { HomeWidgetsCard } from "@/features/home-widgets/home-card";
 import { useOnboarding } from "@/features/onboarding/provider";
 import { useGrowthFocusTarget } from "@/features/progress/tree/focus-target";
 import type { AppLanguage } from "@/i18n/model";
@@ -13,6 +15,7 @@ import {
   CalendarCheck,
   Leaf,
   Music,
+  Settings,
   SlidersHorizontal,
   Sun,
   Trophy,
@@ -278,20 +281,28 @@ export default function Home() {
     if (isUpdating || !snapshot?.available) return;
     setIsUpdating(true);
     setAlarmError(null);
+    const enabling = !alarmRequested;
+    if (enabling) track('alarm_setup_attempted', { entry_point: 'home' });
     try {
       if (alarmRequested) {
         await cancelScheduledAlarm();
         setAlarmEnabled(false);
       } else {
-        await scheduleRecurringAlarm({
+        const result = await scheduleRecurringAlarm({
           time: displayTime,
           tone: activeConfig?.tone.key ?? alarmTone,
           days: displayDays,
         });
+        if (result.scheduled && result.capabilities.notifications && result.capabilities.exactAlarm && result.capabilities.notificationChannelEnabled) {
+          track('alarm_configured', { recurrence_day_count: displayDays.length, entry_point: 'home' });
+        } else {
+          track('alarm_setup_failed', { entry_point: 'home', reason_code: 'not_ready' });
+        }
         setAlarmEnabled(true);
       }
       await refreshAlarm();
     } catch (error) {
+      if (enabling) track('alarm_setup_failed', { entry_point: 'home', reason_code: 'save_failed' });
       setAlarmError(
         error instanceof Error ? error.message : translate("Please try again."),
       );
@@ -302,6 +313,7 @@ export default function Home() {
   };
 
   const fixAlarm = async () => {
+    trackControl('home', 'fix_alarm');
     try {
       switch (issue) {
         case "exact-alarm":
@@ -332,6 +344,7 @@ export default function Home() {
         <StorageRecoveryNotice store={ritualStore} />
         <StorageRecoveryNotice store={gitaStore} />
         <Header
+          responsive
           title={translate(greetingInfo.greeting)}
           eyebrow={translate(greetingInfo.subtitle)}
           showActions={false}
@@ -353,31 +366,22 @@ export default function Home() {
       <StorageRecoveryNotice store={ritualStore} />
       <StorageRecoveryNotice store={gitaStore} />
       <Header
+        responsive
         containerRef={growthFocus}
         title={translate(greetingInfo.greeting)}
         eyebrow={translate(greetingInfo.subtitle)}
         showActions={false}
         rightAction={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={s.headerActions}>
             <TourHelpButton screenId="home" />
-            <TourTarget id="home.language">
+            <TourTarget id="home.settings">
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={translate("App language")}
-                onPress={() => router.push("/language")}
-                style={({ pressed }) => [
-                  s.headerLanguagePill,
-                  pressed && { opacity: 0.8 },
-                ]}
+                accessibilityLabel={translate("Settings")}
+                onPress={() => router.push("/settings")}
+                style={({ pressed }) => [s.settingsButton, pressed && s.cardPressed]}
               >
-                <TextR style={s.headerLanguageText}>
-                  🌐{" "}
-                  {language === "hi"
-                    ? "हिंदी"
-                    : language === "hinglish"
-                      ? "Hinglish"
-                      : "English"}
-                </TextR>
+                <Settings size={20} color={C.primary} />
               </Pressable>
             </TourTarget>
           </View>
@@ -397,7 +401,7 @@ export default function Home() {
           accessibilityHint={translate(
             "Open alarm time, sound, and wake settings",
           )}
-          onPress={() => router.navigate("/alarm/setup")}
+          onPress={() => { track('feature_opened', { feature: 'alarm_setup', entry_point: 'home' }); router.navigate("/alarm/setup"); }}
           style={({ pressed }) => [
             s.heroAlarmCard,
             status === "action-required" && s.heroAlarmAttention,
@@ -683,7 +687,7 @@ export default function Home() {
 
         <View style={s.shlokaActionRow}>
           <Pressable
-            onPress={() => router.navigate("/gita")}
+            onPress={() => { track('feature_opened', { feature: 'gita', entry_point: 'home' }); router.navigate("/gita"); }}
             accessibilityRole="button"
             accessibilityLabel={translate("Reflect on today's verse")}
             accessibilityHint={translate(
@@ -704,6 +708,7 @@ export default function Home() {
               if (!bookmarked)
                 void saveTeaching(todayVerse).catch(() => undefined);
               toggleBookmark(todayVerse.id);
+              track('content_saved', { content_type: 'gita', content_id: todayVerse.id, saved: !bookmarked });
             }}
             accessibilityRole="button"
             accessibilityLabel={translateText(
@@ -724,6 +729,10 @@ export default function Home() {
           </Pressable>
         </View>
       </View>
+
+      <TourTarget id="home.widgets">
+        <HomeWidgetsCard />
+      </TourTarget>
 
       {__DEV__ && (
         <Pressable
@@ -776,7 +785,7 @@ export default function Home() {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push("/notifications")}
+              onPress={() => { track('feature_opened', { feature: 'notifications', entry_point: 'home' }); router.push("/notifications"); }}
               style={({ pressed }) => [
                 {
                   paddingHorizontal: 12,
@@ -800,6 +809,7 @@ export default function Home() {
               accessibilityState={{ disabled: introduction.busy }}
               disabled={introduction.busy}
               onPress={() => {
+                trackControl('home', 'replay_onboarding');
                 void introduction.replay();
               }}
               style={({ pressed }) => [
@@ -840,29 +850,16 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  headerLanguagePill: {
-    minHeight: 34,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: "#FFF2E4",
-    borderWidth: 1,
-    borderColor: "rgba(229, 107, 39, 0.3)",
-    borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(140, 64, 16, 0.15)",
-    borderBottomWidth: 2,
-    shadowColor: "#8C4010",
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-    justifyContent: "center",
+  headerActions: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 8,
   },
-  headerLanguageText: {
-    fontSize: 12.5,
-    fontWeight: "800",
-    color: "#7A3E12",
+  settingsButton: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
   },
   heroAlarmCard: {
     position: "relative",

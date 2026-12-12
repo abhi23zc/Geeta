@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { posthog } from '@/config/posthog';
+import { track } from '@/analytics/events';
 import { startSession } from './engine';
 import { useQuiz } from './provider';
 import type { StartOptions } from './types';
@@ -10,14 +10,19 @@ export function StartButton({ label, options }: { label: string; options: StartO
   const { bank, progress, busy, commit } = useQuiz(), router = useRouter(), t = useCopy();
   const start = async () => {
     if (!bank) return;
-    let startedSession: ReturnType<typeof startSession> | null = null;
+    const change: { started?: ReturnType<typeof startSession>; discarded?: ReturnType<typeof startSession> } = {};
     const saved = await commit(p => {
       const session = startSession(bank, { ...p, active: null }, options);
-      startedSession = session;
+      change.started = session;
+      if (p.active && p.active.phase !== 'results') change.discarded = p.active;
       return { ...p, active: session };
     });
+    const startedSession = change.started;
     if (saved && startedSession) {
-      posthog?.capture('quiz_started', {
+      if (change.discarded) track('quiz_round_action', { attempt_id: change.discarded.id, action: 'discarded', quiz_mode: change.discarded.mode });
+      track('quiz_started', {
+        attempt_id: startedSession.id,
+        entry_point: 'manual',
         question_count: startedSession.questions.length,
         quiz_mode: startedSession.mode,
       });

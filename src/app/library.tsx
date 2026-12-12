@@ -27,11 +27,21 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AudioSpectrumVisualizer } from "@/components/audio-spectrum-visualizer";
+import {
+  CategoryGrid,
+  resolveCategoryTheme,
+  type CategoryGridItem,
+} from "@/components/music/category-grid";
 import { MusicArtwork } from "@/components/music/music-artwork";
 import { formatUserFriendlyCatalogError } from "@/components/music/music-player-error";
 import { Sacred3DTexture } from "@/components/music/sacred-3d-texture";
 import { SmoothSegmentedTabs } from "@/components/music/smooth-segmented-tabs";
 import { TactilePressable } from "@/components/music/tactile-pressable";
+import {
+  ShowMoreTracks,
+  TRACK_PAGE_SIZE,
+  useTrackListPagination,
+} from "@/components/music/track-list-pagination";
 import {
   DawnMeshBackdrop,
   Header,
@@ -98,6 +108,10 @@ function BundledLibraryLayout() {
     "explore" | "favorites" | "recent"
   >("explore");
   const [refreshing, setRefreshing] = useState(false);
+  const { limits, showMore } = useTrackListPagination(
+    JSON.stringify([librarySection, selectedCategory, searchQuery.trim().toLowerCase()]),
+  );
+  const trackLimit = limits.get("results") ?? TRACK_PAGE_SIZE;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -115,6 +129,21 @@ function BundledLibraryLayout() {
       SACRED_TRACKS[0],
     [SACRED_TRACKS],
   );
+
+  const categoryGridItems = useMemo<CategoryGridItem[]>(() => {
+    const counts = new Map<string, number>();
+    for (const track of SACRED_TRACKS) {
+      counts.set(track.category, (counts.get(track.category) ?? 0) + 1);
+    }
+    return SACRED_CATEGORIES.map(
+      (cat): CategoryGridItem => ({
+        id: cat.id,
+        title: language === "hi" ? cat.hindiTitle : cat.title,
+        count: counts.get(cat.id) ?? 0,
+        theme: resolveCategoryTheme(cat.id),
+      }),
+    );
+  }, [SACRED_TRACKS, language]);
 
   // Filtered tracks based on search, category, and section
   const displayedTracks = useMemo(() => {
@@ -154,6 +183,10 @@ function BundledLibraryLayout() {
     searchQuery,
     selectedCategory,
   ]);
+  const visibleTracks = useMemo(
+    () => displayedTracks.slice(0, trackLimit),
+    [displayedTracks, trackLimit],
+  );
 
   const handleTrackPress = (track: MusicTrack) => {
     if (track.availability !== "available") return;
@@ -176,8 +209,9 @@ function BundledLibraryLayout() {
       {/* Background Dawn Glow */}
       <DawnMeshBackdrop />
 
-      {/* Header with Diya and Tactile Refresh icon button */}
+      {/* Header with Back and Tactile Refresh icon button */}
       <Header
+        back
         eyebrow={translateText("SACRED AUDIO & CHANTS")}
         title={translateText("Sacred Library")}
         showActions={false}
@@ -203,8 +237,14 @@ function BundledLibraryLayout() {
           ref={listRef as any}
           onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
-          data={displayedTracks}
+          data={visibleTracks}
+          ListFooterComponent={
+            visibleTracks.length < displayedTracks.length ? (
+              <ShowMoreTracks onPress={() => showMore("results")} />
+            ) : null
+          }
         keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.listContent,
@@ -444,16 +484,15 @@ function BundledLibraryLayout() {
                   </TourTarget>
                 )}
 
-                {/* Sacred Categories Pills */}
-                <View style={styles.categoriesSection}>
-                  <TextR serif style={styles.sectionHeading}>
-                    {translateText("Sacred Categories")}
-                  </TextR>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.categoryScroll}
-                  >
+                {/* Sacred Categories 2-Column Spotify-Style Grid */}
+                <TourTarget
+                  id="library.categories"
+                  style={styles.categoriesSection}
+                >
+                  <View style={styles.categoriesHeaderRow}>
+                    <TextR serif style={styles.sectionHeading}>
+                      {translateText("Sacred Categories")}
+                    </TextR>
                     <TactilePressable
                       accessibilityRole="tab"
                       accessibilityState={{
@@ -461,53 +500,27 @@ function BundledLibraryLayout() {
                       }}
                       onPress={() => setSelectedCategory("all")}
                       style={[
-                        styles.categoryPill,
-                        selectedCategory === "all" && styles.categoryPillActive,
+                        styles.allFilterPill,
+                        selectedCategory === "all" && styles.allFilterPillActive,
                       ]}
                     >
-                      {selectedCategory === "all" && (
-                        <View style={styles.categoryActiveDot} />
-                      )}
                       <TextR
                         style={[
-                          styles.categoryPillText,
+                          styles.allFilterPillText,
                           selectedCategory === "all" &&
-                            styles.categoryPillTextActive,
+                            styles.allFilterPillTextActive,
                         ]}
                       >
-                        {translateText("All Sacred")}
+                        {translateText("All Sacred")} · {SACRED_TRACKS.length}
                       </TextR>
                     </TactilePressable>
-
-                    {SACRED_CATEGORIES.map((cat) => {
-                      const isActive = selectedCategory === cat.id;
-                      return (
-                        <TactilePressable
-                          key={cat.id}
-                          accessibilityRole="tab"
-                          accessibilityState={{ selected: isActive }}
-                          onPress={() => setSelectedCategory(cat.id)}
-                          style={[
-                            styles.categoryPill,
-                            isActive && styles.categoryPillActive,
-                          ]}
-                        >
-                          {isActive && (
-                            <View style={styles.categoryActiveDot} />
-                          )}
-                          <TextR
-                            style={[
-                              styles.categoryPillText,
-                              isActive && styles.categoryPillTextActive,
-                            ]}
-                          >
-                            {language === "hi" ? cat.hindiTitle : cat.title}
-                          </TextR>
-                        </TactilePressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
+                  </View>
+                  <CategoryGrid
+                    items={categoryGridItems}
+                    selectedId={selectedCategory}
+                    onSelect={setSelectedCategory}
+                  />
+                </TourTarget>
 
                 {/* Curated Playlists Carousel with Rich Spiritual Artwork */}
                 {selectedCategory === "all" && (

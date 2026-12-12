@@ -7,7 +7,7 @@ type Player = {
   currentStatus: { isLoaded: boolean; didJustFinish?: boolean };
   play(): void;
   pause(): void;
-  seekTo(seconds: number): Promise<void>;
+  seekTo(seconds: number, toleranceMillisBefore?: number, toleranceMillisAfter?: number): Promise<void>;
   addListener(
     event: 'playbackStatusUpdate',
     listener: (status: { didJustFinish: boolean; error?: string | null }) => void,
@@ -39,7 +39,6 @@ function oneShot(player: Player) {
   };
 
   return {
-    busy,
     stop,
     play(allowed: () => boolean) {
       if (!allowed() || busy() || !player.currentStatus.isLoaded) return false;
@@ -101,12 +100,12 @@ export function createJaapAudio<Source>(
   bellPlayer: Player,
   canPlay: () => boolean,
 ) {
-  const voice = oneShot(voicePlayer);
   const bell = oneShot(bellPlayer);
   let config: Configuration<Source> = {
     sessionId: null, enabled: false, voiceSource: null, bellEnabled: false,
   };
   let generation = 0;
+  let voiceRequest = 0;
   let musicStarted = false;
   let rewind: Promise<void> | undefined;
 
@@ -125,7 +124,8 @@ export function createJaapAudio<Source>(
     generation += 1;
     pausePlayer(music);
     musicStarted = false;
-    voice.stop();
+    voiceRequest += 1;
+    pausePlayer(voicePlayer);
     bell.stop();
   };
 
@@ -151,12 +151,15 @@ export function createJaapAudio<Source>(
       return (total: number) => {
         const eligible = () => captured === generation && allowed();
         if (!eligible()) return;
-        if (config.voiceSource !== null) {
-          if (voice.busy()) return;
-          if (voice.play(eligible)) {
-            bell.stop();
-            return;
-          }
+        if (config.voiceSource !== null && voicePlayer.currentStatus.isLoaded) {
+          const request = ++voiceRequest;
+          bell.stop();
+          pausePlayer(voicePlayer);
+          // Rapid counts can finish rewinding out of order. Only the latest one can play.
+          void voicePlayer.seekTo(0, 0, 0).then(() => {
+            if (request === voiceRequest && eligible()) voicePlayer.play();
+          }).catch(() => { /* Audio feedback must never interrupt practice. */ });
+          return;
         }
         if (config.bellEnabled && total > 0 && total % MALA_SIZE === 0) bell.play(eligible);
       };

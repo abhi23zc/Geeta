@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import { useLanguage } from '@/i18n/provider';
 import { Link, useFocusEffect } from 'expo-router';
 import { Alert, AppState, Pressable, View, FlatList } from 'react-native';
@@ -55,9 +56,11 @@ export default function SavedTeachings() {
       <TextR>{v.referenceLabel ?? translate('chapterVerse', { chapter: v.chapter, verse: v.verse })}</TextR><TextR serif style={{ marginVertical: 12 }}>{v.sanskrit}</TextR><TextR>{v.transliteration}</TextR><TextR style={{ marginVertical: 12 }}>{v.meaning}</TextR><TextR>{v.takeaway}</TextR><TextR>{v.context}</TextR>
       {v.words.map((w, i) => <TextR key={i}>{w.sanskrit} — {w.meaning}</TextR>)}
       <TextR>{translate("Expired recordings download again when you choose replay.")}</TextR>
-      <Pressable disabled={busy || !progress.ready} onPress={() => { void controller.current?.replay(v.id); }} style={{ paddingVertical: 12 }}><TextR>{busy ? translate("Preparing recording…") : translate("Replay recording")}</TextR></Pressable>
+      <Pressable disabled={busy || !progress.ready} onPress={() => { void controller.current?.replay(v.id).then(played => {
+        if (played) track('saved_content_replayed', { content_id: v.id });
+      }); }} style={{ paddingVertical: 12 }}><TextR>{busy ? translate("Preparing recording…") : translate("Replay recording")}</TextR></Pressable>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.invalidate()} style={{ minHeight: 48, justifyContent: 'center' }}><TextR>{translate("Pause")}</TextR></Pressable>
-      <Pressable disabled={!progress.ready} onPress={() => { controller.current?.invalidate(); toggleBookmark(v.id); void removeSavedTeaching(v.id).catch(error => Alert.alert(translate("Could not remove saved text"), translateText(String(error)))); }} style={{ paddingVertical: 12 }}><TextR>{translate("Remove bookmark")}</TextR></Pressable>
+      <Pressable disabled={!progress.ready} onPress={() => { controller.current?.invalidate(); toggleBookmark(v.id); void removeSavedTeaching(v.id).then(() => track('content_saved', { content_type: 'gita', content_id: v.id, saved: false })).catch(error => Alert.alert(translate("Could not remove saved text"), translateText(String(error)))); }} style={{ paddingVertical: 12 }}><TextR>{translate("Remove bookmark")}</TextR></Pressable>
     </View>}
   /></Screen>;
 }

@@ -1,0 +1,43 @@
+const screens: Readonly<Record<string, string>> = {
+  '/': 'home',
+  '/index': 'home',
+  '/today': 'today',
+  '/onboarding': 'onboarding',
+  '/language': 'language',
+  '/settings': 'settings',
+  '/notifications': 'notifications',
+  '/progress': 'progress',
+  '/gita': 'gita',
+  '/daily-shloka': 'daily_shloka',
+  '/widgets': 'widgets',
+  '/breathe': 'breathing',
+  '/one-minute-pause': 'one_minute_pause',
+  '/library': 'music_library',
+  '/reels': 'reels',
+  '/saved': 'saved',
+  '/downloads': 'downloads',
+  '/alarm/setup': 'alarm_setup',
+  '/alarm/help': 'alarm_help',
+  '/alarm/wake': 'alarm_wake',
+  '/jaap': 'jaap_home',
+  '/jaap/index': 'jaap_home',
+  '/jaap/practice': 'jaap_practice',
+  '/jaap/history': 'jaap_history',
+  '/jaap/mala': 'jaap_mala',
+  '/jaap/mantras': 'jaap_mantras',
+  '/jaap/preferences': 'jaap_preferences',
+  '/quiz': 'quiz_home',
+  '/quiz/index': 'quiz_home',
+  '/quiz/family': 'quiz_family',
+  '/quiz/history': 'quiz_history',
+  '/quiz/journey': 'quiz_journey',
+  '/quiz/play': 'quiz_play',
+  '/quiz/saved': 'quiz_saved',
+  '/quiz/settings': 'quiz_settings',
+  '/quiz/setup': 'quiz_setup',
+};
+
+export function analyticsScreen(path: string, development: boolean) {
+  if (path === '/pro') return development ? 'pro' : undefined;
+  return /^\/playlist\/[^/]+$/.test(path) ? 'playlist_detail' : screens[path];
+}

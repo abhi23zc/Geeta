@@ -1,3 +1,4 @@
+import { trackControl } from '@/analytics/events';
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
 import { JaapSoundButton, useJaapAudio } from "@/features/jaap/audio";
@@ -334,6 +335,7 @@ export default function JaapCounterScreen() {
               t("Your current count will return to zero. Earned points stay yours."),
               t("Reset"),
               () => {
+                trackControl('jaap_home', 'reset_count_confirmed');
                 void jaap.reset().then((value) => {
                   if (value) setMessage(t("Count reset to zero."));
                 });

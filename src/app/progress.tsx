@@ -1,3 +1,4 @@
+import { trackControl } from '@/analytics/events';
 import { Screen, TextR } from "@/components/ritual-ui";
 import { SacredLotusCoin } from "@/components/sacred-lotus-coin";
 import { C } from "@/constants/ritual-theme";
@@ -232,7 +233,10 @@ export default function ProgressScreen() {
         <TourTarget id="progress.rules" style={s.rulesCard3D}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setRulesOpen((o) => !o)}
+            onPress={() => {
+              if (!rulesOpen) trackControl('progress', 'open_rules');
+              setRulesOpen(o => !o);
+            }}
             style={s.rulesHeader}
           >
             <View style={s.rulesTitleGroup}>

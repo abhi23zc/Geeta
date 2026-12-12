@@ -123,25 +123,29 @@ export function MalaCounter({
   const ink = night ? '#FFF0D9' : C.ink;
   const muted = night ? '#C7C9B7' : C.muted;
 
-  const commit = useCallback(async () => {
+  const commit = useCallback(async (alreadyAnimated = false) => {
     if (paused) {
       if (onPausedAttempt) onPausedAttempt();
       return;
     }
     if (disabled || !onCount) return;
-    const playCount = audio.captureCount();
-    const saved = await onCount(total => {
+    if (!alreadyAnimated) {
       if (reduced) {
         travel.set(0);
       } else {
-        // At one bead spacing, the repeated strand looks like its resting position.
-        travel.set(withTiming(SPACING, { duration: 180, easing: Easing.out(Easing.cubic) }, complete => {
+        travel.set(withTiming(SPACING, { duration: 150, easing: Easing.out(Easing.cubic) }, complete => {
           if (complete) travel.set(0);
         }));
       }
+    }
+    const playCount = audio.captureCount();
+    const saved = await onCount(total => {
       playCount(total);
     });
-    if (!saved) travel.set(withTiming(0, { duration: reduced ? 0 : 140 }));
+    if (!saved) {
+      cancelAnimation(travel);
+      travel.set(withTiming(0, { duration: reduced ? 0 : 140 }));
+    }
   }, [audio, disabled, onCount, onPausedAttempt, paused, reduced, travel]);
 
   const notifyPausedAttempt = useCallback(() => {
@@ -150,7 +154,9 @@ export function MalaCounter({
 
   const drag = Gesture.Pan()
     .enabled(!disabled || (paused && !!onPausedAttempt))
-    .minDistance(8)
+    .activeOffsetY(3)
+    .failOffsetX([-32, 32])
+    .shouldCancelWhenOutside(false)
     .maxPointers(1)
     .onBegin(() => {
       cancelAnimation(travel);
@@ -182,7 +188,16 @@ export function MalaCounter({
         event.numberOfPointers !== 1
       )
         invalid.value = true;
-      travel.set(reduced ? 0 : Math.min(58, Math.max(0, event.translationY) * 0.72));
+      if (reduced) {
+        travel.set(0);
+      } else {
+        const raw = Math.max(0, event.translationY);
+        const mapped =
+          raw <= SPACING
+            ? raw * 0.94
+            : SPACING * 0.94 + (raw - SPACING) * 0.25;
+        travel.set(Math.min(SPACING + 14, mapped));
+      }
       if (!armed.value && !invalid.value && event.translationY >= 40) {
         armed.value = true;
         runOnJS(onThreshold)();
@@ -192,7 +207,15 @@ export function MalaCounter({
       if (paused) return;
       if (validPull(event.translationX, event.translationY, peak.value, 1, invalid.value)) {
         released.value = true;
-        runOnJS(commit)();
+        if (reduced) {
+          travel.set(0);
+        } else {
+          // Animate immediately on the UI thread instead of waiting on async SQLite commit.
+          travel.set(withTiming(SPACING, { duration: 135, easing: Easing.out(Easing.cubic) }, complete => {
+            if (complete) travel.set(0);
+          }));
+        }
+        runOnJS(commit)(true);
       }
     })
     .onFinalize(() => {
@@ -200,7 +223,7 @@ export function MalaCounter({
         travel.set(
           reduced
             ? 0
-            : withSpring(0, { damping: 20, stiffness: 220, overshootClamping: true })
+            : withSpring(0, { damping: 22, stiffness: 260, overshootClamping: true })
         );
       }
     });
@@ -297,7 +320,7 @@ export function MalaCounter({
                 elevation: 2,
               }}
             />
-            {[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(index => <StrandBead key={index} material={material} index={index}
+            {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(index => <StrandBead key={index} material={material} index={index}
               travel={travel} width={strandWidth} height={height} />)}
             {/* Soft Edge Sanctuary Aura Gradients */}
             <Svg width={strandWidth} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">

@@ -119,7 +119,7 @@ export const coverageMonitor = onSchedule({ schedule: '0 9 * * *', timeZone: 'As
 });
 
 export { notificationApi, notificationDispatch, notificationScheduler, notificationCleanup } from './notifications';
-export { privacyPolicy } from './privacy';
+export { privacyPolicy, accountDeletion } from './privacy';
 
 export { musicApi } from './music';
 export { reelsApi, reelsMetadataRefresh } from './reels';

@@ -79,7 +79,7 @@ export function parseDailyProgress(raw: string | null, now: Date, timezone: stri
   for (const e of p.ledger) {
     if (!object(e) || typeof e.id !== 'string' || ids.has(e.id) || !['daily', 'quiz', 'ritual', 'jaap', 'missed', 'milestone'].includes(String(e.kind)) || !validDate(e.from) || !validDate(e.to) || e.to < e.from || e.to > p.lastObserved || !Number.isSafeInteger(e.amount) || !natural(e.days) || e.days < 1) return fail();
     if (e.kind === 'daily' && (e.id !== `daily:${e.from}` || e.from !== e.to || e.amount !== 20 || e.days !== 1 || e.from > policyDate || !days[e.from]?.rewarded)) return fail();
-    if ((e.kind === 'quiz' || e.kind === 'ritual') && (e.id !== `${e.kind}:${e.from}` || e.from !== e.to || e.amount !== 10 || e.days !== 1 || e.from < policyDate || !days[e.from]?.[e.kind] || dailyDates.has(e.from))) return fail();
+    if ((e.kind === 'quiz' || e.kind === 'ritual') && (e.id !== `${e.kind}:${e.from}` || e.from !== e.to || e.amount !== 10 || e.days !== 1 || !days[e.from]?.[e.kind] || dailyDates.has(e.from))) return fail();
     if (e.kind === 'jaap' && (e.id !== `jaap:${e.from}` || e.from !== e.to || e.amount !== 10 || e.days !== 1 || !days[e.from]?.jaapBonus || !days[e.from]?.jaap)) return fail();
     if (e.kind === 'missed' && (e.id !== `missed:${e.from}:${e.to}` || e.days !== dayDistance(e.from, e.to) + 1 || e.amount !== -Math.min(balance, 10 * e.days))) return fail();
     if (e.kind === 'missed') {
@@ -96,7 +96,7 @@ export function parseDailyProgress(raw: string | null, now: Date, timezone: stri
   const rewarded = Object.entries(p.days).filter(([, d]) => (d as Record<string, unknown>).rewarded).map(([date]) => date).sort();
   for (const [date, d] of Object.entries(days)) {
     if ((d.jaap !== undefined && typeof d.jaap !== 'boolean') || (d.jaapBonus !== undefined && typeof d.jaapBonus !== 'boolean') || (d.jaapBonus && !ids.has(`jaap:${date}`))) return fail();
-    if (date < policyDate && d.rewarded && !ids.has(`daily:${date}`)) return fail();
+    if (date < policyDate && d.rewarded && !ids.has(`daily:${date}`) && !(ids.has(`quiz:${date}`) && ids.has(`ritual:${date}`))) return fail();
     if (date > policyDate && (['quiz', 'ritual'] as const).some(kind => d[kind] && !ids.has(`${kind}:${date}`))) return fail();
   }
   if (p.preActivation.length && p.ledger.some(e => e.amount > 0)) return fail();
@@ -149,26 +149,34 @@ export function pointsEntryLabel(entry: PointsEntry) {
   return entry.rule === 'legacy' ? 'Missed-day deduction' : 'Inactive-day deduction';
 }
 /** Settle ended days in date ranges; cost scales with recorded activities, not absence length. */
-export function settle(p: DailyProgress, today: string): DailyProgress {
+export function settle(p: DailyProgress, today: string, legacyThrough: string | null = null): DailyProgress {
   if (today < p.lastObserved) return p;
   let next = rollover({ ...p, lastObserved: today }, today);
   if (!p.activated) return next;
   const end = shiftDay(today, -1);
   let cursor = shiftDay(p.settledThrough ?? p.activated, 1);
   if (cursor > end) return next;
-  const active = Object.keys(p.days).filter(d => d >= cursor && d <= end && (p.days[d].quiz || p.days[d].ritual || p.days[d].jaap)).sort();
+  const active = Object.keys(p.days).filter(d => d >= cursor && d <= end && (legacyThrough && d <= legacyThrough ? p.days[d].rewarded : p.days[d].quiz || p.days[d].ritual || p.days[d].jaap)).sort();
   const rolledOver = p.tree.completed !== null && today > p.tree.completed;
   let losses = 0;
   const beforeLevel = next.tree.level;
-  const missed = (from: string, to: string) => {
+  const deduct = (from: string, to: string, rule: 'legacy' | 'inactive-only') => {
     if (from > to) return;
     losses += Math.max(0, dayDistance([from, next.tree.started, next.tree.policyStarted].sort().at(-1)!, to) + 1);
     next = lose(next, from < next.tree.started ? next.tree.started : from, to);
     const days = dayDistance(from, to) + 1, amount = next.balance === 0 ? 0 : -Math.min(next.balance, days * 10);
     const previous = next.ledger.at(-1);
-    const merge = previous?.kind === 'missed' && previous.rule === 'inactive-only' && shiftDay(previous.to, 1) === from;
+    const merge = previous?.kind === 'missed' && previous.rule === rule && shiftDay(previous.to, 1) === from;
     const start = merge ? previous.from : from;
-    next = { ...next, balance: next.balance + amount, current: 0, ledger: [...(merge ? next.ledger.slice(0, -1) : next.ledger), { id: `missed:${start}:${to}`, kind: 'missed', rule: 'inactive-only', from: start, to, days: days + (merge ? previous.days : 0), amount: amount + (merge ? previous.amount : 0) }] };
+    next = { ...next, balance: next.balance + amount, current: 0, ledger: [...(merge ? next.ledger.slice(0, -1) : next.ledger), { id: `missed:${start}:${to}`, kind: 'missed', rule, from: start, to, days: days + (merge ? previous.days : 0), amount: amount + (merge ? previous.amount : 0) }] };
+  };
+  const missed = (from: string, to: string) => {
+    if (legacyThrough && from <= legacyThrough) {
+      deduct(from, to < legacyThrough ? to : legacyThrough, 'legacy');
+      deduct(shiftDay(legacyThrough, 1) > from ? shiftDay(legacyThrough, 1) : from, to, 'inactive-only');
+    } else {
+      deduct(from, to, 'inactive-only');
+    }
   };
   for (const date of active) {
     missed(cursor, shiftDay(date, -1));
@@ -192,24 +200,29 @@ export function applyReceipts(p: DailyProgress, receipts: CompletionReceipt[], n
     const beforeRevision = next.tree.revision;
     next = settle(next, date);
     if (next.tree.revision > beforeRevision) recoveredLosses += next.tree.transition?.lost ?? 0;
-    const d: ProgressDay = { ...(next.days[date] ?? { quiz: false, ritual: false, rewarded: false }) };
-    if (r.kind === 'jaap-active' || r.kind === 'jaap') { d.jaap = true; if (r.kind === 'jaap') d.jaapBonus = true; } else d[r.kind] = true;
-    const id = `${r.kind}:${date}`;
-    if (r.kind !== 'jaap-active' && Date.parse(r.completedAt) >= Date.parse(next.policyChangedAt) && !next.ledger.some(e => e.id === id || (r.kind !== 'jaap' && e.id === `daily:${date}`))) {
-      next = { ...next, balance: next.balance + 10, preActivation: [], ledger: [...next.ledger, { id, kind: r.kind as 'quiz' | 'ritual' | 'jaap', from: date, to: date, amount: 10, days: 1 }] };
-    }
-    if (d.quiz && d.ritual && !d.rewarded) {
-      d.rewarded = true;
-      const streak = next.lastCompleted === shiftDay(date, -1) && next.current > 0 ? next.current + 1 : 1;
-      const recoveredLoss = recoveredLosses;
-      next = transition(next, 'growth', Math.min(30, next.tree.level + 1), date, recoveredLoss);
-      if (next.tree.level === 30) next = { ...next, tree: { ...next.tree, completed: date, completedCount: next.tree.completedCount + 1 } };
-      next = { ...next, preActivation: [], activated: next.activated ?? date, current: streak, best: Math.max(next.best, streak), total: next.total + 1, lastCompleted: date };
-      for (const [milestone, amount] of [[7, 40], [30, 100]]) if (next.tree.level >= milestone && !next.tree.bonuses.includes(milestone)) next = { ...next, tree: { ...next.tree, bonuses: [...next.tree.bonuses, milestone] }, balance: next.balance + amount, milestones: [...new Set([...next.milestones, milestone])], ledger: [...next.ledger, { id: `milestone:${next.tree.cycle}:${milestone}`, cycle: next.tree.cycle, kind: 'milestone', from: date, to: date, days: 1, amount, milestone }] };
-    }
-    next = { ...next, days: { ...next.days, [date]: d } };
+    next = recordProgressActivity(next, date, r.kind, Date.parse(r.completedAt) >= Date.parse(next.policyChangedAt), recoveredLosses);
   }
   return settle(next, today);
+}
+/** Apply one validated activity to an already opened progress day. */
+export function recordProgressActivity(next: DailyProgress, date: string, kind: CompletionReceipt['kind'], award: boolean, losses = 0, growTree = true): DailyProgress {
+  const d: ProgressDay = { ...(next.days[date] ?? { quiz: false, ritual: false, rewarded: false }) };
+  if (kind === 'jaap-active' || kind === 'jaap') { d.jaap = true; if (kind === 'jaap') d.jaapBonus = true; } else d[kind] = true;
+  const id = `${kind}:${date}`;
+  if (kind !== 'jaap-active' && award && !next.ledger.some(e => e.id === id || (kind !== 'jaap' && e.id === `daily:${date}`))) {
+    next = { ...next, balance: next.balance + 10, preActivation: [], ledger: [...next.ledger, { id, kind: kind as 'quiz' | 'ritual' | 'jaap', from: date, to: date, amount: 10, days: 1 }] };
+  }
+  if (d.quiz && d.ritual && !d.rewarded) {
+    d.rewarded = true;
+    const streak = next.lastCompleted === shiftDay(date, -1) && next.current > 0 ? next.current + 1 : 1;
+    if (growTree && !next.tree.completed) {
+      next = transition(next, 'growth', Math.min(30, next.tree.level + 1), date, losses);
+      if (next.tree.level === 30) next = { ...next, tree: { ...next.tree, completed: date, completedCount: next.tree.completedCount + 1 } };
+    }
+    next = { ...next, preActivation: [], activated: next.activated ?? date, current: growTree ? Math.min(30, streak) : streak, best: Math.max(next.best, streak), total: next.total + 1, lastCompleted: date };
+    for (const [milestone, amount] of [[7, 40], [30, 100]]) if (next.tree.level >= milestone && !next.tree.bonuses.includes(milestone)) next = { ...next, tree: { ...next.tree, bonuses: [...next.tree.bonuses, milestone] }, balance: next.balance + amount, milestones: [...new Set([...next.milestones, milestone])], ledger: [...next.ledger, { id: `milestone:${next.tree.cycle}:${milestone}`, cycle: next.tree.cycle, kind: 'milestone', from: date, to: date, days: 1, amount, milestone }] };
+  }
+  return { ...next, days: { ...next.days, [date]: d } };
 }
 export function createProgressWriter(save: (raw: string) => Promise<void>) {
   let tail: Promise<unknown> = Promise.resolve();

@@ -10,7 +10,7 @@ export type FcmMessage = {
   android: { priority: 'HIGH'; ttl: string; restricted_package_name: string; notification: { channel_id: string; sound?: string; default_sound: boolean; tag: string } };
   expiresAt: number;
 };
-export type PushResult = { success: true; messageId: string } | { success: false; code: string; retryAfterMs?: number };
+export type PushResult = { success: true; messageId: string } | { success: false; code: string; diagnostic?: string; retryAfterMs?: number };
 export type PushProvider = { send(messages: FcmMessage[]): Promise<PushResult[]> };
 export function buildFcmMessage(c: Campaign, recipient: { uid: string; token: string; language: NotificationLanguage }, now = Date.now()): FcmMessage {
   const payload = { kind: 'owner-announcement', version: 1, campaignId: c.id, deliveryId: recipient.uid, destination: c.destination, sound: c.sound };
@@ -19,7 +19,7 @@ export function buildFcmMessage(c: Campaign, recipient: { uid: string; token: st
     notification: messageFor(c, recipient.language),
     // SDK 57 Android exposes JSON data.body as notification.request.content.data.
     data: { body: JSON.stringify(payload), sound: c.sound ? 'default' : 'none' },
-    android: { priority: 'HIGH', ttl: `${Math.max(0, Math.floor((c.expiresAt - now) / 1000))}s`, restricted_package_name: 'com.anonymous.geeta', notification: { channel_id: c.sound ? OWNER_CHANNEL : OWNER_SILENT_CHANNEL, default_sound: c.sound, ...(c.sound ? { sound: 'default' } : {}), tag: `${c.id}-${recipient.uid}` } },
+    android: { priority: 'HIGH', ttl: `${Math.max(0, Math.floor((c.expiresAt - now) / 1000))}s`, restricted_package_name: 'com.zrf.aarambh', notification: { channel_id: c.sound ? OWNER_CHANNEL : OWNER_SILENT_CHANNEL, default_sound: c.sound, ...(c.sound ? { sound: 'default' } : {}), tag: `${c.id}-${recipient.uid}` } },
     expiresAt: c.expiresAt,
   };
   if (Buffer.byteLength(JSON.stringify({ notification: message.notification, data: message.data, android: message.android })) > 4096) throw new Error('Notification payload exceeds FCM 4096-byte limit');
@@ -54,14 +54,22 @@ export function createFcmProvider(credentials: () => Promise<{ projectId: string
         const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
         try {
           const response = await transport(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }), signal: controller.signal });
-          const body = await response.json() as { name?: string; error?: { status?: string; details?: { errorCode?: string }[] } };
+          const body = await response.json() as { name?: string; error?: { status?: string; message?: string; details?: { errorCode?: string; fieldViolations?: {field?: string}[] }[] } };
           if (response.ok) results[index] = typeof body.name === 'string' && body.name ? { success: true, messageId: body.name } : { success: false, code: 'notification/unknown-response' };
           else {
             const rawCode = body.error?.details?.find(d => d.errorCode)?.errorCode ?? body.error?.status ?? 'notification/unknown-response';
             const code = rawCode === 'RESOURCE_EXHAUSTED' ? 'QUOTA_EXCEEDED' : rawCode;
             const header = response.headers.get('retry-after');
             const delay = header ? /^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now()) : 0;
-            results[index] = { success: false, code, retryAfterMs: Number.isFinite(delay) ? delay : 0 };
+            const field = body.error?.details?.flatMap(detail => detail.fieldViolations ?? [])
+              .find(violation => /^message(?:[.][a-zA-Z_]+|\[\d+\]){1,12}$/.test(violation.field ?? ''))?.field;
+            const reason = body.error?.message ?? '';
+            const diagnostic = code !== 'INVALID_ARGUMENT' ? undefined
+              : field ? `Rejected FCM field: ${field}`
+              : /package\s*name/i.test(reason) ? 'Android package mismatch'
+              : /not a valid FCM registration token|invalid registration token/i.test(reason) ? 'Invalid registration token'
+              : undefined;
+            results[index] = { success: false, code, ...(diagnostic && { diagnostic }), retryAfterMs: Number.isFinite(delay) ? delay : 0 };
           }
         } catch { results[index] = { success: false, code: 'notification/submission-unknown' }; }
         finally { clearTimeout(timer); }

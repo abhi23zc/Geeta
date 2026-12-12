@@ -43,6 +43,30 @@
       },
       "oauth_client": [
         {
+          "client_id": "941217912619-6esnn5j5nm5k6j0ni9etl95ageitg0nl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zrf.aarambh",
+            "certificate_hash": "f74b0dfc0b9ff0fad033a5b255a0d3381892ca2d"
+          }
+        },
+        {
+          "client_id": "941217912619-cdehvboj1itdu9hjaadkr8aghnkk52ca.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zrf.aarambh",
+            "certificate_hash": "bef7de45d9748f2d3c59ce313b4fefe5cf34d172"
+          }
+        },
+        {
+          "client_id": "941217912619-lk2svdna1v7an1gft4u1ns6oo9reu44t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zrf.aarambh",
+            "certificate_hash": "8d7cfa32e197da93b6b0b19278e7b97b8a8f7611"
+          }
+        },
+        {
           "client_id": "941217912619-2o7k4psgg3hsbfhqr0t88qk8lu7lg27i.apps.googleusercontent.com",
           "client_type": 3
         }

@@ -39,6 +39,11 @@
           "queryScope": "COLLECTION_GROUP"
         }
       ]
+    },
+    {
+      "collectionGroup": "accountProgress",
+      "fieldPath": "snapshot",
+      "indexes": []
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import Purchases, { type CustomerInfo, type PurchasesOffering, type PurchasesPackage } from 'react-native-purchases';
@@ -83,17 +84,23 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     };
   }, [applyInfo, refresh]);
 
-  const run = useCallback(async (action: () => Promise<CustomerInfo | null>) => {
+  const run = useCallback(async (operation: 'purchase' | 'restore' | 'paywall' | 'manage', action: () => Promise<CustomerInfo | null>) => {
     if (locked.current) return null;
     locked.current = true;
     setBusy(true);
     setError(null);
+    track('subscription_action', { action: operation, outcome: 'requested' });
     try {
       await ensureConfigured();
       const info = await action();
       if (info) applyInfo(info);
+      track('subscription_action', {
+        action: operation,
+        outcome: !info ? 'cancelled' : operation === 'manage' || hasPro(info) ? 'succeeded' : operation === 'purchase' ? 'pending' : 'skipped',
+      });
       return info;
     } catch (e) {
+      track('subscription_action', { action: operation, outcome: purchaseWasCancelled(e) ? 'cancelled' : 'failed' });
       if (!purchaseWasCancelled(e) && mounted.current) setError(purchaseErrorMessage(e));
       return null;
     } finally {
@@ -102,12 +109,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }
   }, [applyInfo]);
 
-  const purchase = (pkg: PurchasesPackage) => run(async () => {
+  const purchase = (pkg: PurchasesPackage) => run('purchase', async () => {
     const { customerInfo: info } = await Purchases.purchasePackage(pkg);
     return info;
   });
-  const restore = () => run(() => Purchases.restorePurchases());
-  const presentPaywall = () => run(async () => {
+  const restore = () => run('restore', () => Purchases.restorePurchases());
+  const presentPaywall = () => run('paywall', async () => {
     const current = (await Purchases.getOfferings()).current;
     if (!current) throw new Error('No plans are available right now. Please try again later.');
     const result = await RevenueCatUI.presentPaywallIfNeeded({
@@ -123,7 +130,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // Check the entitlement, rather than treating a successful transaction as Pro access.
     return refreshInfo();
   });
-  const presentCustomerCenter = () => run(async () => {
+  const presentCustomerCenter = () => run('manage', async () => {
     await RevenueCatUI.presentCustomerCenter({
       callbacks: {
         onRestoreCompleted: ({ customerInfo: info }) => applyInfo(info),

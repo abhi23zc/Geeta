@@ -37,7 +37,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { AruMascot } from "@/components/aru-mascot";
 import { Screen, TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
-import { posthog } from "@/config/posthog";
+import { analyticsAttemptId, track, trackControl } from '@/analytics/events';
 import { OnboardingButton } from "@/features/onboarding/button";
 import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 import { replaceAppRoute } from "@/navigation/route-actions";
@@ -221,6 +221,14 @@ export default function Breathe() {
   });
   const active = lifecycle === "active" && focused && foreground && !showSkipDialog && !tour.active;
   const complete = lifecycle === "complete";
+  const [analyticsId] = useState(analyticsAttemptId);
+  const startedAnalytics = useRef(false);
+  const analyticsEntry = entry === 'alarm' ? 'alarm' : 'manual';
+  useEffect(() => {
+    if (!active || startedAnalytics.current) return;
+    startedAnalytics.current = true;
+    track('breathing_started', { attempt_id: analyticsId, entry_point: analyticsEntry });
+  }, [active, analyticsEntry, analyticsId]);
 
   // Derive the phase from one clock so every round stays exactly 4–4–6.
   const { phaseIndex, secondsLeft, currentRound } = breathingFrame(elapsedTotalSeconds);
@@ -444,8 +452,10 @@ export default function Breathe() {
     } catch {}
 
     completeBreathing();
-    posthog?.capture('breathing_completed', {
-      entry_point: entry ?? 'manual',
+    track('breathing_completed', {
+      entry_point: analyticsEntry,
+      attempt_id: analyticsId,
+      duration_seconds: TOTAL_SESSION_SEC,
       round_count: TOTAL_ROUNDS,
     });
 
@@ -453,7 +463,7 @@ export default function Breathe() {
       withTiming(1.15, { duration: 400, easing: Easing.out(Easing.ease) }),
       withTiming(1, { duration: 300, easing: Easing.inOut(Easing.ease) }),
     );
-  }, [complete, completeBreathing, celebrateScale, entry]);
+  }, [complete, completeBreathing, celebrateScale, analyticsEntry, analyticsId]);
 
   // Animated circle dash offset
   const animatedCircleProps = useAnimatedProps(() => {
@@ -511,6 +521,7 @@ export default function Breathe() {
 
   const offerSkip = useCallback(() => {
     if (continuing.current || elapsed.current >= TOTAL_SESSION_SEC || !focusedRef.current || appState.current !== 'active') return;
+    trackControl('breathing', 'offer_skip');
     skipDialog.current = true;
     setShowSkipDialog(true);
   }, []);
@@ -523,6 +534,7 @@ export default function Breathe() {
     setSkipError(false);
     try {
       if (sessionId) await skipAlarmBreathing(sessionId);
+      track('breathing_skipped', { entry_point: analyticsEntry, attempt_id: analyticsId, duration_seconds: elapsed.current });
       if (navigation.isFocused()) replaceAppRoute(navigation, '/gita', { entry: entry === 'alarm' ? 'alarm' : 'manual' });
       skipDialog.current = false;
       setShowSkipDialog(false);
@@ -532,15 +544,18 @@ export default function Breathe() {
       continuing.current = false;
       setSkipping(false);
     }
-  }, [entry, navigation, sessionId]);
+  }, [analyticsEntry, analyticsId, entry, navigation, sessionId]);
 
   const exitToHome = useCallback(() => {
+    if (startedAnalytics.current && elapsed.current < TOTAL_SESSION_SEC) {
+      track('breathing_exited', { entry_point: analyticsEntry, attempt_id: analyticsId, duration_seconds: elapsed.current });
+    }
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
     }
     replaceAppRoute(navigation, "/");
-  }, [navigation]);
+  }, [analyticsEntry, analyticsId, navigation]);
 
   const formatMinSec = (totalSec: number) => {
     const m = Math.floor(totalSec / 60);

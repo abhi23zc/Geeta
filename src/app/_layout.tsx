@@ -4,12 +4,13 @@ import { JaapProvider } from '@/features/jaap/provider';
 import { PracticeWidgetSnapshots } from '@/features/home-widgets/snapshots';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DockLayoutProvider, TabBar } from '@/components/ritual-ui';
 import {
   configureAlarmNotifications,
+  getRewardOccurrence,
   reconcileAlarm,
 } from '@/services/alarm';
 import { RitualProvider } from '@/state/ritual-store';
@@ -31,7 +32,10 @@ import { SubscriptionProvider } from '@/features/subscriptions/provider';
 import { MusicPlayerProvider } from '@/state/music-player-store';
 import { MiniPlayer } from '@/components/music/mini-player';
 import { FullScreenPlayer } from '@/components/music/full-screen-player';
-import { ScreenTourOverlay, ScreenTourProvider } from '@/features/screen-tour';
+import { ScreenTourOverlay, ScreenTourProvider, useScreenTourContext } from '@/features/screen-tour';
+import { useStoreReviewCoordinator } from '@/features/reviews/coordinator';
+import { analyticsScreen } from '@/analytics/screens';
+import { track, trackScreen } from '@/analytics/events';
 import { PostHogAppProvider } from '@/config/posthog';
 
 const alarmScreenLayout: NonNullable<React.ComponentProps<typeof Stack>['screenLayout']> =
@@ -52,9 +56,24 @@ function AppChrome() {
     normalizedPath === '/gita' ||
     normalizedPath === '/daily-shloka' ||
     normalizedPath === '/downloads' ||
-    normalizedPath === '/saved';
+    normalizedPath === '/saved' ||
+    normalizedPath === '/settings';
   const introduction = !record || needsIntroduction(record);
+  const { activeTour } = useScreenTourContext();
+  useStoreReviewCoordinator(normalizedPath, !introduction, !!activeTour);
   const showTabs = !introduction && !presentation.active && !isExcluded && TAB_ROUTES.has(normalizedPath);
+
+  const lastScreen = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!record) return;
+    const screen = analyticsScreen(normalizedPath, __DEV__);
+    if (!screen) { lastScreen.current = undefined; return; }
+    if (introduction && !['onboarding', 'alarm_setup', 'alarm_help', 'language'].includes(screen) && !presentation.active) return;
+    if (lastScreen.current === normalizedPath) return;
+    lastScreen.current = normalizedPath;
+    trackScreen(screen);
+    if (screen === 'alarm_wake') track('alarm_wake_shown', { test_alarm: getRewardOccurrence()?.test ?? false });
+  }, [introduction, normalizedPath, presentation.active, record]);
 
   useEffect(() => {
     const refresh = () => configureAlarmNotifications().then(reconcileAlarm).catch(() => undefined);
@@ -72,6 +91,7 @@ function AppChrome() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="gita" />
         <Stack.Screen name="daily-shloka" />
+        <Stack.Screen name="widgets" />
         <Stack.Screen name="breathe" />
         <Stack.Screen name="one-minute-pause" />
         <Stack.Screen name="jaap" />
@@ -81,6 +101,7 @@ function AppChrome() {
         <Stack.Screen name="playlist/[id]" />
         <Stack.Screen name="quiz" />
         <Stack.Screen name="language" />
+        <Stack.Screen name="settings" />
         <Stack.Screen name="progress" />
         <Stack.Screen name="pro" />
         <Stack.Screen name="alarm/setup" options={{ presentation: 'card' }} />

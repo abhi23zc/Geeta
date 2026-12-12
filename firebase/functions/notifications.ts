@@ -37,7 +37,9 @@ export const notificationApi = onRequest({ region, cors: true, timeoutSeconds: 1
 });
 export const notificationDispatch = onTaskDispatched({ region, timeoutSeconds: 120, memory: '512MiB', retryConfig: { maxAttempts: 5, minBackoffSeconds: 30, maxBackoffSeconds: 3600 }, rateLimits: { maxConcurrentDispatches: 2, maxDispatchesPerSecond: 2 } }, async req => {
   const id = safeId(req.data.campaignId);
-  try { await runDispatch(getFirestore(), id, fcmProvider()); }
+  try {
+    if (await runDispatch(getFirestore(), id, fcmProvider())) await enqueue(id);
+  }
   catch { logger.error('notification_worker_failed', { campaignId: id }); throw new Error(`Notification worker failed: ${id}`); }
 });
 export const notificationScheduler = onSchedule({ region, schedule: 'every 1 minutes', timeoutSeconds: 120 }, async () => {

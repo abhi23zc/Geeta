@@ -99,7 +99,34 @@ export async function transition(db: Firestore, id: string, uid: string, patch: 
     tx.update(ref, patch); if (Object.keys(counters).length) tx.update(campaignRef(db, id), counters);
   });
 }
-async function invalidate(db: Firestore, uid: string, token: string) { await db.runTransaction(async tx => { const ref = db.doc(`notificationInstallations/${uid}`), i = (await tx.get(ref)).data(); if (i?.token === token) tx.update(ref, { tokenValid: false }); }); }
+async function settleSubmissions(db: Firestore, id: string, updates: {
+  uid: string; patch: Partial<Delivery>; invalidateToken?: string;
+}[]) {
+  if (!updates.length) return;
+  const refs = updates.map(update => deliveries(db, id).doc(update.uid));
+  const invalidations = updates.filter(update => update.invalidateToken)
+    .map(update => db.doc(`notificationInstallations/${update.uid}`));
+  await db.runTransaction(async tx => {
+    const snapshots = await tx.getAll(...refs, ...invalidations);
+    const installations = new Map(snapshots.slice(refs.length).map(row => [row.id, row]));
+    const deltas: Record<string, number> = {};
+    const increment = (key: string, amount: number) => { deltas[key] = (deltas[key] ?? 0) + amount; };
+    for (const [index, { uid, patch, invalidateToken }] of updates.entries()) {
+      const old = snapshots[index].data() as Delivery | undefined;
+      if (old?.state !== 'submitting') continue;
+      tx.update(refs[index], patch);
+      increment('counts.submitting', -1);
+      increment(`counts.${patch.state}`, 1);
+      if (patch.submitted && !old.submitted) increment('counts.submitted', 1);
+      const installation = installations.get(uid);
+      if (installation && installation.data()?.token === invalidateToken) {
+        tx.update(installation.ref, { tokenValid: false });
+      }
+    }
+    const counters = Object.fromEntries(Object.entries(deltas).map(([key, delta]) => [key, FieldValue.increment(delta)]));
+    if (Object.keys(counters).length) tx.update(campaignRef(db, id), counters);
+  });
+}
 /** Immutable object creation is the freeze checkpoint; recovering workers always reuse it. */
 async function freeze(db: Firestore, c: Campaign) {
   const file = getStorage().bucket().file(`notification-manifests/${c.id}.json`);
@@ -133,30 +160,63 @@ export async function runDispatch(db: Firestore, id: string, provider: PushProvi
     let c = (await ref.get()).data() as Campaign;
     if (c.deliveryProvider !== 'fcm') { await ref.update({ state: 'failed', failure: 'Recreate this campaign for direct FCM delivery', updatedAt: Date.now() }); return; }
     if (c.state === 'freezing' && c.expiresAt > Date.now()) { await freeze(db, c); c = (await ref.get()).data() as Campaign; }
-    if (c.state === 'freezing' && c.expiresAt > Date.now()) return;
+    if (c.state === 'freezing' && c.expiresAt > Date.now()) return true;
     // Any abandoned submission intent is ambiguous; it is never automatically resent.
     const abandoned = await deliveries(db, id).where('state', '==', 'submitting').limit(100).get();
-    for (const d of abandoned.docs) await transition(db, id, d.id, { state: 'unknown', submitted: true, error: 'Worker interrupted during provider submission' }, 'submitting');
+    await settleSubmissions(db, id, abandoned.docs.map(d => ({
+      uid: d.id, patch: { state: 'unknown', submitted: true, error: 'Worker interrupted during provider submission' },
+    })));
     const pendingQuery = deliveries(db, id).where('state', '==', 'pending');
-    const pending = await (c.state === 'cancelled' || c.expiresAt <= Date.now() ? pendingQuery : pendingQuery.where('nextAttempt', '<=', Date.now()).orderBy('nextAttempt')).orderBy(FieldPath.documentId()).limit(100).get();
+    const batchSize = 20;
+    const pending = await (c.state === 'cancelled' || c.expiresAt <= Date.now() ? pendingQuery : pendingQuery.where('nextAttempt', '<=', Date.now()).orderBy('nextAttempt')).orderBy(FieldPath.documentId()).limit(batchSize).get();
     const messages: FcmMessage[] = [], sending: Delivery[] = [];
-    for (const d of pending.docs) {
-      const delivery = d.data() as Delivery;
-      if (delivery.nextAttempt > Date.now() && c.state !== 'cancelled' && c.expiresAt > Date.now()) continue;
-      const result = await db.runTransaction(async tx => {
-        const [campaign, installation, control, row] = await Promise.all([tx.get(ref), tx.get(db.doc(`notificationInstallations/${delivery.uid}`)), tx.get(db.doc('notificationControl/current')), tx.get(d.ref)]);
-        const latest = campaign.data() as Campaign, i = installation.data() as Installation | undefined, current = row.data() as Delivery;
-        if (current.state !== 'pending' || campaign.data()?.leaseOwner !== owner) return null;
-        const reason = latest.state === 'cancelled' ? 'Campaign cancelled' : latest.expiresAt <= Date.now() ? 'Campaign expired' : !i ? 'Installation removed' : eligibility(i) ?? (i.token !== delivery.token ? 'Token changed after audience freeze' : null);
-        if (!reason && control.data()?.paused !== false) return null;
-        const state = reason ? 'cancelled' : 'submitting';
-        tx.update(d.ref, { state, ...(reason ? { error: reason } : { submittedAt: Date.now(), attempts: current.attempts + 1 }) });
-        tx.update(ref, { 'counts.pending': FieldValue.increment(-1), [`counts.${state}`]: FieldValue.increment(1) });
-        return reason ? null : { ...delivery, language: i!.language, attempts: current.attempts + 1 };
+    if (!pending.empty) {
+      const controlRef = db.doc('notificationControl/current');
+      const installationRefs = pending.docs.map(d => db.doc(`notificationInstallations/${d.id}`));
+      const prepared = await db.runTransaction(async tx => {
+        const [campaign, control, ...snapshots] = await tx.getAll(
+          ref, controlRef, ...installationRefs, ...pending.docs.map(d => d.ref),
+        );
+        const latest = campaign.data() as Campaign & { leaseOwner: string };
+        if (latest.leaseOwner !== owner) return [];
+        const ready: { delivery: Delivery; message: FcmMessage }[] = [];
+        let cancelled = 0, failed = 0;
+        for (const [index, row] of pending.docs.entries()) {
+          const current = snapshots[pending.size + index].data() as Delivery | undefined;
+          if (current?.state !== 'pending') continue;
+          const installation = snapshots[index].data() as Installation | undefined;
+          const reason = latest.state === 'cancelled' ? 'Campaign cancelled'
+            : latest.expiresAt <= Date.now() ? 'Campaign expired'
+            : !installation ? 'Installation removed'
+            : eligibility(installation) ?? (installation.token !== current.token ? 'Token changed after audience freeze' : null);
+          if (reason) {
+            tx.update(row.ref, { state: 'cancelled', error: reason });
+            cancelled++;
+            continue;
+          }
+          if (control.data()?.paused !== false || current.nextAttempt > Date.now()) continue;
+          const delivery = { ...current, language: installation!.language, attempts: current.attempts + 1 };
+          try {
+            ready.push({ delivery, message: buildFcmMessage(c, delivery) });
+          } catch {
+            tx.update(row.ref, { state: 'failed', error: 'Invalid FCM payload' });
+            failed++;
+            continue;
+          }
+          tx.update(row.ref, { state: 'submitting', submittedAt: Date.now(), attempts: delivery.attempts });
+        }
+        const processed = ready.length + cancelled + failed;
+        if (processed) tx.update(ref, {
+          'counts.pending': FieldValue.increment(-processed),
+          'counts.submitting': FieldValue.increment(ready.length),
+          'counts.cancelled': FieldValue.increment(cancelled),
+          'counts.failed': FieldValue.increment(failed),
+        });
+        return ready;
       });
-      if (result) {
-        try { const message = buildFcmMessage(c, result); sending.push(result); messages.push(message); }
-        catch { await transition(db, id, result.uid, { state: 'failed', error: 'Invalid FCM payload' }, 'submitting'); }
+      for (const { delivery, message } of prepared) {
+        sending.push(delivery);
+        messages.push(message);
       }
     }
     if (messages.length) {
@@ -164,6 +224,7 @@ export async function runDispatch(db: Firestore, id: string, provider: PushProvi
       const [latest, control, installations] = await Promise.all([ref.get(), db.doc('notificationControl/current').get(), db.getAll(...sending.map(d => db.doc(`notificationInstallations/${d.uid}`)))]);
       for (let n = sending.length - 1; n >= 0; n--) {
         const i = installations[n].data() as Installation | undefined;
+        if (latest.data()?.leaseOwner !== owner) return;
         const reason = latest.data()?.state === 'cancelled' ? 'Campaign cancelled' : c.expiresAt <= Date.now() ? 'Campaign expired' : !i ? 'Installation removed' : eligibility(i) ?? (i.token !== sending[n].token ? 'Token changed before submission' : null);
         if (reason || control.data()?.paused !== false) {
           await transition(db, id, sending[n].uid, { state: reason ? 'cancelled' : 'pending', error: reason ?? 'Dispatch paused' }, 'submitting');
@@ -174,19 +235,27 @@ export async function runDispatch(db: Firestore, id: string, provider: PushProvi
       let results: PushResult[];
       try { results = await provider.send(messages); }
       catch { results = sending.map(() => ({ success: false, code: 'notification/submission-unknown' })); }
-      for (let n = 0; n < sending.length; n++) {
-        const d = sending[n], result = results[n];
-        if (!result) { await transition(db, id, d.uid, { submitted: true, state: 'unknown', error: 'Missing FCM response' }, 'submitting'); continue; }
-        if (result.success) await transition(db, id, d.uid, { submitted: true, state: 'providerAccepted', messageId: result.messageId }, 'submitting');
-        else {
-          if (result.code === 'UNREGISTERED') await invalidate(db, d.uid, d.token);
-          await transition(db, id, d.uid, { submitted: !['notification/expired', 'notification/credentials-unavailable'].includes(result.code), state: fcmDisposition(result.code, d.attempts), nextAttempt: Date.now() + retryDelay(d.attempts, result.retryAfterMs), error: result.code }, 'submitting');
-        }
-      }
+      await settleSubmissions(db, id, sending.map((delivery, index) => {
+        const result = results[index];
+        const uid = delivery.uid;
+        if (!result) return { uid, patch: { submitted: true, state: 'unknown', error: 'Missing FCM response' } };
+        if (result.success) return { uid, patch: { submitted: true, state: 'providerAccepted', messageId: result.messageId } };
+        return {
+          uid,
+          patch: {
+            submitted: !['notification/expired', 'notification/credentials-unavailable'].includes(result.code),
+            state: fcmDisposition(result.code, delivery.attempts),
+            nextAttempt: Date.now() + retryDelay(delivery.attempts, result.retryAfterMs),
+            error: result.diagnostic ? `${result.code} · ${result.diagnostic}` : result.code,
+          },
+          invalidateToken: result.code === 'UNREGISTERED' || result.diagnostic === 'Invalid registration token' ? delivery.token : undefined,
+        };
+      }));
     }
     const current = (await ref.get()).data()!;
     if (current.state === 'sending' && current.counts.pending === 0 && current.counts.submitting === 0) await ref.update({ state: 'completed', updatedAt: Date.now() });
     if (current.state === 'freezing' && c.expiresAt <= Date.now()) await ref.update({ state: 'failed', failure: 'Campaign expired before audience freeze completed', updatedAt: Date.now() });
+    return pending.size === batchSize && current.counts.pending > 0 && current.counts.pending < (c.counts?.pending ?? 0) && (current.state === 'sending' || current.state === 'cancelled');
   } finally { await db.runTransaction(async tx => { const c = (await tx.get(ref)).data(); if (c?.leaseOwner === owner) tx.update(ref, { leaseUntil: 0, leaseOwner: null }); }); }
 }
 export async function cleanupNotifications(db = getFirestore()) {

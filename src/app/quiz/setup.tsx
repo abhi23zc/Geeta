@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -72,7 +73,7 @@ export default function QuizSetup() {
                     ? t('Previously missed questions', 'पहले गलत हुए प्रश्न')
                     : t('Saved questions in treasury', 'सहेजे गए प्रश्न')
                 }
-                onPress={() => setKind(k)}
+                onPress={() => { track('quiz_option_changed', { option: 'mode', value: k }); setKind(k); }}
               />
             ))}
           </View>
@@ -88,7 +89,7 @@ export default function QuizSetup() {
         <View style={s.chipsGrid}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setTopic('all')}
+            onPress={() => { track('quiz_option_changed', { option: 'topic', value: 'all' }); setTopic('all'); }}
             style={[
               s.chip,
               topic === 'all' && s.chipSelected,
@@ -105,7 +106,7 @@ export default function QuizSetup() {
             <Pressable
               key={tp.id}
               accessibilityRole="button"
-              onPress={() => setTopic(tp.id)}
+              onPress={() => { track('quiz_option_changed', { option: 'topic', value: tp.id }); setTopic(tp.id); }}
               style={[
                 s.chip,
                 topic === tp.id && s.chipSelected,
@@ -140,7 +141,7 @@ export default function QuizSetup() {
                 }[d]
               }
               selected={difficulty === d}
-              onPress={() => setDifficulty(d)}
+              onPress={() => { track('quiz_option_changed', { option: 'difficulty', value: d }); setDifficulty(d); }}
               style={useFourColDifficulty ? s.flexButton : s.halfGridButton}
             />
           ))}
@@ -160,7 +161,7 @@ export default function QuizSetup() {
               numberOfLines={1}
               label={t(`${n} Questions`, `${n} प्रश्न`)}
               selected={count === n}
-              onPress={() => setCount(n)}
+              onPress={() => { track('quiz_option_changed', { option: 'count', value: n }); setCount(n); }}
               style={stackRoundLength ? s.fullWrapButton : s.flexButton}
             />
           ))}

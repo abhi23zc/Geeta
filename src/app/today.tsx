@@ -16,6 +16,7 @@ import {
 } from "@/features/screen-tour";
 import { useLanguage } from "@/i18n/provider";
 import { taskDisplayTitle } from "@/i18n/task-copy";
+import { notificationScheduleChanged, requestEngagementNotificationPermission } from '@/services/engagement-notifications';
 import { useContent } from "@/state/content-store";
 import {
   TASK_CATEGORIES,
@@ -46,8 +47,9 @@ import {
   Alert,
   AppState,
   KeyboardAvoidingView,
-  Modal,
+  Linking,
   Platform,
+  Modal,
   Pressable,
   ScrollView,
   SectionList,
@@ -427,8 +429,26 @@ function TaskEditor({
       timeMinutes,
       reminderEnabled: !anytime && reminderEnabled,
     };
-    if (task ? updateTask(task.id, input) : createTask(input)) onClose();
-    else setError("This intention could not be saved. Please try again.");
+    if (!(task ? updateTask(task.id, input) : createTask(input))) {
+      setError("This intention could not be saved. Please try again.");
+      return;
+    }
+    onClose();
+    if (input.reminderEnabled && Platform.OS !== 'web') {
+      const checkPermission = async () => {
+        const granted = await requestEngagementNotificationPermission().catch(() => false);
+        notificationScheduleChanged();
+        if (!granted) Alert.alert(
+          translateText('Reminder paused'),
+          translateText('Your intention is saved. Allow notifications in your device settings to receive its reminder.'),
+          [
+            { text: translate('Cancel'), style: 'cancel' },
+            { text: translateText('Open device settings'), onPress: () => { void Linking.openSettings(); } },
+          ],
+        );
+      };
+      void checkPermission();
+    }
   };
 
   const remove = () =>
@@ -452,10 +472,7 @@ function TaskEditor({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={s.modalBackdrop}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
+      <KeyboardAvoidingView style={s.modalBackdrop} behavior="padding">
         <View
           accessibilityViewIsModal
           style={[
@@ -699,6 +716,7 @@ export default function Today() {
   const header = (
     <View style={s.headerWrap}>
       <Header
+        back
         eyebrow={translate("Today")}
         showActions={false}
         rightAction={<TourHelpButton screenId="today" />}

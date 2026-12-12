@@ -10,6 +10,27 @@ service cloud.firestore {
     match /notificationTokens/{id} { allow read: if admin(); allow write: if false; }
     match /notificationControl/{id} { allow read: if admin(); allow write: if false; }
     match /notificationAudit/{id} { allow read: if admin(); allow write: if false; }
+    match /accountProgress/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid &&
+          request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      function validProgress() {
+        let data = request.resource.data;
+        let fields = ['schemaVersion', 'snapshot', 'balance', 'currentStreak', 'bestStreak', 'completedDays', 'treeLevel', 'updatedAt'];
+        return data.keys().hasAll(fields) && data.keys().hasOnly(fields) &&
+          data.schemaVersion == 1 && data.snapshot is string && data.snapshot.size() <= 950000 &&
+          data.balance is int && data.balance >= 0 &&
+          data.currentStreak is int && data.currentStreak >= 0 &&
+          data.bestStreak is int && data.bestStreak >= data.currentStreak &&
+          data.completedDays is int && data.completedDays >= data.bestStreak &&
+          data.treeLevel is int && data.treeLevel >= 0 && data.treeLevel <= 30 &&
+          data.updatedAt == request.time;
+      }
+      allow get: if owner() || admin();
+      allow list: if admin();
+      allow create, update: if owner() && validProgress();
+    }
     match /{document=**} { allow read: if admin(); allow write: if false; }
   }
 }

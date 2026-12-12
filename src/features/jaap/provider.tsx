@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useProgress } from '@/features/progress/provider';
@@ -43,7 +44,14 @@ function useJaapController(){
   const pause=useCallback(async()=>{stopped.current=true;return send({type:'pause',at:new Date().toISOString()});},[send]);
   useEffect(()=>{const sub=AppState.addEventListener('change',next=>{if(next!=='active')void pause();});return()=>sub.remove();},[pause]);
   return useMemo(()=>({state,ready,error,busy:pending>0,retry:load,timezone:timezone,
-    async begin(resumeOnly=false){const session=activeSession(current.current);if((resumeOnly&&!session)||!progress.ready||getAlarmPresentationState().active)return undefined;stopped.current=false;const value=await send(session?{type:'resume',at:new Date().toISOString()}:{type:'start',id:jaapId(),at:new Date().toISOString(),timezone:timezone});if(!value)stopped.current=true;return value;},
+    async begin(resumeOnly=false){const session=activeSession(current.current);if((resumeOnly&&!session)||!progress.ready||getAlarmPresentationState().active)return undefined;stopped.current=false;const value=await send(session?{type:'resume',at:new Date().toISOString()}:{type:'start',id:jaapId(),at:new Date().toISOString(),timezone:timezone});if (!value) stopped.current = true;
+      const next = value && activeSession(value);
+      if (next && !next.paused) {
+        if (!session) track('jaap_session_started', { attempt_id: next.id });
+        else if (session.paused) track('jaap_session_control', { attempt_id: next.id, action: 'resumed' });
+      }
+      return value;
+    },
     async count(onSaved?:(total:number)=>void){
       if(stopped.current||error||getAlarmPresentationState().active||!progress.ready)return undefined;
       return send({type:'count',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true,onSaved && (value=>{
@@ -53,11 +61,40 @@ function useJaapController(){
         }
       }));
     },
-    undo:()=>send({type:'undo',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true),pause,
+    undo:()=>send({type:'undo',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true),
+    async pause() {
+      const session = activeSession(current.current);
+      const value = await pause();
+      if (value && session && !session.paused) track('jaap_session_control', { action: 'paused', attempt_id: session.id });
+      return value;
+    },
     reset:()=>send({type:'reset',id:jaapId(),at:new Date().toISOString(),timezone:timezone},true),
-    async finish(){stopped.current=true;return send({type:'finish',at:new Date().toISOString()},true);},
-    preferences:(patch:Partial<JaapPreferences>)=>send({type:'preferences',patch}),
-    async selectMantra(id:string){if(activeSession(current.current)&&selectedMantra(current.current).id!==id){const finished=await send({type:'finish',at:new Date().toISOString()},true);if(!finished)return undefined;stopped.current=true;}return send({type:'preferences',patch:{mantraId:id,setupComplete:true}});},
+    async finish() {
+      stopped.current = true;
+      const session = activeSession(current.current);
+      const value = await send({type:'finish',at:new Date().toISOString()},true);
+      const finished = session && value?.sessions.find(item => item.id === session.id);
+      if (finished) track('jaap_session_completed', {
+        attempt_id: finished.id, active_minutes: Math.floor(finished.activeMs / 60000),
+        duration_seconds: Math.floor(finished.activeMs / 1000), chant_count: finished.total,
+      });
+      return value;
+    },
+    async preferences(patch: Partial<JaapPreferences>) {
+      const value = await send({ type: 'preferences', patch });
+      if (value) {
+        if (patch.material !== undefined) track('jaap_preference_changed', { preference: 'mala' });
+        if (patch.dailyMalas !== undefined) track('jaap_preference_changed', { preference: 'target' });
+        if (patch.reminderEnabled !== undefined || patch.reminderMinutes !== undefined) {
+          track('jaap_preference_changed', { preference: 'reminder' });
+        }
+      }
+      return value;
+    },
+    async selectMantra(id:string){if(activeSession(current.current)&&selectedMantra(current.current).id!==id){const finished=await send({type:'finish',at:new Date().toISOString()},true);if(!finished)return undefined;stopped.current=true;}const value = await send({type:'preferences',patch:{mantraId:id,setupComplete:true}});
+      if (value) track('jaap_preference_changed', { preference: 'mantra' });
+      return value;
+    },
     addMantra:(mantra:Mantra)=>send({type:'mantra',mantra}),
   }),[state,ready,error,pending,load,send,pause,progress.ready,timezone]);
 }

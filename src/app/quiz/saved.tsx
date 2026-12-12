@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Bookmark, Trash2 } from 'lucide-react-native';
@@ -102,7 +103,9 @@ export default function Saved() {
                 void commit(p => ({
                   ...p,
                   saved: p.saved.filter(id => id !== item.id),
-                }));
+                })).then(saved => {
+                  if (saved) track('content_saved', { content_type: 'quiz', content_id: item.id, saved: false });
+                });
               }}
               style={s.removeBtn}
             />

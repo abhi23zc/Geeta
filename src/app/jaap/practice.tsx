@@ -1,6 +1,7 @@
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
-import { posthog } from "@/config/posthog";
+import { track } from '@/analytics/events';
+import { offerStoreReview } from '@/features/reviews/coordinator';
 import { JaapSoundButton, useJaapAudio } from "@/features/jaap/audio";
 import { Bead, MalaCounter, materialNames } from "@/features/jaap/mala";
 import {
@@ -133,6 +134,7 @@ export default function FullScreenJaapPractice() {
         !jaap.ready || !progressReady || jaap.busy || jaap.error) return;
     handledWidget.current = true;
     router.setParams({ widget: undefined });
+    track('feature_opened', { feature: 'jaap', entry_point: 'widget' });
     if (!p.setupComplete || !session) {
       router.replace("/jaap");
     } else if (session.paused) {
@@ -209,10 +211,6 @@ export default function FullScreenJaapPractice() {
       const finished = value?.sessions.find((item) => item.id === session?.id);
       if (finished) {
         setSummary({ count: finished.total, activeMs: finished.activeMs });
-        posthog?.capture('jaap_session_completed', {
-          active_minutes: Math.floor(finished.activeMs / 60000),
-          chant_count: finished.total,
-        });
       }
     });
   };
@@ -607,6 +605,9 @@ export default function FullScreenJaapPractice() {
               secondary
               label={t("Done")}
               onPress={() => {
+                if (summary && summary.count > 0 && focused && !alarm.active) {
+                  offerStoreReview({ trigger: 'jaap', from: '/jaap/practice', destination: '/jaap' });
+                }
                 setSummary(null);
                 setGoal(false);
                 audio.suspend();

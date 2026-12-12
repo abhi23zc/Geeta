@@ -1,3 +1,4 @@
+import { analyticsAttemptId, track, trackControl } from '@/analytics/events';
 import { serializedAudioMode } from '@/services/music/ownership';
 import { useDecorativeMotion } from '@/hooks/use-motion-environment';
 import { StorageRecoveryNotice } from "@/components/storage-recovery-notice";
@@ -10,6 +11,7 @@ import {
   useNavigation,
 } from "expo-router";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
+import { offerStoreReview } from "@/features/reviews/coordinator";
 import {
   Bookmark,
   CheckCircle2,
@@ -22,7 +24,7 @@ import {
   Sun,
   Sunrise,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   AppState,
@@ -653,6 +655,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
   const { entry: requestedEntry } = useLocalSearchParams<{ entry?: "alarm" | "manual" }>();
   const entry = fromWidget ? undefined : requestedEntry;
   const rewardOccurrence = useRef(getRewardOccurrence());
+  const completedAlarmForReview = useRef<string | null>(null);
   const [sessionId] = useState(() =>
     entry === "alarm" ? getAlarmPresentationState().sessionId : null,
   );
@@ -931,6 +934,35 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
   const hindi = segments.filter((item) => item.kind === "meaning");
   const isBookmarked = progressStore.bookmarks.has(verse.id);
   const currentStreak = dailyProgress?.current ?? 0;
+  const analyticsContent = useMemo(() => ({
+    content_type: fromWidget ? 'daily_shloka' as const : 'gita' as const,
+    content_id: verse.id,
+    entry_point: fromWidget ? 'widget' as const : entry === 'alarm' ? 'alarm' as const : 'manual' as const,
+  }), [entry, fromWidget, verse.id]);
+  const audioAttempt = useRef<{ id: string; started: boolean; ended: boolean } | undefined>(undefined);
+  useEffect(() => {
+    if (!focused) return;
+    track('shloka_viewed', analyticsContent);
+    if (analyticsContent.entry_point === 'widget') track('feature_opened', { feature: 'daily_shloka', entry_point: 'widget' });
+  }, [analyticsContent, focused]);
+  useEffect(() => {
+    if (!focused) return;
+    const state = playback.state;
+    if (state === 'playing') {
+      const previous = audioAttempt.current;
+      if (!previous || previous.ended) audioAttempt.current = { id: analyticsAttemptId(), started: false, ended: false };
+      const attempt = audioAttempt.current!;
+      track(attempt.started ? 'shloka_audio_resumed' : 'shloka_audio_started', { ...analyticsContent, attempt_id: attempt.id });
+      attempt.started = true;
+    } else if (state === 'finished' || state === 'unavailable') {
+      const previous = audioAttempt.current;
+      if (previous?.ended || (state === 'finished' && !previous?.started)) return;
+      const attempt = previous ?? { id: analyticsAttemptId(), started: false, ended: false };
+      attempt.ended = true;
+      audioAttempt.current = attempt;
+      track(state === 'finished' ? 'shloka_audio_completed' : 'shloka_audio_failed', { ...analyticsContent, attempt_id: attempt.id });
+    }
+  }, [analyticsContent, focused, playback.state]);
 
   const transliterationLines = verse.transliteration
     ? verse.transliteration.split("\n").map(toSimpleEnglish)
@@ -942,21 +974,34 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
       setCheckpointError("Could not save ritual progress. Please retry."),
     );
   }, [persist]);
+  const pauseNarration = useCallback(() => {
+    if (audioAttempt.current?.started && !audioAttempt.current.ended) {
+      track('shloka_audio_paused', { ...analyticsContent, attempt_id: audioAttempt.current.id });
+    }
+    pause();
+  }, [analyticsContent, pause]);
   const startNarration = useCallback(() => {
+    audioAttempt.current = { id: analyticsAttemptId(), started: false, ended: false };
+    track('shloka_audio_requested', { ...analyticsContent, attempt_id: audioAttempt.current.id });
     void controllerRef.current?.play(true);
-  }, []);
+  }, [analyticsContent]);
   const resumeNarration = useCallback(() => {
+    if (!audioAttempt.current || audioAttempt.current.ended) {
+      audioAttempt.current = { id: analyticsAttemptId(), started: false, ended: false };
+      track('shloka_audio_requested', { ...analyticsContent, attempt_id: audioAttempt.current.id });
+    }
     void controllerRef.current?.play();
-  }, []);
+  }, [analyticsContent]);
   const playFromStart = useCallback(() => {
     autoStartAttempted.current = true;
-    void controllerRef.current?.play(true);
-  }, []);
+    startNarration();
+  }, [startNarration]);
 
   const selectTab = useCallback((tab: "shloka" | "meaning" | "padartha") => {
     manualTabSelection.current = true;
     setViewTab(tab);
-  }, []);
+    track('shloka_tab_changed', { ...analyticsContent, tab });
+  }, [analyticsContent]);
 
   const completePractice = useCallback(async () => {
     if (
@@ -992,6 +1037,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
         );
         if (!saved) throw new Error("Ritual receipt unavailable");
         setPointsPending(!(await refreshRewards()));
+        completedAlarmForReview.current = sessionId ?? null;
       }
       progressStore.completeDailyPractice(localDateKey(), verse.id);
       setSessionComplete(true);
@@ -1001,7 +1047,9 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
         paused: true,
         complete: true,
       });
+      track('shloka_practice_completed', analyticsContent);
     } catch {
+      track('shloka_practice_failed', analyticsContent);
       Alert.alert(
         translate("Progress"),
         translate("Could not save ritual progress. Please retry."),
@@ -1010,6 +1058,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
       completingReward.current = false;
     }
   }, [
+    analyticsContent,
     breathingSkipped,
     entry,
     fromWidget,
@@ -1039,14 +1088,19 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
     pause();
     try {
       await persist({ complete: true, paused: true });
-      if (navigation.isFocused()) replaceAppRoute(navigation, "/");
+      if (navigation.isFocused() && replaceAppRoute(navigation, "/")) {
+        if (sessionId && completedAlarmForReview.current === sessionId) {
+          completedAlarmForReview.current = null;
+          offerStoreReview({ trigger: 'alarm_routine', from: '/gita', destination: '/' });
+        }
+      }
     } catch {
       Alert.alert(
         translate("Progress"),
         translate("Could not save ritual progress. Please retry."),
       );
     }
-  }, [navigation, pause, persist, sessionComplete, translate]);
+  }, [navigation, pause, persist, sessionComplete, sessionId, translate]);
 
   useEffect(() => {
     if (fromWidget) return;
@@ -1140,6 +1194,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
           getAlarmPresentationState().stage !== "gita"))
     )
       return;
+    track('content_share_requested', analyticsContent);
     await Share.share({
       title:
         translate("Today’s Gita ·") + " " + verse.chapter + "." + verse.verse,
@@ -1150,7 +1205,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
         "\n\n" +
         verse.meaning +
         "\n\n— Bhagavad Gita",
-    }).catch(() => undefined);
+    }).catch(() => track('content_share_failed', analyticsContent));
   };
 
   const handleMascotTap = () => {
@@ -1288,6 +1343,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
               if (!isBookmarked)
                 void saveTeaching(verse).catch(() => undefined);
               progressStore.toggleBookmark(verse.id);
+              track('content_saved', { ...analyticsContent, saved: !isBookmarked });
             }}
             accessibilityLabel={translateText(
               isBookmarked
@@ -1387,7 +1443,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   }
                   onPress={
                     isPlaying
-                      ? pause
+                      ? pauseNarration
                       : playback.state === "finished"
                         ? playFromStart
                         : resumeNarration
@@ -1646,7 +1702,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   <Animated.View entering={FadeIn.duration(240)}>
                     <WordMeaningsTray
                       words={verse.words}
-                      onSelectWord={(w) => setSelectedWord(w)}
+                      onSelectWord={(w) => { trackControl(analyticsContent.content_type, 'word_meaning'); setSelectedWord(w); }}
                       selectedWord={selectedWord}
                       isSmall={isSmall}
                       isTablet={isTablet}
@@ -1879,7 +1935,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
           {/* Word Meanings Tray */}
           <WordMeaningsTray
             words={verse.words}
-            onSelectWord={setSelectedWord}
+            onSelectWord={(w) => { trackControl(analyticsContent.content_type, 'word_meaning'); setSelectedWord(w); }}
             selectedWord={selectedWord}
             isSmall={isSmall}
             isTablet={isTablet}
@@ -1923,7 +1979,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
               }}
               accessibilityLabel={translate(isPlaying ? "Pause" : "Replay")}
               accessibilityRole="button"
-              onPress={isPlaying ? pause : playFromStart}
+              onPress={isPlaying ? pauseNarration : playFromStart}
               style={({ pressed }) => [
                 s.relistenBtn,
                 isSmall && {

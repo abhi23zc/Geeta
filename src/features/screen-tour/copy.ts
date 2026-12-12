@@ -50,15 +50,15 @@ export function formatStepOf(current: number, total: number, language: AppLangua
 
 export const tourStepCopy = {
   // ── Home ────────────────────────────────────────────────────────────────────
-  'home.language.title': {
-    en: 'Switch Language Anytime',
-    hi: 'कभी भी भाषा बदलें',
-    hinglish: 'Kabhi bhi language badlein',
+  'home.settings.title': {
+    en: 'Settings',
+    hi: 'सेटिंग्स',
+    hinglish: 'Settings',
   },
-  'home.language.body': {
-    en: 'Tap here to change the app language at any time.',
-    hi: 'ऐप की भाषा बदलने के लिए यहाँ दबाएँ।',
-    hinglish: 'App ki language badalne ke liye yahan dabayein.',
+  'home.settings.body': {
+    en: 'Open Settings to change the app language.',
+    hi: 'ऐप की भाषा बदलने के लिए सेटिंग्स खोलें।',
+    hinglish: 'App ki language badalne ke liye Settings kholein.',
   },
   'home.growth.title': {
     en: 'Your tree',
@@ -109,6 +109,16 @@ export const tourStepCopy = {
     en: 'Open Today, Breathing, Gita or Quiz here. Use the bottom bar for music and Reels.',
     hi: 'यहाँ से आज, साँस का अभ्यास, गीता या क्विज़ खोलें। संगीत और रील्स के लिए नीचे देखें।',
     hinglish: 'Yahan se Aaj, saans ka abhyas, Gita ya Quiz kholein. Music aur Reels ke liye neeche dekhein.',
+  },
+  'home.widgets.title': {
+    en: 'Widgets for your phone',
+    hi: 'फ़ोन स्क्रीन के लिए विजेट',
+    hinglish: 'Phone screen ke liye widgets',
+  },
+  'home.widgets.body': {
+    en: 'Tap here to place today’s shloka, your jaap count, or your morning alarm right on your phone’s main screen.',
+    hi: 'आज का श्लोक, जाप गिनती या सुबह का अलार्म सीधे अपने फ़ोन की मुख्य स्क्रीन पर लगाने के लिए यहाँ दबाएँ।',
+    hinglish: 'Aaj ka shloka, jaap ginti ya subah ka alarm seedhe apne phone ki main screen par lagane ke liye yahan dabayein.',
   },
 
   // ── Progress ────────────────────────────────────────────────────────────────
@@ -322,15 +332,25 @@ export const tourStepCopy = {
     hi: 'चुने हुए संग्रह देखने, अपने पसंदीदा मंत्र सुनने या हाल में चले ट्रैक दोहराने के लिए टैब बदलें।',
     hinglish: 'Curated collections dekhne, hearted Favorites kholne ya Recent tracks replay karne ke liye tabs switch karein.',
   },
+  'library.categories.title': {
+    en: 'Sacred Categories',
+    hi: 'पवित्र श्रेणियाँ',
+    hinglish: 'Sacred Categories',
+  },
+  'library.categories.body': {
+    en: 'Tap any category card to filter tracks by theme, or tap All Sacred to view the full collection.',
+    hi: 'विषय के अनुसार ट्रैक देखने के लिए किसी श्रेणी कार्ड पर टैप करें, या पूरा संग्रह देखने के लिए सभी पर टैप करें।',
+    hinglish: 'Theme ke hisaab se tracks filter karne ke liye kisi category card par tap karein, ya poora collection dekhne ke liye All par tap karein.',
+  },
   'library.content.title': {
     en: 'Playlists & Sacred Tracks',
     hi: 'प्लेलिस्ट और पवित्र ट्रैक',
     hinglish: 'Playlists aur Sacred Tracks',
   },
   'library.content.body': {
-    en: 'Tap any playlist to see its full tracklist, tap any track to open the Full Audio Player, or tap the heart icon to save it.',
-    hi: 'पूरी सूची देखने के लिए प्लेलिस्ट पर टैप करें, प्लेयर खोलने के लिए किसी ट्रैक पर टैप करें, या दिल के चिह्न से सहेजें।',
-    hinglish: 'Tracklist dekhne ke liye playlist par tap karein, player kholne ke liye track par tap karein, ya heart icon se save karein.',
+    en: 'Tap a playlist to see its songs. Tap a song to listen, or tap the heart to save it. Tap Show more to see more songs.',
+    hi: 'गाने देखने के लिए प्लेलिस्ट पर टैप करें। सुनने के लिए गाने पर टैप करें और पसंद में रखने के लिए दिल दबाएँ। अगले गानों के लिए और दिखाएं दबाएँ।',
+    hinglish: 'Gaane dekhne ke liye playlist par tap karein. Sunne ke liye gaane par tap karein aur save karne ke liye heart dabayein. Agle gaanon ke liye Aur dikhayein dabayein.',
   },
 
   // ── Playlist Detail ─────────────────────────────────────────────────────────
@@ -641,6 +661,28 @@ export const tourStepCopy = {
     en: 'Change your mala or mantra, see your past Jaap, or set a daily goal and reminder.',
     hi: 'माला या मंत्र बदलें, पिछला जप देखें या रोज़ का लक्ष्य और रिमाइंडर लगाएँ।',
     hinglish: 'Mala ya mantra badlein, pichhla jaap dekhein ya roz ka goal aur reminder lagaayein.',
+  },
+
+  // ── Widgets ─────────────────────────────────────────────────────────────────
+  'widgets.preview.title': {
+    en: 'See how it looks',
+    hi: 'देखें यह कैसा दिखेगा',
+    hinglish: 'Dekhein yeh kaisa dikhega',
+  },
+  'widgets.preview.body': {
+    en: 'Each card shows what will appear on your phone’s main screen, using your own daily practice.',
+    hi: 'हर कार्ड दिखाता है कि आपके फ़ोन की मुख्य स्क्रीन पर यह कैसा दिखेगा।',
+    hinglish: 'Har card dikhata hai ki aapke phone ki main screen par yeh kaisa dikhega.',
+  },
+  'widgets.add.title': {
+    en: 'Add in one tap',
+    hi: 'एक टैप में जोड़ें',
+    hinglish: 'Ek tap mein jodein',
+  },
+  'widgets.add.body': {
+    en: 'Tap this orange button, then tap Add when your phone asks. You can add as many widgets as you like.',
+    hi: 'यह नारंगी बटन दबाएँ, फिर फ़ोन के पूछने पर जोड़ें दबाएँ। आप जितने चाहें उतने विजेट लगा सकते हैं।',
+    hinglish: 'Yeh orange button dabayein, phir phone pooche to Add dabayein. Aap jitne chahein utne widgets laga sakte hain.',
   },
 } as const satisfies Record<string, LocalizedTourText>;
 

@@ -1,3 +1,4 @@
+import { track as trackEvent } from '@/analytics/events';
 import { AppState, Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as FS from 'expo-file-system/legacy';
@@ -139,7 +140,7 @@ export const subscribeMusicDownloads = (l: () => void) => { listeners.add(l); re
 const notify = () => listeners.forEach(l => l());
 const db = musicDatabase;
 export async function readMusicDownloads() { await initializeMusicDownloads(); return (await db()).getAllAsync<Row>('SELECT * FROM downloads'); }
-export async function setMusicWifiOnly(value: boolean) { wifiOnly = value; await (await db()).runAsync('INSERT OR REPLACE INTO music_settings VALUES(?,?)', 'wifiOnly', String(value)); if (value)
+export async function setMusicWifiOnly(value: boolean) { wifiOnly = value; await (await db()).runAsync('INSERT OR REPLACE INTO music_settings VALUES(?,?)', 'wifiOnly', String(value)); trackEvent('music_download_preference_changed', { wifi_only: value }); if (value)
     await enforcePolicy(); notify(); }
 export const getMusicWifiOnly = () => wifiOnly;
 async function allowed() { const n = await Network.getNetworkStateAsync(); return AppState.currentState === 'active' && n.isConnected === true && (!wifiOnly || n.type === Network.NetworkStateType.WIFI); }
@@ -208,10 +209,26 @@ export async function resolveMusicSource(track: MusicTrack): Promise<number | {
         return { uri: track.asset.url };
     throw Error('No verified audio source');
 }
+const manualDownloadAttempts = new Map<string, { trackId: string; cancelled: boolean; result: Promise<string> }>();
+
 export function downloadTrack(track: MusicTrack, onProgress?: (ratio: number) => void): Promise<string> {
     wifiOnly=false;
     if(track.asset)keepRequests.add(track.asset.sha256);
-    return transferTrack(track,true,onProgress);
+    const id = track.id;
+    const key = JSON.stringify([id, track.asset?.sha256, track.availability]);
+    const existing = manualDownloadAttempts.get(key);
+    if (existing) return existing.result;
+    const attempt = { trackId: id, cancelled: false, result: Promise.resolve().then(() => transferTrack(track, true, onProgress)) };
+    trackEvent('music_download', { action: 'requested', content_id: id });
+    attempt.result = attempt.result.then(path => {
+        trackEvent('music_download', { action: 'completed', content_id: id });
+        return path;
+    }, error => {
+        trackEvent('music_download', { action: attempt.cancelled ? 'cancelled' : 'failed', content_id: id });
+        throw error;
+    }).finally(() => manualDownloadAttempts.delete(key));
+    manualDownloadAttempts.set(key, attempt);
+    return attempt.result;
 }
 function transferTrack(track: MusicTrack, save: boolean, onProgress?: (ratio: number) => void): Promise<string> {
     if (track.availability !== 'available')
@@ -334,6 +351,11 @@ function transferTrack(track: MusicTrack, save: boolean, onProgress?: (ratio: nu
     return job;
 }
 export async function cancelMusicDownload() {
+    if (activeTrackId) {
+        for (const attempt of manualDownloadAttempts.values()) {
+            if (attempt.trackId === activeTrackId) attempt.cancelled = true;
+        }
+    }
     if(Platform.OS==='android' && native?.cancelAcquisition)for(const hash of jobs.keys())await native.cancelAcquisition(hash);
     if (active) {
     pauseReason = 'cancel';
@@ -357,6 +379,7 @@ export async function removeDownloadedTrack(trackId: string) {
         acquisitionViews.delete(r.hash);keepRequests.delete(r.hash);
     }
     notify();
+    trackEvent('music_download', { action: 'removed', content_id: trackId });
 }
 export async function getDownloadedTrackIds() { return (await readDownloadedMusic()).map(track=>track.id); }
 export async function getMusicCacheSizeBytes() { return (await readMusicDownloads()).reduce((n, r) => n + r.bytes, 0); }

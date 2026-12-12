@@ -43,6 +43,22 @@ export function checkpointFor(
   return { version: 1, reelId: reel.id, videoId: reel.videoId, index, feed, completed };
 }
 
+export function reelsForFeed(
+  catalog: PublicReelsCatalog,
+  saved: string[],
+  requestedFeed: string,
+) {
+  if (requestedFeed === "all" ||
+    (requestedFeed !== "saved" && !catalog.categories.some(category => category.id === requestedFeed))) {
+    return { feed: "all", reels: catalog.reels };
+  }
+  const savedIds = requestedFeed === "saved" ? new Set(saved) : null;
+  const reels = savedIds
+    ? catalog.reels.filter(reel => savedIds.has(reel.id))
+    : catalog.reels.filter(reel => reel.categoryId === requestedFeed);
+  return reels.length ? { feed: requestedFeed, reels } : { feed: "all", reels: catalog.reels };
+}
+
 /** Null keeps an empty catalog from consuming or replacing the remembered visit. */
 export function resolveReelsCheckpoint(
   catalog: PublicReelsCatalog,
@@ -50,18 +66,7 @@ export function resolveReelsCheckpoint(
   checkpoint: ReelsCheckpoint | null,
 ) {
   if (!catalog.reels.length) return null;
-  let feed = checkpoint?.feed ?? "all";
-  if (
-    feed !== "all" && feed !== "saved" &&
-    !catalog.categories.some(c => c.id === feed)
-  ) feed = "all";
-  let reels = catalog.reels.filter(r =>
-    feed === "all" || (feed === "saved" ? saved.includes(r.id) : r.categoryId === feed),
-  );
-  if (!reels.length) {
-    feed = "all";
-    reels = catalog.reels;
-  }
+  const { feed, reels } = reelsForFeed(catalog, saved, checkpoint?.feed ?? "all");
   const found = reels.findIndex(r => r.id === checkpoint?.reelId);
   const index = found >= 0
     ? found

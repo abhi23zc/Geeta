@@ -1,3 +1,4 @@
+import { track } from '@/analytics/events';
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
   createContext,
@@ -31,6 +32,7 @@ type TasksContext = {
   ready: boolean;
   today: string;
   tasks: Task[];
+  completions: TasksData["completions"] | undefined;
   done: number;
   loadError: boolean;
   saveError: boolean;
@@ -146,6 +148,7 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
         ],
       });
       notificationScheduleChanged();
+      track('task_changed', { action: 'created', reminder_enabled: input.reminderEnabled });
       return true;
     },
     [commit],
@@ -168,6 +171,7 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
         ),
       });
       notificationScheduleChanged();
+      track('task_changed', { action: 'edited', reminder_enabled: input.reminderEnabled });
       return true;
     },
     [commit],
@@ -183,13 +187,20 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
         ),
       });
       notificationScheduleChanged();
+      track('task_changed', { action: 'removed' });
     },
     [commit],
   );
   const toggleCompletion = useCallback(
     (id: string) => {
       const current = latest.current;
-      if (current) { commit(toggleTaskCompletion(current, id, localDateKey())); notificationScheduleChanged(); }
+      if (!current) return;
+      const date = localDateKey();
+      const task = tasksForDate(current, date).find(item => item.id === id);
+      const next = toggleTaskCompletion(current, id, date);
+      commit(next);
+      notificationScheduleChanged();
+      if (task && next !== current) track('task_changed', { action: task.done ? 'reopened' : 'completed' });
     },
     [commit],
   );
@@ -212,6 +223,7 @@ export function TasksProvider({ children }: React.PropsWithChildren) {
       ready: data !== null,
       today,
       tasks,
+      completions: data?.completions,
       done: tasks.filter((task) => task.done).length,
       loadError,
       saveError,
