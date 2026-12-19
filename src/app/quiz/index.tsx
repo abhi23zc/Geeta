@@ -7,6 +7,7 @@ import {
   AppState,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import {
@@ -30,10 +31,10 @@ import Animated, {
 
 import { AruMascot } from '@/components/aru-mascot';
 import { useQuiz } from '@/features/quiz/provider';
-import { startSession } from '@/features/quiz/engine';
+import { dailyQuizOptions, startSession } from '@/features/quiz/engine';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import { getAlarmPresentationState } from '@/services/alarm';
-import { Button, Copy, QuizScreen, useCopy } from '@/features/quiz/ui';
+import { Button, Copy, QuizScreen, useCopy, useQuizTextScale } from '@/features/quiz/ui';
 import { dayKey } from '@/features/progress/model';
 import { C } from '@/constants/ritual-theme';
 import { TourTarget, useScreenTour } from '@/features/screen-tour';
@@ -82,11 +83,11 @@ function PathwayCard({
       ]}
     >
       <View style={s.pathwayIconWrap}>{icon}</View>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Copy title style={s.pathwayTitle}>{title}</Copy>
         <Copy small style={s.pathwaySub}>{subtitle}</Copy>
       </View>
-      <ChevronRight size={18} color={C.muted} />
+      <ChevronRight size={18} color={C.muted} style={{ flexShrink: 0 }} />
     </AnimatedPressable>
   );
 }
@@ -94,7 +95,7 @@ function PathwayCard({
 export default function QuizHome() {
   const { progress: daily, today } = useProgress();
   const { t: appCopy, formatNumber } = useLanguage();
-  const { progress, bank, busy, commit } = useQuiz();
+  const { progress, bank, busy, commit, refreshContent } = useQuiz();
   const { widget } = useLocalSearchParams<{ widget?: string }>();
   const focused = useIsFocused();
   const navigation = useNavigation();
@@ -102,9 +103,14 @@ export default function QuizHome() {
   const handlingWidget = useRef(false);
   const router = useRouter();
   const t = useCopy();
+  const { width } = useWindowDimensions();
+  const textScale = useQuizTextScale();
+  const compactHero = width < 360 || textScale > 1.1;
   useScreenTour('quiz-hub', { enabled: !!progress });
 
-  const completedLessons = Object.values(progress?.lessons ?? {}).filter(l => l.complete).length;
+  const totalLessons = bank?.lessons.length ?? 0;
+  const completedLessons = bank?.lessons.filter(l => progress?.lessons[l.id]?.complete).length ?? 0;
+  useEffect(() => { if (focused) refreshContent(); }, [focused, refreshContent]);
 
   // A results-phase session from a previous day should not block starting a fresh quiz.
   // Treat it as "no active session" so the user sees "Start Today's Quest" instead of "View Results".
@@ -130,7 +136,7 @@ export default function QuizHome() {
         if (!effectiveActive) {
           const change: { started?: ReturnType<typeof startSession> } = {};
           ready = await commit(p => {
-            const started = startSession(bank, p, { mode: 'quick', count: 5 });
+            const started = startSession(bank, p, dailyQuizOptions);
             change.started = started;
             return { ...p, active: started };
           });
@@ -171,75 +177,95 @@ export default function QuizHome() {
     >
       {/* ── 1. Daily Sacred Quest / Active Session Hero Card ───────────────── */}
       <TourTarget id="quizHub.quest" style={s.heroCard}>
-        <View style={s.heroLeft}>
-          <View style={s.heroChipsRow}>
-            <View style={s.questChip}>
-              {effectiveActive ? (
-                <Zap size={12} color={C.goldDark} />
-              ) : (
-                <Flower2 size={12} color={C.goldDark} />
-              )}
-              <Copy small style={s.questChipText}>
-                {effectiveActive
-                  ? effectiveActive.phase === 'results'
-                    ? t('ROUND COMPLETED', 'क्विज़ पूरी हुई')
-                    : t('IN PROGRESS', 'प्रगति पर है')
-                  : t("TODAY'S SACRED QUEST", 'आज का दैनिक अभ्यास')}
-              </Copy>
+        <View style={s.heroTopRow}>
+          <View style={s.heroLeft}>
+            <View style={s.heroChipsRow}>
+              <View style={s.questChip}>
+                {effectiveActive ? (
+                  <Zap size={12} color={C.goldDark} style={{ flexShrink: 0 }} />
+                ) : (
+                  <Flower2 size={12} color={C.goldDark} style={{ flexShrink: 0 }} />
+                )}
+                <Copy small style={s.questChipText}>
+                  {effectiveActive
+                    ? effectiveActive.phase === 'results'
+                      ? t('ROUND COMPLETED', 'क्विज़ पूरी हुई')
+                      : t('IN PROGRESS', 'प्रगति पर है')
+                    : t("TODAY'S SACRED QUEST", 'आज का दैनिक अभ्यास')}
+                </Copy>
+              </View>
+              <View style={s.streakHeaderPill}>
+                <Flame size={13} color={C.saffron} style={{ flexShrink: 0 }} />
+                <Copy small style={s.streakHeaderText}>
+                  {appCopy('streakDays', { count: daily?.current ?? 0 })}
+                </Copy>
+              </View>
             </View>
-            <View style={s.streakHeaderPill}>
-              <Flame size={13} color={C.saffron} />
-              <Copy small style={s.streakHeaderText}>
-                {appCopy('streakDays', { count: daily?.current ?? 0 })}
-              </Copy>
-            </View>
+
+            <Copy serif title style={s.heroTitle}>
+              {effectiveActive
+                ? effectiveActive.phase === 'results'
+                  ? t('Review Your Results', 'अपने परिणाम देखें')
+                  : t('Continue Your Quiz', 'अपनी क्विज़ जारी रखें')
+                : t('Daily 5-Minute Shloka Quest', 'दैनिक 5-मिनट ज्ञान प्रश्नोत्तरी')}
+            </Copy>
+
+            <Copy small style={s.heroSub}>
+              {effectiveActive
+                ? effectiveActive.phase === 'results'
+                  ? t('Check your score and shloka insights', 'अपने अंक और श्लोक ज्ञान देखें')
+                  : t(`Question ${effectiveActive.index + 1} of ${effectiveActive.questions.length}`, `प्रश्न ${effectiveActive.index + 1}/${effectiveActive.questions.length}`)
+                : appCopy('Complete a quiz round: +10 points once daily')}
+            </Copy>
           </View>
 
-          <Copy serif title style={s.heroTitle}>
-            {effectiveActive
-              ? effectiveActive.phase === 'results'
-                ? t('Review Your Results', 'अपने परिणाम देखें')
-                : t('Continue Your Quiz', 'अपनी क्विज़ जारी रखें')
-              : t('Daily 5-Minute Shloka Quest', 'दैनिक 5-मिनट ज्ञान प्रश्नोत्तरी')}
-          </Copy>
-
-          <Copy small style={s.heroSub}>
-            {effectiveActive
-              ? effectiveActive.phase === 'results'
-                ? t('Check your score and shloka insights', 'अपने अंक और श्लोक ज्ञान देखें')
-                : t(`Question ${effectiveActive.index + 1} of ${effectiveActive.questions.length}`, `प्रश्न ${effectiveActive.index + 1}/${effectiveActive.questions.length}`)
-              : appCopy('Complete a quiz round: +10 points once daily')}
-          </Copy>
-
-          <View style={s.heroButtonWrap}>
-            {effectiveActive ? (
-              <Button
-                primary
-                label={
-                  effectiveActive.phase === 'results'
-                    ? t('View results →', 'परिणाम देखें →')
-                    : t('Resume quiz now →', 'क्विज़ जारी रखें →')
-                }
-                onPress={() => {
-                  if (effectiveActive.phase !== 'results') track('quiz_round_action', { action: 'resumed', attempt_id: effectiveActive.id, quiz_mode: effectiveActive.mode, entry_point: 'manual' });
-                  router.push('/quiz/play');
-                }}
-              />
-            ) : (
-              <Button
-                primary
-                label={t("Start Today's Quest →", 'आज का अभ्यास शुरू करें →')}
-                onPress={() => router.push('/quiz/setup')}
-              />
-            )}
+          <View style={[s.mascotAnchor, compactHero && s.mascotAnchorCompact]}>
+            <View style={[s.mascotDisc, compactHero && s.mascotDiscCompact]} />
+            <AruMascot clip="gita_reading" size={compactHero ? 88 : 110} interactive={false} />
           </View>
         </View>
 
-        <View style={s.mascotAnchor}>
-          <View style={s.mascotDisc} />
-          <AruMascot clip="gita_reading" size={110} interactive={false} />
+        <View style={s.heroButtonWrap}>
+          {effectiveActive ? (
+            <Button
+              primary
+              label={
+                effectiveActive.phase === 'results'
+                  ? t('View results →', 'परिणाम देखें →')
+                  : t('Resume quiz now →', 'क्विज़ जारी रखें →')
+              }
+              onPress={() => {
+                if (effectiveActive.phase !== 'results') track('quiz_round_action', { action: 'resumed', attempt_id: effectiveActive.id, quiz_mode: effectiveActive.mode, entry_point: 'manual' });
+                router.push('/quiz/play');
+              }}
+            />
+          ) : (
+            <Button
+              primary
+              label={t("Start Today's Quest →", 'आज का अभ्यास शुरू करें →')}
+              disabled={busy || !bank || !progress}
+              onPress={() => {
+                if (!bank) return;
+                let session: ReturnType<typeof startSession> | undefined;
+                void commit(p => {
+                  session = startSession(bank, p, dailyQuizOptions);
+                  return { ...p, active: session };
+                }).then(saved => {
+                  if (!saved || !session) return;
+                  track('quiz_started', { attempt_id: session.id, entry_point: 'manual',
+                    question_count: session.questions.length, quiz_mode: session.mode });
+                  router.push('/quiz/play');
+                });
+              }}
+            />
+          )}
         </View>
       </TourTarget>
+
+      {__DEV__ && <PathwayCard title={t('My Quiz Progress', 'मेरी क्विज़ प्रगति')}
+        subtitle={t('Track your learning and personal bests', 'अपनी सीख और सबसे अच्छे स्कोर देखें')}
+        icon={<History size={20} color="#2563EB" />} bgColor="#F5F9FF" borderColor="#C8D8FB"
+        onPress={() => router.push('/quiz/dashboard')} />}
 
       {/* ── 2. Balanced Pathways Grid ────────────────────────────────────────── */}
       <View style={s.sectionTitleRow}>
@@ -251,8 +277,16 @@ export default function QuizHome() {
 
       <TourTarget id="quizHub.pathways" style={s.pathwaysWrap}>
         <PathwayCard
+          title={t('Custom Quiz', 'अपनी क्विज़ चुनें')}
+          subtitle={t('Choose a topic, difficulty and round length', 'विषय, स्तर और दौर की लंबाई चुनें')}
+          icon={<Zap size={20} color={C.primary} />}
+          bgColor="#FFF5E8"
+          borderColor="#F1CEAB"
+          onPress={() => router.push('/quiz/setup')}
+        />
+        <PathwayCard
           title={t('Learning Journey', 'ज्ञान यात्रा')}
-          subtitle={t(`${completedLessons}/120 lessons completed`, `${completedLessons}/120 पाठ पूरे`)}
+          subtitle={t(`${completedLessons}/${totalLessons} lessons completed`, `${completedLessons}/${totalLessons} पाठ पूरे`)}
           icon={<Compass size={20} color="#2563EB" />}
           bgColor="#F5F9FF"
           borderColor="rgba(37, 99, 235, 0.25)"
@@ -305,7 +339,7 @@ export default function QuizHome() {
           <View style={[s.treasuryIconCircle, { backgroundColor: '#EAEBF5' }]}>
             <Bookmark size={20} color="#4A5568" />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Copy title style={s.treasuryTitle}>
               {t('Saved Explanations', 'सहेजी व्याख्याएं')}
             </Copy>
@@ -313,7 +347,7 @@ export default function QuizHome() {
               {progress?.saved.length ?? 0} {t('saved', 'सहेजे')}
             </Copy>
           </View>
-          <ChevronRight size={16} color="#4A5568" />
+          <ChevronRight size={16} color="#4A5568" style={{ flexShrink: 0 }} />
         </Pressable>
       </View>
       <Pressable
@@ -325,11 +359,11 @@ export default function QuizHome() {
         <View style={[s.treasuryIconCircle, { backgroundColor: '#EAF1FF' }]}>
           <History size={20} color="#2563EB" />
         </View>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <Copy title style={s.treasuryTitle}>{appCopy('Quiz History')}</Copy>
           <Copy small>{appCopy('{count} completed rounds', { count: formatNumber(progress?.history.length ?? 0) })}</Copy>
         </View>
-        <ChevronRight size={16} color="#2563EB" />
+        <ChevronRight size={16} color="#2563EB" style={{ flexShrink: 0 }} />
       </Pressable>
       </TourTarget>
     </QuizScreen>
@@ -341,6 +375,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    maxWidth: '100%',
+    flexShrink: 1,
     backgroundColor: 'rgba(255, 240, 225, 0.95)',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -358,6 +394,7 @@ const s = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: C.primary,
+    flexShrink: 1,
   },
   settingsBtn: {
     width: 36,
@@ -377,9 +414,7 @@ const s = StyleSheet.create({
     borderBottomColor: 'rgba(190, 140, 110, 0.35)',
     borderBottomWidth: 2.5,
     padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
     shadowColor: '#5C2B0B',
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -387,15 +422,23 @@ const s = StyleSheet.create({
     elevation: 3,
     marginBottom: 4,
   },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   heroLeft: {
     flex: 1,
-    paddingRight: 8,
+    minWidth: 0,
     gap: 5,
   },
   questChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    maxWidth: '100%',
+    flexShrink: 1,
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(255, 242, 215, 0.95)',
     paddingHorizontal: 8,
@@ -409,36 +452,47 @@ const s = StyleSheet.create({
     fontWeight: '800',
     color: C.goldDark,
     letterSpacing: 0.5,
+    flexShrink: 1,
   },
   heroTitle: {
     fontSize: 19,
-    lineHeight: 24,
+    lineHeight: 26,
     color: '#241407',
     fontWeight: '800',
   },
   heroSub: {
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
     color: '#705139',
     fontWeight: '500',
   },
   heroButtonWrap: {
-    marginTop: 4,
+    width: '100%',
   },
   mascotAnchor: {
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    width: 100,
-    height: 100,
+    width: 98,
+    height: 98,
+    flexShrink: 0,
+  },
+  mascotAnchorCompact: {
+    width: 80,
+    height: 80,
   },
   mascotDisc: {
     position: 'absolute',
-    width: 86,
-    height: 86,
-    borderRadius: 43,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     backgroundColor: 'rgba(255, 238, 205, 0.65)',
     bottom: 2,
+  },
+  mascotDiscCompact: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
   },
   activeResumeCard: {
     gap: 12,
@@ -502,16 +556,17 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'rgba(220, 200, 185, 0.6)',
+    flexShrink: 0,
   },
   pathwayTitle: {
     fontSize: 16,
-    lineHeight: 20,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#2A1808',
   },
   pathwaySub: {
     fontSize: 13,
-    lineHeight: 17,
+    lineHeight: 19,
     color: '#6E4D36',
     fontWeight: '500',
   },
@@ -533,10 +588,11 @@ const s = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   treasuryTitle: {
     fontSize: 14,
-    lineHeight: 18,
+    lineHeight: 20,
     fontWeight: '700',
   },
 });

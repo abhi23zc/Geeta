@@ -177,6 +177,7 @@ const s = StyleSheet.create({
   iconBox: {
     width: 38,
     height: 38,
+    flexShrink: 0,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
@@ -194,6 +195,7 @@ const s = StyleSheet.create({
   },
   title: {
     fontSize: 17,
+    lineHeight: 23,
     fontWeight: '700',
     color: C.ink,
   },
@@ -202,6 +204,7 @@ const s = StyleSheet.create({
   },
   subtitle: {
     fontSize: 12.5,
+    lineHeight: 18,
     color: C.muted,
     fontWeight: '500',
   },
@@ -237,14 +240,18 @@ const s = StyleSheet.create({
   },
   retryBtn: {
     alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
+    maxWidth: '100%',
+    minHeight: 38,
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: 999,
     backgroundColor: '#9D2525',
   },
   retryText: {
     color: '#FFFFFF',
     fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: '700',
   },
 });

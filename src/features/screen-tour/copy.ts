@@ -56,9 +56,9 @@ export const tourStepCopy = {
     hinglish: 'Settings',
   },
   'home.settings.body': {
-    en: 'Open Settings to change the app language.',
-    hi: 'ऐप की भाषा बदलने के लिए सेटिंग्स खोलें।',
-    hinglish: 'App ki language badalne ke liye Settings kholein.',
+    en: 'Open Settings to change the app language or update your Rashi.',
+    hi: 'ऐप की भाषा बदलने या अपनी राशि बदलने के लिए सेटिंग्स खोलें।',
+    hinglish: 'App ki language ya apni Rashi badalne ke liye Settings kholein.',
   },
   'home.growth.title': {
     en: 'Your tree',
@@ -100,15 +100,35 @@ export const tourStepCopy = {
     hi: 'मेरा जप खोलें। पहली बार अपनी माला और मंत्र चुनें।',
     hinglish: 'Mera Jaap kholein. Pehli baar apni mala aur mantra chunein.',
   },
+  'home.today.title': {
+    en: 'Today’s intentions',
+    hi: 'आज के संकल्प',
+    hinglish: 'Aaj ke sankalp',
+  },
+  'home.today.body': {
+    en: 'Plan the day here: add a task for today or every day, then tap the circle to mark it done.',
+    hi: 'यहाँ दिन की योजना बनाएँ: आज या हर दिन के लिए काम जोड़ें, फिर पूरा करने के लिए गोल बॉक्स पर टैप करें।',
+    hinglish: 'Yahan din plan karein: aaj ya roz ka task jodein, phir complete karne ke liye circle par tap karein.',
+  },
+  'home.horoscope.title': {
+    en: 'Your Daily Rashifal',
+    hi: 'आपका दैनिक राशिफल',
+    hinglish: 'Aapka Daily Rashifal',
+  },
+  'home.horoscope.body': {
+    en: 'Pick your Rashi to read today’s horoscope, switch between daily, weekly and monthly, and get a gentle 6 AM reminder.',
+    hi: 'अपनी राशि चुनकर आज का राशिफल पढ़ें, दैनिक, साप्ताहिक और मासिक बदलें, और सुबह 6 बजे का सौम्य रिमाइंडर पाएँ।',
+    hinglish: 'Apni Rashi chunkar aaj ka rashifal padhein, daily, weekly aur monthly badlein, aur subah 6 baje ka gentle reminder paayein.',
+  },
   'home.gateways.title': {
     en: 'Find your activities',
     hi: 'अपने अभ्यास खोलें',
     hinglish: 'Apne abhyas kholein',
   },
   'home.gateways.body': {
-    en: 'Open Today, Breathing, Gita or Quiz here. Use the bottom bar for music and Reels.',
-    hi: 'यहाँ से आज, साँस का अभ्यास, गीता या क्विज़ खोलें। संगीत और रील्स के लिए नीचे देखें।',
-    hinglish: 'Yahan se Aaj, saans ka abhyas, Gita ya Quiz kholein. Music aur Reels ke liye neeche dekhein.',
+    en: 'Open Today, Sadhana, Daily Gita or Quiz here. Use the bottom bar for music and Reels.',
+    hi: 'यहाँ से आज, साधना, दैनिक गीता या क्विज़ खोलें। संगीत और रील्स के लिए नीचे देखें।',
+    hinglish: 'Yahan se Aaj, Sadhana, Daily Gita ya Quiz kholein. Music aur Reels ke liye neeche dekhein.',
   },
   'home.widgets.title': {
     en: 'Widgets for your phone',
@@ -683,6 +703,80 @@ export const tourStepCopy = {
     en: 'Tap this orange button, then tap Add when your phone asks. You can add as many widgets as you like.',
     hi: 'यह नारंगी बटन दबाएँ, फिर फ़ोन के पूछने पर जोड़ें दबाएँ। आप जितने चाहें उतने विजेट लगा सकते हैं।',
     hinglish: 'Yeh orange button dabayein, phir phone pooche to Add dabayein. Aap jitne chahein utne widgets laga sakte hain.',
+  },
+
+  // ── Horoscope ───────────────────────────────────────────────────────────────
+  'horoscope.sign.title': {
+    en: 'Your Rashi',
+    hi: 'आपकी राशि',
+    hinglish: 'Aapki Rashi',
+  },
+  'horoscope.sign.body': {
+    en: 'This is your saved Rashi. Tap Change sign to browse another sign, or Set as my sign to make it yours.',
+    hi: 'यह आपकी सहेजी हुई राशि है। दूसरी राशि देखने के लिए राशि बदलें दबाएँ, या इसे अपनी बनाने के लिए मेरी राशि सेट करें दबाएँ।',
+    hinglish: 'Yeh aapki saved Rashi hai. Doosri Rashi dekhne ke liye Rashi badlein dabayein, ya use apni banane ke liye Meri Rashi set karein dabayein.',
+  },
+  'horoscope.switch.title': {
+    en: 'Switch signs',
+    hi: 'राशि बदलें',
+    hinglish: 'Rashi badlein',
+  },
+  'horoscope.switch.body': {
+    en: 'Swipe this strip to preview any Rashi. Browsing does not change your saved sign unless you tap Set as my sign.',
+    hi: 'किसी भी राशि को देखने के लिए इस पट्टी को सरकाएँ। जब तक आप मेरी राशि बनाएँ नहीं दबाते, आपकी सहेजी राशि नहीं बदलती।',
+    hinglish: 'Kisi bhi Rashi ko dekhne ke liye is strip ko swipe karein. Jab tak Set as my sign na dabayein, aapki saved Rashi nahi badalti.',
+  },
+  'horoscope.period.title': {
+    en: 'Daily, weekly or monthly',
+    hi: 'दैनिक, साप्ताहिक या मासिक',
+    hinglish: 'Daily, weekly ya monthly',
+  },
+  'horoscope.period.body': {
+    en: 'Switch the forecast length here. Daily shows today’s reading, weekly looks at the week ahead, and monthly gives you the month ahead.',
+    hi: 'यहाँ राशिफल की अवधि बदलें। दैनिक आज का राशिफल दिखाता है, साप्ताहिक आने वाले सप्ताह और मासिक पूरे महीने का दृष्टिकोण देता है।',
+    hinglish: 'Yahan forecast ki length badlein. Daily aaj ka rashifal dikhata hai, weekly aane wale hafte aur monthly poore mahine ka view deta hai.',
+  },
+  'horoscope.reading.title': {
+    en: 'Read, refresh, share',
+    hi: 'पढ़ें, ताज़ा करें, साझा करें',
+    hinglish: 'Padhein, refresh karein, share karein',
+  },
+  'horoscope.reading.body': {
+    en: 'Your reading is saved for offline use. Tap refresh for the latest, or share the guidance with family.',
+    hi: 'आपका राशिफल बिना इंटरनेट के लिए सहेजा जाता है। नया राशिफल पाने के लिए रीफ़्रेश दबाएँ, या यह मार्गदर्शन परिवार से साझा करें।',
+    hinglish: 'Aapka reading offline ke liye save rehta hai. Naya rashifal paane ke liye refresh dabayein, ya yeh guidance family ke saath share karein.',
+  },
+
+  // ── Settings ────────────────────────────────────────────────────────────────
+  'settings.language.title': {
+    en: 'App language',
+    hi: 'ऐप की भाषा',
+    hinglish: 'App ki language',
+  },
+  'settings.language.body': {
+    en: 'Switch between English, Hindi and Hinglish anytime. Menus, guides and reminders follow your choice.',
+    hi: 'कभी भी अंग्रेज़ी, हिंदी और हिंग्लिश के बीच बदलें। मेन्यू, गाइड और रिमाइंडर आपकी पसंद के अनुसार बदल जाते हैं।',
+    hinglish: 'Kabhi bhi English, Hindi aur Hinglish ke beech switch karein. Menus, guides aur reminders aapki choice follow karte hain.',
+  },
+  'settings.horoscope.title': {
+    en: 'Your Rashi',
+    hi: 'आपकी राशि',
+    hinglish: 'Aapki Rashi',
+  },
+  'settings.horoscope.body': {
+    en: 'Open your horoscope here. If you have not set a Rashi yet, tap this row to choose one—it will be remembered.',
+    hi: 'यहाँ अपना राशिफल खोलें। अगर आपने राशि नहीं चुनी है, तो इसे दबाकर चुनें—आपकी राशि याद रखी जाएगी।',
+    hinglish: 'Yahan se apna rashifal kholein. Agar Rashi set nahi hai, to is row par tap karke chunein—aapki Rashi yaad rahegi.',
+  },
+  'settings.notifications.title': {
+    en: 'Notification settings',
+    hi: 'सूचना सेटिंग्स',
+    hinglish: 'Notification settings',
+  },
+  'settings.notifications.body': {
+    en: 'Choose which reminders you receive, including your Daily Rashifal at 6 AM.',
+    hi: 'चुनें कि आपको कौन से रिमाइंडर चाहिए—जिनमें सुबह 6 बजे का दैनिक राशिफल भी शामिल है।',
+    hinglish: 'Chunein kaunse reminders chahiye—including subah 6 baje ka Daily Rashifal.',
   },
 } as const satisfies Record<string, LocalizedTourText>;
 

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   SCREEN_TOUR_IDS,
   SCREEN_TOUR_KEY,
@@ -13,6 +16,8 @@ import {
 } from '../src/features/screen-tour/model.ts';
 import { tourStepCopy, tourUiCopy, formatStepOf } from '../src/features/screen-tour/copy.ts';
 import { SCREEN_TOURS } from '../src/features/screen-tour/tours.ts';
+
+const srcRoot = fileURLToPath(new URL('../src/', import.meta.url));
 
 function memoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -78,15 +83,42 @@ test('screen tour persistence tracks screens independently and recovers from cor
   assert.ok(await storage.getItem(SCREEN_TOUR_KEY));
 });
 
-test('returning users see the updated Jaap guides once without replaying the home guide', () => {
+test('updating a guide replays only that screen once for returning users', () => {
   const saved = parseScreenTourRecord(JSON.stringify({
     version: 1,
     completed: { home: 1, 'jaap-hub': 1, 'jaap-practice': 1 },
   }));
-  assert.equal(isScreenTourCompleted(saved, 'home'), true);
+
+  // The home guide gained two cards, so returning users see the new version once.
+  assert.equal(isScreenTourCompleted(saved, 'home'), false);
+  assert.equal(isScreenTourCompleted(markScreenTourCompleted(saved, 'home'), 'home'), true);
+
   for (const id of ['jaap-hub', 'jaap-practice']) {
     assert.equal(isScreenTourCompleted(saved, id), false);
     assert.ok(SCREEN_TOURS[id].steps.some(step => step.bodyKey === 'jaap.sound.body'));
     assert.equal(isScreenTourCompleted(markScreenTourCompleted(saved, id), id), true);
   }
 });
+
+test('every tour step targets a mounted TourTarget in the app source', () => {
+  const source = appSourceFiles(srcRoot)
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+
+  for (const [screenId, def] of Object.entries(SCREEN_TOURS)) {
+    for (const step of def.steps) {
+      const mounted =
+        source.includes(`id="${step.targetId}"`) || source.includes(`id='${step.targetId}'`);
+      assert.ok(mounted, `Tour "${screenId}" references missing target "${step.targetId}"`);
+    }
+  }
+});
+
+function appSourceFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === 'node_modules') return [];
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return appSourceFiles(path);
+    return /\.(ts|tsx)$/.test(entry.name) ? [path] : [];
+  });
+}

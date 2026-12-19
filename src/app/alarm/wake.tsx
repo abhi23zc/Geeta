@@ -269,7 +269,7 @@ export default function Wake() {
     : null;
 
   // Responsive sizes for zero-scroll viewport
-  const mascotSize = isSmall ? 150 : isCompact ? 175 : isTablet ? 240 : 195;
+  const mascotSize = isSmall || height < 680 ? 150 : isCompact ? 175 : isTablet ? 240 : 195;
 
   const animatedFillStyle = useAnimatedStyle(() => ({
     width: `${holdProgress.value * 100}%`,
@@ -299,8 +299,8 @@ export default function Wake() {
         {/* ─── 1. Header, Live Local Time & Date ───────────────────── */}
         <View style={s.topContainer}>
           <View style={[s.sunriseChip, isSmall && { minHeight: 28, paddingHorizontal: 12 }]}>
-            <Sunrise size={isSmall ? 14 : 16} color="#8A5D18" strokeWidth={2.4} />
-            <TextR style={[s.sunriseText, isSmall && { fontSize: 10 }]}>
+            <Sunrise size={isSmall ? 14 : 16} color="#8A5D18" strokeWidth={2.4} style={{ flexShrink: 0 }} />
+            <TextR style={[s.sunriseText, isSmall && { fontSize: 10, lineHeight: 15 }]}>
                {translate(wakeHeading(now))} </TextR>
           </View>
 
@@ -310,7 +310,7 @@ export default function Wake() {
               style={[
                 s.time,
                 isSmall && { fontSize: 42, lineHeight: 48 },
-                isTablet && { fontSize: 58, lineHeight: 64 },
+                isTablet && { fontSize: 58, lineHeight: 66 },
               ]}
             >
               {formatted.time}
@@ -318,8 +318,8 @@ export default function Wake() {
             <TextR
               style={[
                 s.meridiem,
-                isSmall && { fontSize: 18, lineHeight: 22 },
-                isTablet && { fontSize: 24, lineHeight: 28 },
+                isSmall && { fontSize: 18, lineHeight: 24 },
+                isTablet && { fontSize: 24, lineHeight: 30 },
               ]}
             >
               {formatted.meridiem}
@@ -327,7 +327,7 @@ export default function Wake() {
           </View>
 
           {scheduledLabel && <TextR style={s.subtitle}>{translate("Alarm set for {time}", { time: scheduledLabel })}</TextR>}
-          <TextR style={[s.subtitle, isSmall && { fontSize: 11.5 }]}>
+          <TextR style={[s.subtitle, isSmall && { fontSize: 11.5, lineHeight: 17 }]}>
             {dateLabel} · {translate("Awaken with Dharma")}
           </TextR>
         </View>
@@ -357,7 +357,7 @@ export default function Wake() {
             <TextR serif style={[s.sanskritSnippet, isSmall && { fontSize: 15, lineHeight: 22 }]}>
               {currentVerse.sanskrit.split("\n")[0]}
             </TextR>
-            <TextR style={[s.takeawayText, isSmall && { fontSize: 13, lineHeight: 18 }]}>
+            <TextR style={[s.takeawayText, isSmall && { fontSize: 13, lineHeight: 19 }]}>
               “{currentVerse.takeaway}”
             </TextR>
           </View>
@@ -365,7 +365,7 @@ export default function Wake() {
 
         {/* ─── 4. Tactile 1.5s Hold to Start Action with Live Progress ──────── */}
         <View style={s.actions}>
-          {playback.snoozeAvailable && <Pressable accessibilityRole="button" accessibilityState={{ disabled: started }} disabled={started} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }} onPress={async () => {
+          {playback.snoozeAvailable && <Pressable accessibilityRole="button" accessibilityState={{ disabled: started }} disabled={started} style={{ minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center', justifyContent: 'center' }} onPress={async () => {
             const id = session.current;
             if (!id || dismissing.current || !navigation.isFocused() || AppState.currentState !== 'active') return;
             dismissing.current = true; cancelHold(); setStarted(true);
@@ -378,7 +378,7 @@ export default function Wake() {
               }
             }
             finally { dismissing.current = false; }
-          }}><TextR style={{ color: C.saffron, fontWeight: '700' }}>{translate('Snooze · 5 min')}</TextR></Pressable>}
+          }}><TextR style={{ color: C.saffron, fontWeight: '700', lineHeight: 20, textAlign: 'center' }}>{translate('Snooze · 5 min')}</TextR></Pressable>}
           <Animated.View style={animatedScaleStyle}>
             <Pressable
               accessibilityRole="button"
@@ -397,15 +397,15 @@ export default function Wake() {
               } }}
               onPressIn={onPressIn}
               onPressOut={onPressOut}
-              style={[s.primaryButton, isSmall && { height: 48, borderRadius: 24 }]}
+              style={[s.primaryButton, isSmall && { minHeight: 50, borderRadius: 25 }]}
             >
               {/* Dynamic Live Charging Fill */}
               <Animated.View style={[s.holdFillProgress, animatedFillStyle]} />
 
               {/* Button Content */}
               <View style={s.buttonContent}>
-                <Sun size={isSmall ? 19 : 22} color={C.white} strokeWidth={2.4} />
-                <TextR style={[s.primaryText, isSmall && { fontSize: 15 }]}>
+                <Sun size={isSmall ? 19 : 22} color={C.white} strokeWidth={2.4} style={{ flexShrink: 0 }} />
+                <TextR style={[s.primaryText, isSmall && { fontSize: 15, lineHeight: 20 }]}>
                   {started
                     ? translate("Awakening your day…")
                     : isHolding
@@ -420,8 +420,8 @@ export default function Wake() {
 
           {/* Micro-Instruction */}
           <View style={s.footerInfo}>
-            <Leaf size={13} color="#8C7467" strokeWidth={2} />
-            <TextR style={[s.strictNote, isSmall && { fontSize: 10.5 }]}>
+            <Leaf size={13} color="#8C7467" strokeWidth={2} style={{ flexShrink: 0 }} />
+            <TextR style={[s.strictNote, isSmall && { fontSize: 10.5, lineHeight: 16 }]}>
                {translate("Keep holding for 1.5s to awaken mind & body")} </TextR>
           </View>
         </View>
@@ -451,6 +451,7 @@ const s = StyleSheet.create({
   },
   sunriseChip: {
     minHeight: 30,
+    maxWidth: "100%",
     paddingVertical: 5,
     paddingHorizontal: 14,
     borderRadius: 20,
@@ -472,6 +473,7 @@ const s = StyleSheet.create({
   sunriseText: {
     color: "#8A5D18",
     fontSize: 10.5,
+    lineHeight: 16,
     fontWeight: "800",
     letterSpacing: 1.6,
     flexShrink: 1,
@@ -480,12 +482,13 @@ const s = StyleSheet.create({
   timeRow: {
     marginTop: 6,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "baseline",
     justifyContent: "center",
   },
   time: {
     fontSize: 48,
-    lineHeight: 54,
+    lineHeight: 56,
     fontWeight: "300",
     color: "#1F140E",
     letterSpacing: -1.2,
@@ -499,9 +502,10 @@ const s = StyleSheet.create({
   },
   subtitle: {
     marginTop: 2,
+    paddingHorizontal: 8,
     color: "#7C675B",
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 18,
     textAlign: "center",
     fontWeight: "500",
   },
@@ -557,7 +561,7 @@ const s = StyleSheet.create({
   },
   takeawayText: {
     fontSize: 13.5,
-    lineHeight: 19,
+    lineHeight: 21,
     color: "#3D2B1F",
     fontStyle: "italic",
     textAlign: "center",
@@ -571,11 +575,12 @@ const s = StyleSheet.create({
   },
   primaryButton: {
     width: "100%",
-    height: 52,
-    borderRadius: 26,
+    minHeight: 54,
+    borderRadius: 27,
     backgroundColor: "rgba(216, 107, 39, 0.25)",
     overflow: "hidden",
     position: "relative",
+    justifyContent: "center",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.9)",
     borderTopColor: "#FFFFFF",
@@ -595,15 +600,12 @@ const s = StyleSheet.create({
     backgroundColor: C.saffron,
   },
   buttonContent: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     zIndex: 2,
   },
   btnGlossHighlight: {
@@ -619,8 +621,11 @@ const s = StyleSheet.create({
   primaryText: {
     color: C.white,
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: "800",
     letterSpacing: 0.4,
+    flexShrink: 1,
+    textAlign: "center",
   },
   footerInfo: {
     flexDirection: "row",
@@ -628,12 +633,15 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     marginTop: 8,
+    paddingHorizontal: 8,
   },
   strictNote: {
     color: "#7A6659",
     fontSize: 11,
-    lineHeight: 15,
+    lineHeight: 17,
     fontWeight: "600",
     textAlign: "center",
+    flexShrink: 1,
+    minWidth: 0,
   },
 });

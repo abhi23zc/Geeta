@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="horoscope_widget_title">दैनिक राशिफल</string>
+    <string name="horoscope_widget_description">अपनी चुनी हुई राशि का दैनिक राशिफल फ़ोन की मुख्य स्क्रीन पर पढ़ें।</string>
+    <string name="horoscope_widget_choose">अपनी राशि चुनें ↗</string>
+    <string name="horoscope_widget_load">राशिफल देखने के लिए खोलें ↗</string>
+    <string name="horoscope_widget_read">पूरा राशिफल पढ़ें ↗</string>
+    <string name="horoscope_widget_last">पिछला उपलब्ध राशिफल</string>
+    <string name="horoscope_widget_english">अंग्रेज़ी में</string>
+    <string name="horoscope_widget_preview_title">मेष · दैनिक राशिफल</string>
+    <string name="horoscope_widget_preview_date">13 दिसं</string>
+    <string name="horoscope_widget_preview_excerpt">आज धैर्य और शांति बनाए रखें। काम में स्पष्टता आएगी और परिवार के साथ सुखद समय बीतेगा।</string>
+</resources>

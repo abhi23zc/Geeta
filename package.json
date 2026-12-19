@@ -37,6 +37,7 @@
     "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
     "firebase": "^12.19.0",
+    "js-sha256": "^0.11.1",
     "lucide-react-native": "^1.45.0",
     "posthog-react-native": "^4.87.3",
     "react": "19.2.3",
@@ -84,6 +85,7 @@
     "test:notifications": "node --test tests/notifications.test.mjs tests/task-notifications.test.mjs",
     "test:music": "node --test --test-isolation=none tests/music-*.test.mjs",
     "test:jaap": "node --test --test-isolation=none tests/jaap*.test.mjs",
+    "test:horoscope": "node --test tests/horoscope.test.mjs",
     "test:app-updates": "node --test tests/app-updates.test.mjs tests/app-update-gate.test.mjs"
   },
   "private": true

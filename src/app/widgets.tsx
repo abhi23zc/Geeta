@@ -1,3 +1,4 @@
+import { getAlarmHomeSnapshot, supportsMultipleAlarms, type AlarmHomeSnapshot } from '@/services/alarm';
 import { track } from '@/analytics/events';
 import { Header, Screen, TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
@@ -7,6 +8,10 @@ import {
   isWidgetsSupported,
   requestPinHomeWidget,
 } from '@/features/home-widgets/native';
+import { getZodiacSignMeta } from '@/features/horoscope/model';
+import { useHoroscope } from '@/features/horoscope/provider';
+import { ZodiacGlyph } from '@/features/horoscope/zodiac-glyph';
+import { HOROSCOPE_WIDGET_COPY } from '@/features/horoscope/widget';
 import { activeSession, selectedMantra, todayTarget } from '@/features/jaap/model';
 import { useJaap } from '@/features/jaap/provider';
 import { dayKey, shiftDay } from '@/features/progress/model';
@@ -20,6 +25,7 @@ import { useContent } from '@/state/content-store';
 import { useMusicPlayer } from '@/state/music-player-store';
 import { useRitual } from '@/state/ritual-store';
 import { useTasks } from '@/state/tasks-store';
+import { localizedHoroscopeText } from '@/services/horoscope';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Check,
@@ -27,7 +33,8 @@ import {
   Info,
   Music,
   Plus,
-  Sparkles,
+  Star,
+  Sun,
   Trophy,
 } from 'lucide-react-native';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -38,12 +45,14 @@ import {
   Image,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { toneLabel } from '../../shared/content';
 
 type WidgetId =
   | 'shloka'
+  | 'horoscope'
   | 'jaap'
   | 'growth'
   | 'intentions'
@@ -69,6 +78,19 @@ const WIDGETS: readonly WidgetMeta[] = [
       en: 'Read today’s Gita shloka and its simple meaning on your phone screen.',
       hi: 'अपने फ़ोन की मुख्य स्क्रीन पर आज का गीता श्लोक और उसका सरल अर्थ पढ़ें।',
       hinglish: 'Apne phone ki main screen par aaj ka Gita shloka aur uska saral arth padhein.',
+    },
+  },
+  {
+    id: 'horoscope',
+    name: {
+      en: HOROSCOPE_WIDGET_COPY.en.title,
+      hi: HOROSCOPE_WIDGET_COPY.hi.title,
+      hinglish: HOROSCOPE_WIDGET_COPY.hinglish.title,
+    },
+    description: {
+      en: HOROSCOPE_WIDGET_COPY.en.description,
+      hi: HOROSCOPE_WIDGET_COPY.hi.description,
+      hinglish: HOROSCOPE_WIDGET_COPY.hinglish.description,
     },
   },
   {
@@ -233,7 +255,9 @@ function formatAlarmDisplay(value: string) {
 
 export default function Widgets() {
   const { widget } = useLocalSearchParams<{ widget?: string }>();
-  const { language, text: translateText, formatNumber } = useLanguage();
+  const { language, text: translateText, formatNumber, formatDate } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
+  const isCompact = width < 360 || fontScale >= 1.25;
   const copy = SCREEN_COPY[language];
 
   const [added, setAdded] = useState<string[]>([]);
@@ -245,10 +269,22 @@ export default function Widgets() {
 
   // Live store snapshots for clear, familiar previews
   const { practice } = useContent();
+  const { selectedSign, daily } = useHoroscope();
   const jaap = useJaap();
   const { progress: dailyProgress, today } = useProgress();
   const { tasks, done } = useTasks();
-  const { alarmTime, alarmTone, alarmEnabled } = useRitual();
+  const legacyAlarm = useRitual();
+  const [alarmSnapshot, setAlarmSnapshot] = useState<AlarmHomeSnapshot>();
+  useFocusEffect(useCallback(() => {
+    if (!supportsMultipleAlarms) return;
+    let active = true;
+    void getAlarmHomeSnapshot().then(snapshot => { if (active) setAlarmSnapshot(snapshot); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []));
+  const alarmTime = alarmSnapshot?.scheduledAt
+    ? new Date(alarmSnapshot.scheduledAt).toTimeString().slice(0, 5) : legacyAlarm.alarmTime;
+  const alarmTone = alarmSnapshot?.config?.tone.key ?? legacyAlarm.alarmTone;
+  const alarmEnabled = supportsMultipleAlarms ? !!alarmSnapshot?.scheduled : legacyAlarm.alarmEnabled;
   const { currentTrack, positionMs, durationMs } = useMusicPlayer(false);
 
   useFocusEffect(
@@ -330,13 +366,13 @@ export default function Widgets() {
         return (
           <View style={m.card}>
             <View style={m.rowBetween}>
-              <View style={m.rowCenter}>
+              <View style={[m.rowCenter, m.flexMinZero]}>
                 <View style={m.diyaWrap}>
                   <Image source={ASSETS.diya} style={m.diyaImg} resizeMode="contain" />
                 </View>
-                <TextR style={m.shlokaTitle}>Daily Shloka</TextR>
+                <TextR style={m.shlokaTitle} numberOfLines={1}>Daily Shloka</TextR>
               </View>
-              <View style={m.accentPill}>
+              <View style={[m.accentPill, s.noShrink]}>
                 <TextR style={m.accentPillText}>{chapterRef}</TextR>
               </View>
             </View>
@@ -353,16 +389,65 @@ export default function Widgets() {
         );
       }
 
+      case 'horoscope': {
+        const widgetCopy = HOROSCOPE_WIDGET_COPY[language];
+        const sign = selectedSign ? getZodiacSignMeta(selectedSign) : null;
+        const reading = daily.reading;
+        const localized = reading ? localizedHoroscopeText(reading, language) : null;
+        const date = reading ? formatDate(new Date(`${reading.date}T12:00:00`), {
+          day: 'numeric', month: 'short',
+        }) : null;
+        const status = [
+          daily.stale ? widgetCopy.last : '',
+          localized && !localized.isTranslated ? widgetCopy.english : '',
+        ].filter(Boolean).join(' · ');
+        const headerTitle = sign ? `${sign.shortName[language]} · ${widgetCopy.title}` : widgetCopy.title;
+        return (
+          <View style={m.card}>
+            <View style={m.rowBetween}>
+              <View style={[m.rowCenter, { flex: 1, minWidth: 0, marginRight: 8 }]}>
+                {sign ? (
+                  <View style={s.noShrink}>
+                    <ZodiacGlyph sign={sign.id} size={26} />
+                  </View>
+                ) : (
+                  <View style={[{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FCE9C8' }, s.noShrink]}>
+                    <Sun size={15} color={C.primary} />
+                  </View>
+                )}
+                <TextR style={[m.shlokaTitle, { marginLeft: 8, flexShrink: 1 }]} numberOfLines={1}>
+                  {headerTitle}
+                </TextR>
+              </View>
+              {date && (
+                <View style={[m.accentPill, s.noShrink]}>
+                  <TextR style={m.accentPillText}>{date}</TextR>
+                </View>
+              )}
+            </View>
+            {status ? <TextR style={[m.accentPillText, { marginTop: 6 }]}>{status}</TextR> : null}
+            <TextR style={m.shlokaSummary} numberOfLines={3}>
+              {localized ? localized.text : widgetCopy.description}
+            </TextR>
+            <View style={m.shlokaCta}>
+              <TextR style={m.shlokaCtaText}>
+                {!sign ? widgetCopy.choose : reading ? widgetCopy.read : widgetCopy.load}
+              </TextR>
+            </View>
+          </View>
+        );
+      }
+
       case 'jaap': {
         const primary = jaapMantra.text || jaapMantra.name;
         const secondary = `${formatNumber(jaapTarget.count)} / ${formatNumber(jaapTarget.target)} chants today`;
         const cta = jaapSession ? 'Continue Jaap ↗' : 'Start Jaap ↗';
         return (
-          <View style={[m.card, m.rowCenter, { gap: 12 }]}>
+          <View style={[m.card, m.rowCenter, isCompact && m.rowWrap, { gap: 12 }]}>
             <View style={m.wideArtBox}>
               <Image source={ASSETS.mala} style={{ width: 62, height: 48 }} resizeMode="contain" />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={m.flexMinZero}>
               <TextR style={m.kicker}>MY JAAP</TextR>
               <TextR style={m.primary} numberOfLines={1}>{primary}</TextR>
               <TextR style={m.secondary} numberOfLines={1}>{secondary}</TextR>
@@ -381,11 +466,11 @@ export default function Widgets() {
         const primary = `Tree ${formatNumber(treeCycle)} · Level ${formatNumber(treeLevel)} / 30`;
         const secondary = `${formatNumber(streak)}-day streak · ${formatNumber(goalsDone)}/2 goals`;
         return (
-          <View style={[m.card, m.rowCenter, { gap: 12 }]}>
+          <View style={[m.card, m.rowCenter, isCompact && m.rowWrap, { gap: 12 }]}>
             <View style={m.wideArtBox}>
               <Image source={ASSETS.tree} style={{ width: 64, height: 54, borderRadius: 8 }} resizeMode="cover" />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={m.flexMinZero}>
               <TextR style={m.kicker}>MY GROWTH TREE</TextR>
               <TextR style={m.primary} numberOfLines={1}>{primary}</TextR>
               <TextR style={m.secondary} numberOfLines={1}>{secondary}</TextR>
@@ -437,13 +522,13 @@ export default function Widgets() {
                 </View>
               ))}
             </View>
-            <View style={[m.rowCenter, { gap: 6, marginTop: 8 }]}>
-              <View style={[m.ctaPill, { flex: 1, marginTop: 0, alignItems: 'center' }]}>
+            <View style={[m.rowCenter, m.rowWrap, { gap: 6, marginTop: 8 }]}>
+              <View style={[m.ctaPill, m.intentionsPill]}>
                 <TextR style={m.ctaPillText} numberOfLines={1}>
                   ☀ {alarmEnabled ? alarmFormatted : 'Alarm off'}
                 </TextR>
               </View>
-              <View style={[m.ctaPill, { flex: 1, marginTop: 0, alignItems: 'center' }]}>
+              <View style={[m.ctaPill, m.intentionsPill]}>
                 <TextR style={m.ctaPillText} numberOfLines={1}>1-min pause ↗</TextR>
               </View>
             </View>
@@ -538,25 +623,26 @@ export default function Widgets() {
   };
 
   return (
-    <Screen>
+    <Screen contentStyle={isCompact ? s.screenContentCompact : undefined}>
       <Header
         title={copy.title}
         eyebrow={copy.eyebrow}
         back
+        responsive
         showActions={false}
         rightAction={isWidgetsSupported ? <TourHelpButton screenId="widgets" /> : undefined}
       />
 
       {!isWidgetsSupported ? (
-        <View style={s.noticeCard}>
-          <Info size={24} color={C.primary} />
+        <View style={[s.noticeCard, isCompact && s.cardCompact]}>
+          <Info size={24} color={C.primary} style={s.noShrink} />
           <TextR serif style={s.noticeTitle}>{copy.androidOnlyTitle}</TextR>
           <TextR style={s.noticeBody}>{copy.androidOnlyBody}</TextR>
         </View>
       ) : (
         <View style={s.list}>
           {/* Simple 3-Step Guide Banner */}
-          <View style={s.heroCard}>
+          <View style={[s.heroCard, isCompact && s.cardCompact]}>
             <TextR serif style={s.heroTitle}>
               {copy.guideTitle}
             </TextR>
@@ -570,7 +656,7 @@ export default function Widgets() {
 
             {added.length > 0 && (
               <View style={s.statusBanner}>
-                <CheckCircle2 size={16} color={C.greenDark} />
+                <CheckCircle2 size={16} color={C.greenDark} style={s.noShrink} />
                 <TextR style={s.statusBannerText}>
                   {copy.activeSummary(added.length, WIDGETS.length)}
                 </TextR>
@@ -615,7 +701,7 @@ export default function Widgets() {
               <View
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
-                style={s.previewStage}
+                style={[s.previewStage, isCompact && s.previewStageCompact]}
               >
                 {renderWidgetMockup(item.id)}
               </View>
@@ -637,11 +723,11 @@ export default function Widgets() {
                 ]}
               >
                 {isBusy ? (
-                  <ActivityIndicator size="small" color={placed ? C.primary : C.white} />
+                  <ActivityIndicator size="small" color={placed ? C.primary : C.white} style={s.noShrink} />
                 ) : placed ? (
-                  <Check size={19} color={C.primary} strokeWidth={2.6} />
+                  <Check size={19} color={C.primary} strokeWidth={2.6} style={s.noShrink} />
                 ) : (
-                  <Plus size={19} color={C.white} strokeWidth={2.7} />
+                  <Plus size={19} color={C.white} strokeWidth={2.7} style={s.noShrink} />
                 )}
                 <TextR style={[s.addBtnText, placed && s.addBtnTextPlaced]}>
                   {isBusy ? copy.adding : placed ? copy.addAnother : copy.add}
@@ -652,7 +738,7 @@ export default function Widgets() {
             return (
               <View
                 key={item.id}
-                style={[s.widgetCard, isSuggested && s.widgetCardHighlighted]}
+                style={[s.widgetCard, isCompact && s.cardCompact, isSuggested && s.widgetCardHighlighted]}
               >
                 <View style={s.cardTopHighlight} />
 
@@ -661,13 +747,13 @@ export default function Widgets() {
                     <View style={s.badgeRow}>
                       {isSuggested && (
                         <View style={s.suggestedBadge}>
-                          <Sparkles size={12} color={C.primary} />
+                          <Star size={12} color={C.primary} style={s.noShrink} />
                           <TextR style={s.suggestedBadgeText}>{copy.suggested}</TextR>
                         </View>
                       )}
                       {placed && (
                         <View style={s.addedBadge}>
-                          <CheckCircle2 size={13} color={C.greenDark} />
+                          <CheckCircle2 size={13} color={C.greenDark} style={s.noShrink} />
                           <TextR style={s.addedBadgeText}>{copy.added}</TextR>
                         </View>
                       )}
@@ -695,9 +781,9 @@ export default function Widgets() {
           })}
 
           {/* Manual Placement Help */}
-          <View style={s.manualCard}>
+          <View style={[s.manualCard, isCompact && s.cardCompact]}>
             <View style={s.manualHeader}>
-              <Info size={18} color={C.primary} />
+              <Info size={18} color={C.primary} style={s.noShrink} />
               <TextR style={s.manualTitle}>{copy.manualTitle}</TextR>
             </View>
             <TextR style={s.manualBody}>{copy.manualBody}</TextR>
@@ -709,6 +795,16 @@ export default function Widgets() {
 }
 
 const s = StyleSheet.create({
+  screenContentCompact: {
+    paddingHorizontal: 14,
+  },
+  cardCompact: {
+    padding: 14,
+    borderRadius: 20,
+  },
+  noShrink: {
+    flexShrink: 0,
+  },
   list: {
     gap: 18,
     paddingTop: 4,
@@ -725,7 +821,7 @@ const s = StyleSheet.create({
   },
   heroTitle: {
     fontSize: 20,
-    lineHeight: 26,
+    lineHeight: 27,
     fontWeight: '700',
     color: C.ink,
   },
@@ -734,7 +830,7 @@ const s = StyleSheet.create({
   },
   stepLine: {
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 23,
     color: C.inkSoft,
     fontWeight: '500',
   },
@@ -749,9 +845,11 @@ const s = StyleSheet.create({
   },
   statusBannerText: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '700',
     color: C.greenDark,
     flex: 1,
+    minWidth: 0,
   },
   filterRow: {
     flexDirection: 'row',
@@ -760,6 +858,7 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   filterChip: {
+    maxWidth: '100%',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
@@ -773,8 +872,10 @@ const s = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '700',
     color: C.inkSoft,
+    flexShrink: 1,
   },
   filterChipTextActive: {
     color: C.white,
@@ -809,6 +910,7 @@ const s = StyleSheet.create({
   suggestedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -817,12 +919,15 @@ const s = StyleSheet.create({
   },
   suggestedBadgeText: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: '800',
     color: C.primary,
+    flexShrink: 1,
   },
   addedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -831,18 +936,20 @@ const s = StyleSheet.create({
   },
   addedBadgeText: {
     fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '800',
     color: C.greenDark,
+    flexShrink: 1,
   },
   cardTitle: {
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 29,
     color: C.ink,
     fontWeight: '700',
   },
   cardDesc: {
     fontSize: 15,
-    lineHeight: 22,
+    lineHeight: 23,
     color: C.inkSoft,
   },
   previewStage: {
@@ -853,6 +960,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#DEC8B6',
+  },
+  previewStageCompact: {
+    padding: 10,
   },
   addBtn: {
     flexDirection: 'row',
@@ -879,8 +989,11 @@ const s = StyleSheet.create({
   },
   addBtnText: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '800',
     color: C.white,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   addBtnTextPlaced: {
     color: C.primary,
@@ -899,13 +1012,16 @@ const s = StyleSheet.create({
     gap: 8,
   },
   manualTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 15.5,
+    lineHeight: 22,
     fontWeight: '800',
     color: C.ink,
   },
   manualBody: {
     fontSize: 14.5,
-    lineHeight: 21,
+    lineHeight: 22,
     color: C.inkSoft,
   },
   noticeCard: {
@@ -919,12 +1035,13 @@ const s = StyleSheet.create({
   },
   noticeTitle: {
     fontSize: 20,
+    lineHeight: 27,
     fontWeight: '700',
     color: C.ink,
   },
   noticeBody: {
     fontSize: 15.5,
-    lineHeight: 22,
+    lineHeight: 23,
     color: C.inkSoft,
   },
 });
@@ -956,9 +1073,24 @@ const m = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
   },
+  rowWrap: {
+    flexWrap: 'wrap',
+  },
+  flexMinZero: {
+    flex: 1,
+    minWidth: 0,
+  },
+  intentionsPill: {
+    flexGrow: 1,
+    flexBasis: 100,
+    minWidth: 0,
+    marginTop: 0,
+    alignItems: 'center',
+  },
   diyaWrap: {
     width: 24,
     height: 24,
+    flexShrink: 0,
     borderRadius: 7,
     backgroundColor: '#FDE8D5',
     alignItems: 'center',
@@ -970,10 +1102,13 @@ const m = StyleSheet.create({
   },
   shlokaTitle: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: '700',
     color: '#5F2A10',
+    flexShrink: 1,
   },
   accentPill: {
+    maxWidth: '100%',
     backgroundColor: '#FDE8D5',
     borderRadius: 999,
     paddingHorizontal: 8,
@@ -981,24 +1116,26 @@ const m = StyleSheet.create({
   },
   accentPillText: {
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: '700',
     color: '#934411',
   },
   shlokaVerse: {
     marginTop: 7,
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight: 23,
     fontWeight: '700',
     color: '#381F12',
   },
   shlokaSummary: {
     marginTop: 4,
     fontSize: 12.5,
-    lineHeight: 17.5,
+    lineHeight: 18,
     color: '#674936',
   },
   shlokaCta: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     marginTop: 8,
     backgroundColor: '#FDE8D5',
     borderRadius: 999,
@@ -1007,11 +1144,14 @@ const m = StyleSheet.create({
   },
   shlokaCtaText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: '700',
     color: '#9C420B',
+    flexShrink: 1,
   },
   kicker: {
     fontSize: 10,
+    lineHeight: 15,
     fontWeight: '800',
     letterSpacing: 0.9,
     color: '#C25314',
@@ -1020,6 +1160,7 @@ const m = StyleSheet.create({
   smallArtBox: {
     width: 34,
     height: 34,
+    flexShrink: 0,
     borderRadius: 10,
     backgroundColor: '#FDE8D5',
     alignItems: 'center',
@@ -1028,6 +1169,7 @@ const m = StyleSheet.create({
   wideArtBox: {
     width: 78,
     height: 78,
+    flexShrink: 0,
     borderRadius: 14,
     backgroundColor: '#FDE8D5',
     alignItems: 'center',
@@ -1036,6 +1178,7 @@ const m = StyleSheet.create({
   iconBadge: {
     width: 32,
     height: 32,
+    flexShrink: 0,
     borderRadius: 10,
     backgroundColor: '#FDE8D5',
     alignItems: 'center',
@@ -1044,12 +1187,14 @@ const m = StyleSheet.create({
   primary: {
     marginTop: 3,
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#2B180E',
   },
   secondary: {
     marginTop: 2,
     fontSize: 12,
+    lineHeight: 17,
     color: '#6E4E37',
   },
   meterTrack: {
@@ -1082,6 +1227,7 @@ const m = StyleSheet.create({
   },
   ctaPill: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     marginTop: 8,
     backgroundColor: '#C25314',
     borderRadius: 999,
@@ -1090,8 +1236,10 @@ const m = StyleSheet.create({
   },
   ctaPillText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: '700',
     color: '#FFFFFF',
+    flexShrink: 1,
   },
   taskPill: {
     flexDirection: 'row',

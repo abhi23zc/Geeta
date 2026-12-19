@@ -1,6 +1,7 @@
 import { AppUpdateGate } from '@/features/app-updates/gate';
 import { cleanupReelShares } from '@/features/reels/sharing';
 import { JaapProvider } from '@/features/jaap/provider';
+import { HoroscopeProvider } from '@/features/horoscope/provider';
 import { PracticeWidgetSnapshots } from '@/features/home-widgets/snapshots';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -21,6 +22,7 @@ import { NotificationProvider } from '@/state/notification-provider';
 import { AlarmNavigationGuard } from '@/navigation/alarm-navigation-guard';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import { LanguageProvider } from '@/i18n/provider';
+import { QuizProvider } from '@/features/quiz/provider';
 import { ProgressProvider } from '@/features/progress/provider';
 import { TreeSessionProvider } from '@/features/progress/tree/session';
 import { GrowthCelebrationHost } from '@/features/progress/tree/celebration';
@@ -55,6 +57,7 @@ function AppChrome() {
     normalizedPath === '/one-minute-pause' ||
     normalizedPath === '/gita' ||
     normalizedPath === '/daily-shloka' ||
+    normalizedPath === '/horoscope' ||
     normalizedPath === '/downloads' ||
     normalizedPath === '/saved' ||
     normalizedPath === '/settings';
@@ -91,6 +94,7 @@ function AppChrome() {
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen name="gita" />
         <Stack.Screen name="daily-shloka" />
+        <Stack.Screen name="horoscope" />
         <Stack.Screen name="widgets" />
         <Stack.Screen name="breathe" />
         <Stack.Screen name="one-minute-pause" />
@@ -104,6 +108,7 @@ function AppChrome() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="progress" />
         <Stack.Screen name="pro" />
+        <Stack.Screen name="alarm/list" options={{ presentation: 'card' }} />
         <Stack.Screen name="alarm/setup" options={{ presentation: 'card' }} />
         <Stack.Screen name="alarm/help" />
         <Stack.Screen name="alarm/wake" options={{ presentation: 'fullScreenModal' }} />
@@ -123,20 +128,20 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <PostHogAppProvider>
         <OnboardingProvider><LanguageProvider><ScreenTourProvider>
-          <ProgressProvider><TreeSessionProvider>
+          <ProgressProvider><QuizProvider><TreeSessionProvider>
             <DockLayoutProvider>
               <RitualProvider>
                 <TasksProvider>
                   <GitaProvider>
-                    <ContentProvider><JaapProvider><NotificationProvider><MusicPlayerProvider>
+                    <ContentProvider><JaapProvider><HoroscopeProvider><NotificationProvider><MusicPlayerProvider>
                       <PracticeWidgetSnapshots />
                       {__DEV__ ? <SubscriptionProvider><AppChrome /></SubscriptionProvider> : <AppChrome />}
-                    </MusicPlayerProvider></NotificationProvider></JaapProvider></ContentProvider>
+                    </MusicPlayerProvider></NotificationProvider></HoroscopeProvider></JaapProvider></ContentProvider>
                   </GitaProvider>
                 </TasksProvider>
               </RitualProvider>
             </DockLayoutProvider>
-          </TreeSessionProvider></ProgressProvider>
+          </TreeSessionProvider></QuizProvider></ProgressProvider>
         </ScreenTourProvider></LanguageProvider></OnboardingProvider>
       </PostHogAppProvider>
     </GestureHandlerRootView>

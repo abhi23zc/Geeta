@@ -273,13 +273,17 @@ export function MalaCounter({
           <TextR style={[s.overline, { color: night ? '#D7BC87' : C.saffron }]}>{t('THIS MALA')}</TextR>
           <TextR
             serif
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
             style={{
-              fontSize: Math.min(72, Math.max(48, size * .21)),
-              lineHeight: Math.min(84, Math.max(58, size * .255)),
+              fontSize: Math.min(72, Math.max(46, size * .21)),
+              lineHeight: Math.min(84, Math.max(56, size * .255)),
               color: ink,
               fontVariant: ['tabular-nums'],
               fontFamily: Platform.OS === 'android' ? 'serif' : 'Georgia',
               fontWeight: '700',
+              maxWidth: '100%',
             }}
           >
             {formatNumber(bead)}
@@ -352,7 +356,7 @@ export function MalaCounter({
 }
 const s = StyleSheet.create({
   strandBead: { position: 'absolute', left: 0, top: 0 },
-  countArea: { alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14, paddingVertical: 12 },
+  countArea: { alignItems: 'flex-start', justifyContent: 'center', paddingLeft: 14, paddingRight: 4, paddingVertical: 12 },
   overline: { fontSize: 10.5, fontWeight: '800', letterSpacing: 2, marginBottom: 3 },
   beadDivider: {
     width: 28,

@@ -54,7 +54,8 @@ export function TreeGrowthOnboardingStage() {
   }, [player]);
 
   const maxH = Math.round(height * (height < 740 ? 0.20 : 0.23));
-  const stageWidth = Math.min(width - 48, Math.round(maxH * (16 / 9)), 290);
+  const maxW = width >= 680 ? 360 : 290;
+  const stageWidth = Math.min(width - (width < 360 ? 36 : 48), Math.round(maxH * (16 / 9)), maxW);
   const stageHeight = Math.round(stageWidth * (9 / 16));
 
   return (

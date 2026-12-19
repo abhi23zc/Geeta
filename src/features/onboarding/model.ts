@@ -1,5 +1,5 @@
 export const ONBOARDING_KEY = 'geeta:onboarding-v1';
-export const ONBOARDING_STEPS = ['welcome', 'language', 'ritual', 'practice', 'alarm', 'permissions', 'ready'] as const;
+export const ONBOARDING_STEPS = ['account', 'welcome', 'language', 'ritual', 'practice', 'alarm', 'permissions', 'ready'] as const;
 export type OnboardingStep = typeof ONBOARDING_STEPS[number];
 export type AlarmDraft = { time: string; days: ('mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun')[]; tone: string };
 export type OnboardingRecord = { version: 1; step: OnboardingStep; completed: boolean; replaying: boolean; draft?: AlarmDraft; permissionPageId?: string };
@@ -23,7 +23,7 @@ export async function bootstrapOnboarding(storage: Storage, nativeConfig: () => 
   }
   const [values, config] = await Promise.all([Promise.all(EXISTING_INSTALL_KEYS.map(key => storage.getItem(key))), nativeConfig()]);
   const existing = alarmEntry || config != null || values.some(value => value !== null);
-  const record: OnboardingRecord = { version: 1, step: existing ? 'ready' : 'welcome', completed: existing, replaying: false };
+  const record: OnboardingRecord = { version: 1, step: existing ? 'ready' : 'account', completed: existing, replaying: false };
   await storage.setItem(ONBOARDING_KEY, JSON.stringify(record));
   return record;
 }
@@ -41,7 +41,9 @@ export function createOnboardingWriter(storage: Storage, initial: OnboardingReco
     return next;
   };
 }
-export function nextIntroductionStep(step: OnboardingStep): OnboardingStep {
+export function nextIntroductionStep(step: OnboardingStep, _offerAccount = true): OnboardingStep {
+  if (step === 'account') return 'welcome';
+  if (step === 'language') return 'ritual';
   if (step === 'practice' || step === 'alarm') return 'permissions';
   return ONBOARDING_STEPS[Math.min(ONBOARDING_STEPS.length - 1, ONBOARDING_STEPS.indexOf(step) + 1)];
 }

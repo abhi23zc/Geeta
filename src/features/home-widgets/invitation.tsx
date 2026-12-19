@@ -18,9 +18,10 @@ import { shouldShowWidgetInvitation, widgetNotificationAt, widgetSnoozeUntil } f
 
 import { loadReminderPreferences, useReminderPreferences } from '@/services/reminder-preferences';
 
-const REMINDER_ID = 'aarambh-widget-invitation-v1';
+const REMINDER_ID = 'aarambh-widget-invitation-v3';
+const LEGACY_REMINDER_IDS = ['aarambh-widget-invitation-v1', 'aarambh-widget-invitation-v2'];
 const KEY = 'geeta:widget-invitation-v1';
-const CHANNEL = 'widget-tips';
+const CHANNEL = 'widget-tips-v3';
 const bridge = Platform.OS === 'android' ? requireOptionalNativeModule<{ getHomeWidgets?: () => Promise<string[]> }>('MorningAlarm') : null;
 type State = { started: number; snoozeUntil?: number; dismissed?: boolean; notificationId?: string; scheduledAt?: number; notified?: boolean };
 let pending: Promise<unknown> = Promise.resolve();
@@ -31,7 +32,7 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 async function cancelReminder(id?: string) {
-  const ids = new Set([REMINDER_ID, id ?? REMINDER_ID]);
+  const ids = new Set([REMINDER_ID, ...LEGACY_REMINDER_IDS, id ?? REMINDER_ID]);
   for (const request of await Notifications.getAllScheduledNotificationsAsync()) {
     if (ids.has(request.identifier)) await Notifications.cancelScheduledNotificationAsync(request.identifier);
   }
@@ -99,6 +100,9 @@ export function WidgetInvitation() {
     }
     if (state.notified) return;
     const now = Date.now();
+    if (state.notificationId && LEGACY_REMINDER_IDS.includes(state.notificationId) && (state.scheduledAt ?? 0) > now) {
+      await cancelReminder(state.notificationId);
+    }
     const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).some(request => request.identifier === REMINDER_ID);
     if (scheduled) return;
     if (state.scheduledAt !== undefined && state.scheduledAt <= now) {
@@ -107,13 +111,13 @@ export function WidgetInvitation() {
     }
     const at = widgetNotificationAt(state.started, now);
     if (at === null || !(await Notifications.getPermissionsAsync()).granted) return;
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: channelName, importance: Notifications.AndroidImportance.LOW, sound: null });
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: channelName, importance: Notifications.AndroidImportance.DEFAULT, sound: 'task_flute.mp3' });
     // Persist timing before the native call so a restart can distinguish pending and elapsed requests.
     await AsyncStorage.setItem(KEY, JSON.stringify({ ...state, notificationId: REMINDER_ID, scheduledAt: at }));
     try {
       await Notifications.scheduleNotificationAsync({
         identifier: REMINDER_ID,
-        content: { title, body: description, data: { url: '/widgets', kind: 'widget-invitation' }, sound: false },
+        content: { title, body: description, data: { url: '/widgets', kind: 'widget-invitation' }, sound: 'task_flute.mp3' },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId: CHANNEL },
       });
     } catch (error) {
@@ -171,7 +175,7 @@ export function WidgetInvitation() {
         ]}
       >
         <TextR style={s.primaryBtnText}>{words[2]}</TextR>
-        <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.4} />
+        <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.4} style={s.noShrink} />
       </Pressable>
 
       <View style={s.divider} />
@@ -202,6 +206,9 @@ export function WidgetInvitation() {
 }
 
 const s = StyleSheet.create({
+  noShrink: {
+    flexShrink: 0,
+  },
   card: {
     backgroundColor: '#FFF9F3',
     borderRadius: 24,
@@ -221,6 +228,7 @@ const s = StyleSheet.create({
   medallion: {
     width: 52,
     height: 52,
+    flexShrink: 0,
     borderRadius: 26,
     backgroundColor: '#FEE6D2',
     borderWidth: 1.5,
@@ -230,28 +238,31 @@ const s = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   eyebrow: {
     fontSize: 10.5,
+    lineHeight: 15,
     fontWeight: '800',
     letterSpacing: 1,
     color: C.saffron,
   },
   title: {
     fontSize: 17,
-    lineHeight: 22,
+    lineHeight: 24,
     fontWeight: '700',
     color: C.ink,
   },
   subtitle: {
     fontSize: 13.5,
-    lineHeight: 18,
+    lineHeight: 20,
     color: C.muted,
   },
   primaryBtn: {
     backgroundColor: C.primary,
     borderRadius: 999,
+    minHeight: 46,
     paddingVertical: 11,
     paddingHorizontal: 18,
     flexDirection: 'row',
@@ -262,7 +273,10 @@ const s = StyleSheet.create({
   primaryBtnText: {
     color: '#FFFFFF',
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   divider: {
     height: 1,
@@ -270,18 +284,25 @@ const s = StyleSheet.create({
   },
   secondaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    rowGap: 6,
+    columnGap: 12,
   },
   secondaryBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    minHeight: 36,
+    maxWidth: '100%',
+    justifyContent: 'center',
   },
   secondaryText: {
     fontSize: 13,
+    lineHeight: 19,
     fontWeight: '600',
     color: C.muted,
+    textAlign: 'center',
   },
   dot: {
     width: 3,
@@ -291,7 +312,9 @@ const s = StyleSheet.create({
   },
   dismissText: {
     fontSize: 13,
+    lineHeight: 19,
     fontWeight: '500',
     color: '#9C8272',
+    textAlign: 'center',
   },
 });

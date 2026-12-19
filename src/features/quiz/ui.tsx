@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,15 +15,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, {
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withTiming,
   useReducedMotion,
+  Easing,
 } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 import {
   ChevronLeft,
   AlertCircle,
   Check,
+  Volume2,
+  VolumeX,
   X,
   Flame,
 } from 'lucide-react-native';
@@ -36,6 +42,7 @@ import { useLanguage } from '@/i18n/provider';
 import { quizScreenCopy } from '@/i18n/quiz-screen-copy';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function useCopy() {
   const { language } = useLanguage();
@@ -73,11 +80,14 @@ export function Copy({
   style?: StyleProp<TextStyle>;
   color?: string;
 }) {
+  const { language } = useLanguage();
   const scale = useQuizTextScale();
   const flat = StyleSheet.flatten(style) || {};
   const baseSize = flat.fontSize ?? (title ? 20 : small ? 13 : 16);
   const size = Math.round(baseSize * scale);
-  const baseLineHeight = flat.lineHeight ?? Math.round(baseSize * (title ? 1.35 : 1.45));
+  const isHindi = language === 'hi';
+  const minLineHeight = Math.round(baseSize * (title ? 1.38 : 1.45));
+  const baseLineHeight = flat.lineHeight ? Math.max(flat.lineHeight, minLineHeight) : minLineHeight;
   const lineHeight = Math.round(baseLineHeight * scale);
 
   return (
@@ -88,12 +98,17 @@ export function Copy({
         {
           fontWeight: title ? '800' : small ? '500' : '600',
           color: color ?? (title ? C.ink : small ? C.muted : C.inkSoft),
-          fontFamily: serif && Platform.OS === 'ios' ? 'Georgia' : serif ? 'serif' : undefined,
+          fontFamily: !isHindi && serif ? (Platform.OS === 'ios' ? 'Georgia' : 'serif') : undefined,
         },
         style,
         {
           fontSize: size,
           lineHeight,
+        },
+        isHindi && {
+          fontFamily: undefined,
+          includeFontPadding: true,
+          letterSpacing: 0,
         },
       ]}
     >
@@ -156,9 +171,11 @@ export function Button({
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { language } = useLanguage();
   const scale = useQuizTextScale();
   const pressed = useSharedValue(0);
   const reduced = useReducedMotion();
+  const isHindi = language === 'hi';
 
   const isPrimary = primary || variant === 'primary';
   const isOutline = variant === 'outline';
@@ -205,16 +222,21 @@ export function Button({
           numberOfLines={numberOfLines}
           adjustsFontSizeToFit={numberOfLines === 1}
           minimumFontScale={0.82}
-          style={[
-            styles.buttonText,
-            isPrimary && styles.buttonTextPrimary,
-            selected && !isPrimary && styles.buttonTextSelected,
-            isOutline && styles.buttonTextOutline,
-            isDanger && styles.buttonTextDanger,
-            {
-              fontSize: Math.round(15 * scale),
-            },
-          ]}
+            style={[
+              styles.buttonText,
+              isPrimary && styles.buttonTextPrimary,
+              selected && !isPrimary && styles.buttonTextSelected,
+              isOutline && styles.buttonTextOutline,
+              isDanger && styles.buttonTextDanger,
+              {
+                fontSize: Math.round(15 * scale),
+                lineHeight: Math.round(15 * scale * 1.38),
+              },
+              isHindi && {
+                includeFontPadding: true,
+                letterSpacing: 0,
+              },
+            ]}
         >
           {label}
         </Text>
@@ -250,11 +272,13 @@ export function OptionTile({
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const { language } = useLanguage();
   const scale = useQuizTextScale();
   const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
   const letter = letters[index % letters.length];
   const pressed = useSharedValue(0);
   const reduced = useReducedMotion();
+  const isHindi = language === 'hi';
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: reduced ? 1 : 1 - pressed.value * 0.015 }],
@@ -309,7 +333,11 @@ export function OptionTile({
           answered && isUserChoice && !isCorrect && styles.optionTextWrong,
           {
             fontSize: Math.round(15 * scale),
-            lineHeight: Math.round(21 * scale),
+            lineHeight: Math.round(22 * scale),
+          },
+          isHindi && {
+            includeFontPadding: true,
+            letterSpacing: 0,
           },
         ]}
       >
@@ -319,30 +347,174 @@ export function OptionTile({
   );
 }
 
+const TIMER_SIZE = 62;
+const TIMER_STROKE = 5;
+const TIMER_RADIUS = (TIMER_SIZE - TIMER_STROKE) / 2;
+const TIMER_CIRCUMFERENCE = 2 * Math.PI * TIMER_RADIUS;
+const TIMER_DOT_RADIUS = TIMER_RADIUS - 6;
+
 export function QuizProgressBar({
   current,
   total,
   streak = 0,
+  secondsLeft,
+  totalSeconds = 60,
+  soundMuted = false,
+  onToggleSound,
 }: {
   current: number;
   total: number;
   streak?: number;
+  secondsLeft?: number;
+  totalSeconds?: number;
+  soundMuted?: boolean;
+  onToggleSound?: () => void;
 }) {
+  const reduced = useReducedMotion();
   const progressPercent = Math.min(Math.max((current / Math.max(total, 1)) * 100, 0), 100);
+  const ratio =
+    secondsLeft !== undefined
+      ? Math.min(Math.max(secondsLeft / Math.max(totalSeconds, 1), 0), 1)
+      : 1;
+  const urgent = secondsLeft !== undefined && secondsLeft <= 10;
+  const warning = secondsLeft !== undefined && secondsLeft <= 20 && secondsLeft > 10;
+  const ringColor = urgent ? '#DC2626' : warning ? '#D97706' : C.saffron;
+  const trackColor = urgent
+    ? 'rgba(220, 38, 38, 0.16)'
+    : warning
+    ? 'rgba(217, 119, 6, 0.16)'
+    : 'rgba(229, 107, 39, 0.16)';
+
+  const animatedOffset = useSharedValue(TIMER_CIRCUMFERENCE * (1 - ratio));
+  const tickScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (secondsLeft === undefined) return;
+    const targetOffset = TIMER_CIRCUMFERENCE * (1 - ratio);
+    animatedOffset.value = reduced
+      ? targetOffset
+      : withTiming(targetOffset, { duration: 850, easing: Easing.linear });
+
+    if (!reduced && secondsLeft < totalSeconds) {
+      const bump = urgent ? 1.09 : 1.035;
+      tickScale.value = withSequence(
+        withTiming(bump, { duration: 100, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: 200, easing: Easing.inOut(Easing.quad) })
+      );
+    } else {
+      tickScale.value = 1;
+    }
+  }, [animatedOffset, ratio, reduced, secondsLeft, tickScale, totalSeconds, urgent]);
+
+  const circleAnimatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: animatedOffset.value,
+  }));
+
+  const ringPulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: tickScale.value }],
+  }));
+
+  const center = TIMER_SIZE / 2;
 
   return (
     <View style={styles.progressContainer}>
-      <View style={styles.progressBarTrack}>
-        <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
-      </View>
-      <View style={styles.progressMetaRow}>
-        <Text style={styles.progressStepText}>
-          {current} / {total}
-        </Text>
-        {streak > 1 && (
-          <View style={styles.streakBadge}>
-            <Flame size={12} color={C.saffron} />
-            <Text style={styles.streakBadgeText}>{streak}x Combo</Text>
+      <View style={styles.progressTopRow}>
+        <View style={styles.progressBarsCol}>
+          <View style={styles.progressMetaRow}>
+            <Text style={styles.progressStepText}>
+              {current} / {total}
+            </Text>
+            {streak > 1 && (
+              <View style={styles.streakBadge}>
+                <Flame size={12} color={C.saffron} />
+                <Text style={styles.streakBadgeText}>{streak}x Combo</Text>
+              </View>
+            )}
+          </View>
+
+          <View style={styles.progressBarTrack}>
+            <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
+          </View>
+        </View>
+
+        {secondsLeft !== undefined && (
+          <View style={styles.timerControlsRow}>
+            {onToggleSound && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={soundMuted ? 'Unmute timer sound' : 'Mute timer sound'}
+                onPress={onToggleSound}
+                style={({ pressed }) => [
+                  styles.soundToggleBtn,
+                  soundMuted && styles.soundToggleBtnMuted,
+                  pressed && { opacity: 0.72, transform: [{ scale: 0.94 }] },
+                ]}
+              >
+                {soundMuted ? (
+                  <VolumeX size={15} color={C.muted} />
+                ) : (
+                  <Volume2 size={15} color={C.primary} />
+                )}
+              </Pressable>
+            )}
+
+            <Animated.View
+              accessibilityLabel={`${secondsLeft} seconds remaining`}
+              style={[
+                styles.timerRingWrap,
+                urgent && styles.timerRingWrapUrgent,
+                ringPulseStyle,
+              ]}
+            >
+              <Svg width={TIMER_SIZE} height={TIMER_SIZE} style={styles.timerSvg}>
+                <Circle
+                  cx={center}
+                  cy={center}
+                  r={TIMER_RADIUS}
+                  stroke={trackColor}
+                  strokeWidth={TIMER_STROKE}
+                  fill={urgent ? '#FEF2F2' : '#FFFFFF'}
+                />
+                {/* Subtle stopwatch cardinal ticks */}
+                <Circle cx={center} cy={center - TIMER_DOT_RADIUS} r={1.2} fill={trackColor} />
+                <Circle cx={center + TIMER_DOT_RADIUS} cy={center} r={1.2} fill={trackColor} />
+                <Circle cx={center} cy={center + TIMER_DOT_RADIUS} r={1.2} fill={trackColor} />
+                <Circle cx={center - TIMER_DOT_RADIUS} cy={center} r={1.2} fill={trackColor} />
+                <AnimatedCircle
+                  cx={center}
+                  cy={center}
+                  r={TIMER_RADIUS}
+                  stroke={ringColor}
+                  strokeWidth={TIMER_STROKE}
+                  strokeDasharray={TIMER_CIRCUMFERENCE}
+                  animatedProps={circleAnimatedProps}
+                  strokeLinecap="round"
+                  fill="none"
+                  rotation="-90"
+                  origin={`${center}, ${center}`}
+                />
+              </Svg>
+              <View style={styles.timerCenterLabel}>
+                <Text
+                  style={[
+                    styles.timerRingText,
+                    warning && styles.timerRingTextWarning,
+                    urgent && styles.timerRingTextUrgent,
+                  ]}
+                >
+                  {secondsLeft}
+                </Text>
+                <Text
+                  style={[
+                    styles.timerRingUnit,
+                    warning && styles.timerRingTextWarning,
+                    urgent && styles.timerRingTextUrgent,
+                  ]}
+                >
+                  SEC
+                </Text>
+              </View>
+            </Animated.View>
           </View>
         )}
       </View>
@@ -370,7 +542,8 @@ export function QuizScreen({
   rightElement?: React.ReactNode;
   helpScreenId?: ScreenTourId;
 }>) {
-  const { text: translateText } = useLanguage();
+  const { language, text: translateText } = useLanguage();
+  const isHindi = language === 'hi';
   const router = useRouter();
   const t = useCopy();
   const { busy, error, bank, progress, retry, reset } = useQuiz();
@@ -408,11 +581,19 @@ export function QuizScreen({
         )}
 
         <View style={styles.headerTitleWrap}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.headerTitle}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+            style={[styles.headerTitle, isHindi && styles.hindiText]}
+          >
             {title}
           </Text>
           {subtitle && (
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={styles.headerSubtitle}>
+            <Text
+              numberOfLines={2}
+              style={[styles.headerSubtitle, isHindi && styles.hindiText]}
+            >
               {subtitle}
             </Text>
           )}
@@ -438,9 +619,9 @@ export function QuizScreen({
             </Text>
           </View>
           {!progress && (
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <Button primary label={t('Retry', 'फिर प्रयास करें')} onPress={retry} />
-              <Button label={t('Reset data', 'डेटा रीसेट')} onPress={() => router.push('/quiz/settings')} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+              <Button primary label={t('Retry', 'फिर प्रयास करें')} onPress={retry} style={{ flexGrow: 1, flexBasis: 130 }} />
+              <Button label={t('Reset data', 'डेटा रीसेट')} onPress={() => router.push('/quiz/settings')} style={{ flexGrow: 1, flexBasis: 130 }} />
             </View>
           )}
         </Panel>
@@ -459,7 +640,7 @@ export function QuizScreen({
           <ActivityIndicator size="large" color={C.saffron} />
           <Copy style={{ marginTop: 12 }}>{t('Preparing your sacred questions…', 'आपके प्रश्न तैयार हो रहे हैं…')}</Copy>
         </View>
-      ) : title === t('Settings', 'सेटिंग्स') ? (
+      ) : helpScreenId === 'quiz-settings' ? (
         <Button
           label={t('Reset quiz data only', 'केवल क्विज़ डेटा रीसेट करें')}
           onPress={() =>
@@ -523,12 +704,14 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     paddingVertical: 6,
     marginBottom: 2,
   },
   headerLeftWrap: {
     minWidth: 40,
     alignItems: 'flex-start',
+    flexShrink: 0,
   },
   backBtn: {
     width: 38,
@@ -547,6 +730,7 @@ export const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
+    flexShrink: 0,
   },
   backBtnPressed: {
     borderBottomWidth: 1.5,
@@ -554,11 +738,13 @@ export const styles = StyleSheet.create({
   },
   headerTitleWrap: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
   },
   headerTitle: {
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: '800',
     color: C.ink,
     textAlign: 'center',
@@ -566,13 +752,20 @@ export const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: '600',
     color: C.muted,
+    textAlign: 'center',
     marginTop: 1,
   },
   headerRightWrap: {
     minWidth: 40,
     alignItems: 'flex-end',
+    flexShrink: 0,
+  },
+  hindiText: {
+    includeFontPadding: true,
+    letterSpacing: 0,
   },
   panel: {
     backgroundColor: 'rgba(255, 252, 248, 0.96)',
@@ -738,6 +931,7 @@ export const styles = StyleSheet.create({
     backgroundColor: 'rgba(242, 223, 209, 0.85)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   optionLetterSelected: {
     backgroundColor: C.saffron,
@@ -755,8 +949,9 @@ export const styles = StyleSheet.create({
   },
   optionText: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
-    lineHeight: 21,
+    lineHeight: 22,
     fontWeight: '600',
     color: C.ink,
   },
@@ -773,18 +968,26 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   progressContainer: {
-    gap: 6,
-    marginVertical: 4,
+    marginVertical: 2,
+  },
+  progressTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  progressBarsCol: {
+    flex: 1,
+    gap: 8,
   },
   progressBarTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(235, 215, 200, 0.6)',
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: 'rgba(235, 215, 200, 0.65)',
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 5,
     backgroundColor: C.saffron,
   },
   progressMetaRow: {
@@ -793,9 +996,82 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   progressStepText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
+    color: C.inkSoft,
+  },
+  timerControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  soundToggleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(225, 205, 190, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#5C2B0B',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  soundToggleBtnMuted: {
+    backgroundColor: 'rgba(245, 240, 236, 0.9)',
+    borderColor: 'rgba(210, 195, 185, 0.7)',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  timerRingWrap: {
+    width: TIMER_SIZE,
+    height: TIMER_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: TIMER_SIZE / 2,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#8C4010',
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  timerRingWrapUrgent: {
+    backgroundColor: '#FEF2F2',
+    shadowColor: '#DC2626',
+    shadowOpacity: 0.32,
+    shadowRadius: 12,
+  },
+  timerSvg: {
+    position: 'absolute',
+  },
+  timerCenterLabel: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  timerRingText: {
+    fontSize: 19,
+    lineHeight: 20,
+    fontWeight: '900',
+    color: C.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  timerRingUnit: {
+    fontSize: 8,
+    lineHeight: 9,
+    fontWeight: '800',
+    letterSpacing: 0.6,
     color: C.muted,
+  },
+  timerRingTextWarning: {
+    color: '#B45309',
+  },
+  timerRingTextUrgent: {
+    color: '#DC2626',
   },
   streakBadge: {
     flexDirection: 'row',

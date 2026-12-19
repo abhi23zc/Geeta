@@ -24,7 +24,8 @@ export default function OneMinutePause() {
   const focused = useIsFocused();
   const { language, t } = useLanguage();
   const copy = COPY[language];
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  const isCompact = width < 360 || fontScale >= 1.25;
   const reduceMotion = useReducedMotion();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [running, setRunning] = useState(false);
@@ -37,7 +38,7 @@ export default function OneMinutePause() {
   const complete = elapsed === 60;
   const inhale = elapsed % ROUND_SECONDS < INHALE_SECONDS;
   const label = complete ? copy.complete : elapsed === 0 && !running ? copy.ready : t(inhale ? 'Inhale' : 'Exhale');
-  const orbSize = Math.min(180, width * 0.48, height * 0.25);
+  const orbSize = Math.max(110, Math.min(width >= 680 ? 200 : 180, width * 0.48, height * 0.25));
 
   const pause = useCallback(() => {
     if (startTime.current === null) return;
@@ -113,7 +114,7 @@ export default function OneMinutePause() {
   const pulse = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
-    <Screen>
+    <Screen contentStyle={isCompact ? styles.screenContentCompact : undefined}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.back}
           onPress={() => {
@@ -127,17 +128,17 @@ export default function OneMinutePause() {
           }}>
           <ChevronLeft size={23} color={C.ink} />
         </Pressable>
-        <TextR style={styles.title}>{copy.title}</TextR>
+        <TextR style={[styles.title, isCompact && styles.titleCompact]}>{copy.title}</TextR>
       </View>
-      <View style={styles.card}>
+      <View style={[styles.card, isCompact && styles.cardCompact]}>
         <View style={[styles.stage, { minHeight: orbSize * 1.23 }]}>
           <Animated.View style={[styles.orb, { width: orbSize, height: orbSize, borderRadius: orbSize / 2 }, !reduceMotion && pulse]}>
             <Wind color="#A54B23" size={orbSize * 0.28} strokeWidth={1.6} />
           </Animated.View>
         </View>
-        <TextR accessibilityLiveRegion="polite" style={styles.label}>{label}</TextR>
+        <TextR accessibilityLiveRegion="polite" style={[styles.label, isCompact && styles.labelCompact]}>{label}</TextR>
         <TextR style={styles.timer}>{minutes}</TextR>
-        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        <Pressable accessibilityRole="button" style={({ pressed }) => [styles.button, isCompact && styles.buttonCompact, pressed && styles.pressed]}
           onPress={() => {
             if (!running) { begin(); return; }
             pause();
@@ -152,15 +153,20 @@ export default function OneMinutePause() {
 }
 
 const styles = StyleSheet.create({
+  screenContentCompact: { paddingHorizontal: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  back: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFEDD9' },
-  title: { flex: 1, fontSize: 23, fontWeight: '800', color: C.ink },
-  card: { alignItems: 'center', borderRadius: 28, padding: 20, gap: 10, borderWidth: 1, borderColor: '#F2CCA9', backgroundColor: '#FFF7ED' },
+  back: { width: 48, height: 48, flexShrink: 0, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFEDD9' },
+  title: { flex: 1, minWidth: 0, fontSize: 23, lineHeight: 31, fontWeight: '800', color: C.ink },
+  titleCompact: { fontSize: 20, lineHeight: 28 },
+  card: { width: '100%', alignItems: 'center', borderRadius: 28, padding: 22, gap: 10, borderWidth: 1, borderColor: '#F2CCA9', backgroundColor: '#FFF7ED' },
+  cardCompact: { padding: 16, borderRadius: 24 },
   stage: { alignItems: 'center', justifyContent: 'center' },
   orb: { alignItems: 'center', justifyContent: 'center', borderColor: '#E9A678', borderWidth: 2, backgroundColor: '#FCE1C5' },
-  label: { textAlign: 'center', fontSize: 19, fontWeight: '700', color: C.ink },
-  timer: { fontSize: 30, fontVariant: ['tabular-nums'], color: '#773817' },
-  button: { minHeight: 48, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#A54B23' },
-  buttonText: { textAlign: 'center', fontSize: 15, fontWeight: '700', color: '#FFF9F2' },
+  label: { textAlign: 'center', paddingHorizontal: 8, fontSize: 19, lineHeight: 27, fontWeight: '700', color: C.ink },
+  labelCompact: { fontSize: 17, lineHeight: 25 },
+  timer: { fontSize: 30, lineHeight: 38, textAlign: 'center', fontVariant: ['tabular-nums'], color: '#773817' },
+  button: { minHeight: 50, maxWidth: '100%', minWidth: 200, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: '#A54B23' },
+  buttonCompact: { width: '100%', minWidth: 0 },
+  buttonText: { textAlign: 'center', flexShrink: 1, fontSize: 15, lineHeight: 22, fontWeight: '700', color: '#FFF9F2' },
   pressed: { opacity: 0.85 },
 });

@@ -8,7 +8,7 @@ import { walkthroughPages, nextPermissionPage, missingRequiredPage, permissionPa
 import { catalog, translate } from '../src/i18n/translations.ts';
 import { createRitualRouteRestoration } from '../src/navigation/ritual-route-restoration.ts';
 
-const fresh = () => ({ version: 1, step: 'welcome', completed: false, replaying: false });
+const fresh = () => ({ version: 1, step: 'account', completed: false, replaying: false });
 const draft = () => ({ time: '06:30', days: ['mon', 'wed'], tone: 'gita' });
 function memory(entries = []) {
   const values = new Map(entries), writes = [];
@@ -441,6 +441,16 @@ test('the save summary and test screen are removed and legacy drafts resume at t
   }
 });
 
+
+test('Android onboarding starts at the standalone account step and continues to welcome and ritual', async () => {
+  const storage = memory();
+  const write = createOnboardingWriter(storage, fresh(), () => {});
+  const saved = await write(record => ({ ...record, step: nextIntroductionStep(record.step, true) }));
+  assert.equal(saved.step, 'welcome');
+  assert.deepEqual(await bootstrapOnboarding(storage, async () => null), saved);
+  assert.equal(nextIntroductionStep(saved.step, true), 'language');
+  assert.equal(nextIntroductionStep('language', false), 'ritual');
+});
 
 test('Practice continues directly to permission guides without an alarm draft', async () => {
   assert.equal(nextIntroductionStep('practice'), 'permissions');

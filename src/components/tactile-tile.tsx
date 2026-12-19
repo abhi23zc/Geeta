@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from '@/i18n/provider';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, {
   useAnimatedStyle,
@@ -18,6 +18,7 @@ interface TactileTileProps {
   bgColor: string;
   title: string;
   badgeText?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function TactileTile({
@@ -26,6 +27,7 @@ export function TactileTile({
   bgColor,
   title,
   badgeText,
+  style,
 }: TactileTileProps) {
   const { t } = useLanguage();
   const router = useRouter();
@@ -71,6 +73,7 @@ export function TactileTile({
           paddingHorizontal: tilePaddingH,
           borderRadius: isSmall ? 18 : 22,
         },
+        style,
         animatedStyle,
       ]}
     >
@@ -98,7 +101,7 @@ export function TactileTile({
       <TextR
         style={[
           styles.title,
-          { fontSize: titleFontSize, lineHeight: Math.round(titleFontSize * 1.3) },
+          { fontSize: titleFontSize, lineHeight: Math.round(titleFontSize * 1.4) },
         ]}
       >
         {title}

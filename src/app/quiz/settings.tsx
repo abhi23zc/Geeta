@@ -18,7 +18,7 @@ import { C } from '@/constants/ritual-theme';
 import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Settings() {
-  const { progress, busy, commit, reset } = useQuiz();
+  const { bank, progress, busy, commit, reset } = useQuiz();
   const t = useCopy();
   const { width } = useWindowDimensions();
   const textScale = useQuizTextScale();
@@ -88,8 +88,8 @@ export default function Settings() {
       {/* Haptics & Vibration Feedback */}
       <Panel style={s.sectionPanel}>
         <View style={s.sectionHeader}>
-          <Vibrate size={20} color={C.primary} />
-          <View style={{ flex: 1 }}>
+          <Vibrate size={20} color={C.primary} style={{ flexShrink: 0 }} />
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Copy title style={s.sectionTitle}>
               {t('Answer Vibration Feedback', 'उत्तर पर कंपन (Haptics)')}
             </Copy>
@@ -122,21 +122,21 @@ export default function Settings() {
       {/* Privacy & Storage Info */}
       <Panel style={s.infoPanel}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <ShieldCheck size={20} color={C.greenDark} />
-          <Copy title style={{ fontSize: 16, color: C.greenDark }}>
-            {t('100% Offline & Private', '100% ऑफलाइन व सुरक्षित')}
+          <ShieldCheck size={20} color={C.greenDark} style={{ flexShrink: 0 }} />
+          <Copy title style={{ fontSize: 16, color: C.greenDark, flex: 1, minWidth: 0 }}>
+            {t('Available offline', 'ऑफलाइन उपलब्ध')}
           </Copy>
         </View>
         <Copy small style={{ color: C.inkSoft }}>
           {t(
-            'All 600 questions, scriptures, and explanations are stored securely on this device. No user account or internet connection is required.',
-            'सभी 600 प्रश्न, शास्त्र और व्याख्याएं आपके फोन पर सुरक्षित हैं। किसी खाते या इंटरनेट की आवश्यकता नहीं है।'
+            `Play ${bank?.questions.length ?? 0} available questions offline. New content downloads when you reconnect.`,
+            `${bank?.questions.length ?? 0} उपलब्ध प्रश्न ऑफलाइन खेलें। इंटरनेट से जुड़ने पर नई सामग्री डाउनलोड होती है।`
           )}
         </Copy>
         <Copy small style={{ color: C.muted }}>
           {t(
-            'Question citations and traditional contexts are reviewed for accuracy and philosophical depth.',
-            'प्रश्नों के संदर्भ व दार्शनिक प्रमाण प्रामाणिक परंपराओं पर आधारित हैं।'
+            'Use My Quiz Progress to manage account sync.',
+            'खाते की सिंक स्थिति मेरी क्विज़ प्रगति में देखें।'
           )}
         </Copy>
       </Panel>
@@ -144,8 +144,8 @@ export default function Settings() {
       {/* Danger Zone: Reset Quiz Progress */}
       <Panel style={s.dangerPanel}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <AlertTriangle size={20} color="#BA1A1A" />
-          <Copy title style={{ fontSize: 16, color: '#BA1A1A' }}>
+          <AlertTriangle size={20} color="#BA1A1A" style={{ flexShrink: 0 }} />
+          <Copy title style={{ fontSize: 16, color: '#BA1A1A', flex: 1, minWidth: 0 }}>
             {t('Reset Quiz Progress', 'प्रगति रीसेट करें')}
           </Copy>
         </View>

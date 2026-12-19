@@ -41,7 +41,10 @@ import {
   getAlarmPresentationState,
   getAlarmCapabilityStatus,
   scheduleRecurringAlarm,
+  configTime, listAlarms, newAlarmId, type AlarmRow,
 } from "@/services/alarm";
+import { toneKey, toneLabel } from '../../../shared/content';
+import { notificationScheduleChanged } from '@/services/engagement-notifications';
 import { useRitual } from "@/state/ritual-store";
 import { useAlarmMusic } from '@/services/use-alarm-music';
 import { useContent } from "@/state/content-store";
@@ -163,20 +166,44 @@ export default function Setup() {
   const { t: translate } = useLanguage();
   const ritualStore = useRitual();
   const { alarmReady } = ritualStore;
-  if (!alarmReady) {
+  const { alarmId } = useLocalSearchParams<{ alarmId?: string }>();
+  const setupNavigation = useNavigation("/");
+  const [selected, setSelected] = useState<{ id: string; alarm?: AlarmRow } | null>(null);
+  const [error, setError] = useState(false);
+  const load = useCallback(async () => {
+    if (!alarmId) return;
+    setError(false);
+    if (alarmId === 'new') {
+      const id = newAlarmId();
+      if (id) setSelected(current => current ?? { id });
+      else setError(true);
+      return;
+    }
+    try {
+      const alarm = (await listAlarms())?.find(row => row.id === alarmId);
+      if (alarm) setSelected({ id: alarmId, alarm });
+      else setError(true);
+    } catch { setError(true); }
+  }, [alarmId]);
+  useEffect(() => { if (alarmReady) void load(); }, [alarmReady, load]);
+  if (!alarmReady || (alarmId && !selected)) {
     return (
       <Screen>
         <View style={s.loadingState}>
-          <TextR style={s.caption}>{translate("Loading your alarm…")}</TextR>
+          <TextR style={s.caption}>{translate(error ? "Alarm unavailable" : "Loading your alarm…")}</TextR>
+          {error && <View style={s.loadingActions}>
+            <OnboardingButton label={translate("Retry")} onPress={() => void load()} />
+            <OnboardingButton secondary label={translate("Go back")} onPress={() => setupNavigation.goBack()} />
+          </View>}
           <StorageRecoveryNotice store={ritualStore} />
         </View>
       </Screen>
     );
   }
-  return <><StorageRecoveryNotice store={ritualStore} /><SetupContent /></>;
+  return <><StorageRecoveryNotice store={ritualStore} /><SetupContent key={selected?.id ?? "legacy"} selected={selected} /></>;
 }
 
-function SetupContent() {
+function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow } | null }) {
   const { entry } = useLocalSearchParams<{ entry?: string }>();
   const onboarding = useOnboarding();
   const onboardingMode = entry === 'onboarding' && !!onboarding.record && needsIntroduction(onboarding.record);
@@ -195,13 +222,17 @@ function SetupContent() {
   const {
     alarmTime,
     setAlarmTime,
-    alarmTone,
     setAlarmTone,
     alarmDays,
     setAlarmDays,
     setAlarmEnabled,
   } = useRitual();
-  const parsed = useMemo(() => parseAlarm(draft?.time ?? alarmTime), [draft?.time, alarmTime]);
+  const initial = selected?.alarm;
+  const tone = toneKey(DEFAULT_ALARM_TONE);
+  const toneKind: AlarmRow["tone"]["kind"] = "downloaded";
+  const vibration = true;
+  const gradualVolume = true;
+  const parsed = parseAlarm(draft?.time ?? (initial ? configTime(initial) : selected ? '06:30' : alarmTime));
   const [pickedTime, setPickedTime] = useState(() =>
     (parsed.hour % 12 + (parsed.meridiem === 'PM' ? 12 : 0)) * 60 + parsed.minute);
   const hour24 = Math.floor(pickedTime / 60);
@@ -216,7 +247,7 @@ function SetupContent() {
   const [days, setDays] = useState(
     ALARM_DAYS.map((day) => ({
       ...day,
-      selected: (draft?.days ?? alarmDays).includes(day.id),
+      selected: (draft?.days ?? initial?.weekdays ?? (selected ? ALARM_DAYS.filter(day => day.id !== 'sun').map(day => day.id) : alarmDays)).includes(day.id),
     })),
   );
   const [initializing, setInitializing] = useState(true);
@@ -282,7 +313,7 @@ function SetupContent() {
     // Refresh relative dates along with the existing countdown ticker.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hour, minute, meridiem, days, ticker]);
-  useAlarmMusic("gita", upcomingAt);
+  useAlarmMusic(tone, upcomingAt);
 
   const updateMeridiem = (next: "AM" | "PM") => {
     setPickedTime(time => time % 720 + (next === 'PM' ? 720 : 0));
@@ -317,13 +348,22 @@ function SetupContent() {
     try {
       const result = await scheduleRecurringAlarm({
         time,
-        tone: DEFAULT_ALARM_TONE,
+        tone,
+        toneKind,
+        id: selected?.id,
+        enabled: initial?.enabled ?? true,
+        gradualVolume,
+        vibration,
         days: selectedDayIds,
       });
-      setAlarmTone(DEFAULT_ALARM_TONE);
-      setAlarmTime(time);
-      setAlarmDays(selectedDayIds);
-      setAlarmEnabled(true);
+      if (!selected || selected.id === 'morning-ritual') {
+        setAlarmTone(toneLabel(tone));
+        setAlarmTime(time);
+        setAlarmDays(selectedDayIds);
+        setAlarmEnabled(initial?.enabled ?? true);
+      }
+      notificationScheduleChanged();
+      if (initial?.enabled === false) { navigation.goBack(); return; }
       void refreshContent().catch(() => undefined);
       const resultCoreReady = result.scheduled && result.capabilities.notifications && result.capabilities.exactAlarm && result.capabilities.notificationChannelEnabled;
       if (!resultCoreReady) {
@@ -356,7 +396,7 @@ function SetupContent() {
         isFirstTime,
         timeLabel: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${meridiem}`,
         daysLabel: recurrenceLabel,
-        toneLabel: translateText(DEFAULT_ALARM_TONE),
+        toneLabel: translateText(toneLabel(tone)),
         fullScreenIntentReady: !!result.capabilities.fullScreenIntent,
       });
     } catch (error) {
@@ -377,6 +417,7 @@ function SetupContent() {
 
   return (
     <Screen>
+      <View style={s.pageWrap}>
       <View style={s.header}>
         <View style={s.headerLeft}>
           <Pressable
@@ -390,7 +431,7 @@ function SetupContent() {
           <View style={s.logoContainer}>
             <Image source={MORNING_RITUAL_LOGO} style={s.logo} />
           </View>
-          <TextR style={[s.headerTitle, isSmall && s.headerTitleSmall]}>{translate("Set Alarm")}</TextR>
+          <TextR numberOfLines={2} style={[s.headerTitle, isSmall && s.headerTitleSmall]}>{translate(initial ? "Edit alarm" : selected ? "Add alarm" : "Set Alarm")}</TextR>
         </View>
         {!onboardingMode && <TourHelpButton screenId="alarm-setup" />}
       </View>
@@ -451,7 +492,7 @@ function SetupContent() {
 
         {/* Dynamic Alarm Countdown Pill */}
         <View style={s.countdownBadge}>
-          <BellRing size={14} color={C.saffron} strokeWidth={2.4} />
+          <BellRing size={14} color={C.saffron} strokeWidth={2.4} style={{ flexShrink: 0 }} />
           <TextR style={[s.countdownText, isSmall && s.countdownTextSmall]}>
             {countdownText}
           </TextR>
@@ -495,7 +536,7 @@ function SetupContent() {
 
       {onboardingMode && saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
       {!onboardingMode && (readinessMessage || saveError) ? (
-        <View style={{ paddingHorizontal: 24, marginBottom: 16, gap: 12 }}>
+        <View style={{ marginBottom: 16, gap: 12 }}>
           {readinessMessage ? <TextR accessibilityLiveRegion="polite" style={s.readinessWarning}>{translateText(readinessMessage)}</TextR> : null}
           {saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
           {readinessMessage === "Alarm notifications are blocked. Enable Morning ritual alarms in Settings." && <OnboardingButton secondary label={translate("Open alarm settings")} onPress={() => { void openNotificationChannelSettings(); }} />}
@@ -516,14 +557,14 @@ function SetupContent() {
             pressed && s.primaryPressed,
           ]}
         >
-          <Sun size={isSmall ? 20 : 23} color={C.white} />
+          <Sun size={isSmall ? 20 : 23} color={C.white} style={{ flexShrink: 0 }} />
           <TextR style={[s.primaryText, isSmall && s.primaryTextSmall]}>
             {saving ? translate("Saving…") : initializing ? translate("Checking Alarm…") : translate(onboardingMode ? 'Continue to permissions' : "Save Alarm & Morning Ritual")}
           </TextR>
         </Pressable>
       </TourTarget>
       {!onboardingMode && (
-        <View style={{ paddingHorizontal: 24, marginTop: 12 }}>
+        <View style={{ marginTop: 8 }}>
           <OnboardingButton
             secondary
             label={translate('Alarm help')}
@@ -548,6 +589,7 @@ function SetupContent() {
           });
         }
       }} />}
+      </View>
       {savedModal && (
         <AlarmSavedModal
           visible={savedModal.visible}
@@ -558,7 +600,8 @@ function SetupContent() {
           fullScreenIntentReady={savedModal.fullScreenIntentReady}
           onClose={() => {
             setSavedModal(null);
-            replaceAppRoute(navigation, "/");
+            if (selected) navigation.goBack();
+            else replaceAppRoute(navigation, "/");
           }}
         />
       )}
@@ -613,23 +656,19 @@ const s = StyleSheet.create({
   readinessIntro: { color: "#6B574B", fontSize: 12, lineHeight: 18, marginBottom: 10 },
   readinessWarning: {
     color: "#8B451D",
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 12.5,
+    lineHeight: 19,
     fontWeight: "700",
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 10,
+    padding: 12,
     borderRadius: 12,
     backgroundColor: "#FCE8D8",
   },
   saveError: {
     color: "#9C2F20",
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 12.5,
+    lineHeight: 19,
     fontWeight: "700",
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 10,
+    padding: 12,
     borderRadius: 12,
     backgroundColor: "#FBE3DF",
   },
@@ -696,23 +735,39 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 24,
+    gap: 14,
+  },
+  loadingActions: {
+    width: "100%",
+    maxWidth: 420,
+    gap: 10,
+  },
+  pageWrap: {
+    width: "100%",
+    maxWidth: 600,
+    alignSelf: "center",
   },
   header: {
-    height: 64,
+    minHeight: 64,
+    paddingVertical: 6,
     marginHorizontal: -4,
     marginBottom: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   headerLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    flexShrink: 1,
   },
   backButton: {
     height: 44,
     width: 44,
+    flexShrink: 0,
     marginLeft: -8,
     borderRadius: 22,
     alignItems: "center",
@@ -721,6 +776,7 @@ const s = StyleSheet.create({
   logoContainer: {
     width: 42,
     height: 42,
+    flexShrink: 0,
     borderRadius: 21,
     overflow: "hidden",
     alignItems: "center",
@@ -742,14 +798,17 @@ const s = StyleSheet.create({
     resizeMode: "cover",
   },
   headerTitle: {
+    flex: 1,
+    minWidth: 0,
     marginLeft: 14,
-    fontSize: 26,
-    lineHeight: 31,
+    fontSize: 25,
+    lineHeight: 33,
     fontWeight: "800",
     letterSpacing: -0.8,
   },
   headerTitleSmall: {
-    fontSize: 22,
+    fontSize: 21,
+    lineHeight: 28,
     marginLeft: 10,
   },
   pressed: {
@@ -768,10 +827,13 @@ const s = StyleSheet.create({
   sectionTitleRow: {
     flexDirection: "row",
     alignItems: "center",
+    flex: 1,
+    minWidth: 0,
   },
   sectionIcon: {
     width: 40,
     height: 40,
+    flexShrink: 0,
     borderRadius: 20,
     marginRight: 10,
     alignItems: "center",
@@ -785,14 +847,16 @@ const s = StyleSheet.create({
     marginRight: 8,
   },
   mainTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 28,
-    lineHeight: 34,
+    lineHeight: 36,
     fontWeight: "800",
     letterSpacing: -0.7,
   },
   mainTitleSmall: {
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 29,
   },
   buttonDisabled: { opacity: 0.55 },
   timeCard: {
@@ -837,8 +901,10 @@ const s = StyleSheet.create({
   },
   timePicker: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
+    rowGap: 10,
   },
   colon: {
     marginHorizontal: 4,
@@ -891,12 +957,14 @@ const s = StyleSheet.create({
   },
   meridiemText: {
     fontSize: 13,
+    lineHeight: 17,
     fontWeight: "900",
     letterSpacing: 0.6,
     color: C.muted,
   },
   meridiemTextSmall: {
     fontSize: 11,
+    lineHeight: 15,
     letterSpacing: 0.2,
   },
   meridiemActiveText: {
@@ -905,10 +973,11 @@ const s = StyleSheet.create({
   countdownBadge: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
     gap: 7,
     marginTop: 10,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 20,
     backgroundColor: "rgba(235, 120, 60, 0.09)",
     borderWidth: 1,
@@ -917,48 +986,59 @@ const s = StyleSheet.create({
   countdownText: {
     color: "#9C4215",
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "700",
     letterSpacing: 0.2,
+    flexShrink: 1,
+    textAlign: "center",
   },
   countdownTextSmall: {
     fontSize: 11.5,
+    lineHeight: 16,
   },
   recurrenceHeader: {
     marginBottom: 14,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   label: {
     fontSize: 19,
-    lineHeight: 24,
+    lineHeight: 26,
     fontWeight: "800",
     letterSpacing: -0.2,
+    flexShrink: 1,
   },
   labelSmall: {
     fontSize: 17,
-    lineHeight: 22,
+    lineHeight: 23,
   },
   recurrenceValue: {
     color: C.primary,
     fontSize: 15,
+    lineHeight: 21,
     fontWeight: "600",
+    flexShrink: 1,
   },
   recurrenceValueSmall: {
     fontSize: 13,
+    lineHeight: 18,
   },
   weekRow: {
     marginBottom: 24,
     flexDirection: "row",
     flexWrap: 'wrap',
-    justifyContent: "space-between",
+    justifyContent: "center",
     alignItems: "center",
-    gap: 6,
+    rowGap: 10,
+    columnGap: 8,
   },
   dayChip: {
-    minWidth: 48,
+    minWidth: 46,
     minHeight: 48,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderRadius: 24,
     alignItems: "center",
@@ -991,10 +1071,12 @@ const s = StyleSheet.create({
   dayText: {
     color: C.inkSoft,
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: "900",
   },
   dayTextSmall: {
     fontSize: 13,
+    lineHeight: 18,
   },
   dayTextSelected: {
     color: C.white,
@@ -1160,6 +1242,7 @@ const s = StyleSheet.create({
     borderRadius: 31,
     marginBottom: 10,
     paddingHorizontal: 20,
+    paddingVertical: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1180,6 +1263,7 @@ const s = StyleSheet.create({
     minHeight: 54,
     borderRadius: 27,
     paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   primaryPressed: {
     transform: [{ scale: 0.98 }],
@@ -1188,10 +1272,14 @@ const s = StyleSheet.create({
   primaryText: {
     color: C.white,
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: "900",
     letterSpacing: 0.1,
+    flexShrink: 1,
+    textAlign: "center",
   },
   primaryTextSmall: {
     fontSize: 15,
+    lineHeight: 20,
   },
 });

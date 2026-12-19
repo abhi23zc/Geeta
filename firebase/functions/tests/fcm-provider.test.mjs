@@ -9,9 +9,9 @@ test('FCM uses visible messages, the SDK JSON body, Android channels and bounded
  const productionPackage = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8')).expo.android.package;
  const gradle = readFileSync(new URL('../../../android/app/build.gradle', import.meta.url), 'utf8');
  assert.equal(gradle.match(/applicationId ['"]([^'"]+)/)?.[1], productionPackage);
- const m=buildFcmMessage(campaign,recipient,now);assert.equal(m.token,recipient.token);assert.equal(m.notification.title,'हिंदी');assert.equal(m.android.ttl,'86400s');assert.equal(m.android.notification.channel_id,'owner-announcements-v1');assert.equal(m.android.notification.sound,'default');assert.equal(m.android.restricted_package_name,productionPackage);
+ const m=buildFcmMessage(campaign,recipient,now);assert.equal(m.token,recipient.token);assert.equal(m.notification.title,'हिंदी');assert.equal(m.android.ttl,'86400s');assert.equal(m.android.notification.channel_id,'owner-announcements-v3');assert.equal(m.android.notification.sound,'task_flute');assert.equal(m.android.restricted_package_name,productionPackage);
  assert.deepEqual(JSON.parse(m.data.body),{kind:'owner-announcement',version:1,campaignId:'c',deliveryId:'u',destination:'gita',sound:true});assert.ok(Object.values(m.data).every(v=>typeof v==='string'));
- const silent=buildFcmMessage({...campaign,sound:false},recipient,now);assert.equal(silent.android.notification.channel_id,'owner-announcements-silent-v1');assert.equal(silent.android.notification.default_sound,false);assert.equal(silent.android.notification.sound,undefined);assert.equal(JSON.parse(silent.data.body).sound,false);
+ const silent=buildFcmMessage({...campaign,sound:false},recipient,now);assert.equal(silent.android.notification.channel_id,'owner-announcements-v3');assert.equal(silent.android.notification.default_sound,false);assert.equal(silent.android.notification.sound,'task_flute');assert.equal(JSON.parse(silent.data.body).sound,true);
  assert.equal(buildFcmMessage({...campaign,expiresAt:now-1},recipient,now).android.ttl,'0s');
  assert.throws(()=>buildFcmMessage({...campaign,body:'ह'.repeat(2000)}, {...recipient,language:'en'},now),/4096/);
 });

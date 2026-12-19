@@ -41,6 +41,7 @@ import {
   AppState,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -219,11 +220,11 @@ export default function FullScreenJaapPractice() {
   const disabled = paused || !!jaap.error || alarm.active || !foreground;
   const ink = night ? "#FFF1DC" : C.ink;
   const muted = night ? "#C5C8B8" : "#756657";
-  const strandSize = Math.min(420, Math.max(270, width - 36));
-  const fallbackStrandHeight = Math.max(300, Math.min(560, height - 370));
+  const strandSize = Math.min(420, Math.max(248, width - 36));
+  const fallbackStrandHeight = Math.max(200, Math.min(560, height - 370));
   const strandHeight =
     sanctuaryHeight > 0
-      ? Math.max(280, sanctuaryHeight - 62)
+      ? Math.max(190, sanctuaryHeight - 64)
       : fallbackStrandHeight;
   useScreenTour("jaap-practice", {
     enabled: jaap.ready && !goal && !summary,
@@ -260,7 +261,7 @@ export default function FullScreenJaapPractice() {
         </Pressable>
 
         {/* 3D Tactile Material Pill + Guide */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Choose your mala")}
@@ -272,13 +273,14 @@ export default function FullScreenJaapPractice() {
             ]}
           >
             <Bead material={p.material} size={24} />
-            <TextR style={[s.materialPillText, { color: ink }]}>
+            <TextR numberOfLines={1} style={[s.materialPillText, { color: ink }]}>
               {t(materialNames[p.material])}
             </TextR>
             <ChevronDown
               size={14}
               color={night ? "#D6BA83" : C.saffron}
               strokeWidth={2}
+              style={{ flexShrink: 0 }}
             />
           </Pressable>
           <TourHelpButton screenId="jaap-practice" night={night} size={40} />
@@ -410,7 +412,9 @@ export default function FullScreenJaapPractice() {
                   style={{
                     color: paused ? (night ? "#FADCA0" : C.saffron) : muted,
                     fontSize: 13,
+                    lineHeight: 18,
                     fontWeight: paused ? "700" : "600",
+                    flexShrink: 1,
                   }}
                 >
                   {t(
@@ -467,7 +471,7 @@ export default function FullScreenJaapPractice() {
         </Pressable>
 
         {/* 3D Tactile Primary Resume / Pause Button with Awareness Pulse */}
-        <Animated.View style={[{ flex: 1 }, animatedResumeStyle]}>
+        <Animated.View style={[{ flex: 1, minWidth: 0 }, animatedResumeStyle]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(
@@ -560,61 +564,72 @@ export default function FullScreenJaapPractice() {
       >
         <View style={s.scrim}>
           <View style={[j.card, s.modalCard]}>
-            <Bead material={p.material} size={64} />
-            <TextR
-              serif
-              style={{ fontSize: 26, textAlign: "center", color: C.ink }}
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              style={{ width: "100%" }}
+              contentContainerStyle={s.modalScrollContent}
             >
-              {t(
-                summary
-                  ? "A moment well spent"
-                  : "Your daily intention is complete",
+              <Bead material={p.material} size={64} />
+              <TextR
+                serif
+                style={{ fontSize: 26, lineHeight: 34, textAlign: "center", color: C.ink }}
+              >
+                {t(
+                  summary
+                    ? "A moment well spent"
+                    : "Your daily intention is complete",
+                )}
+              </TextR>
+              <TextR style={[j.small, { textAlign: "center" }]}>
+                {summary
+                  ? t("{count} jaap · {minutes} active minutes", {
+                      count: formatNumber(summary.count),
+                      minutes: formatNumber(Math.floor(summary.activeMs / 60000)),
+                    })
+                  : t("Continue whenever you feel ready.")}
+              </TextR>
+              {jaap.state.days[today]?.bonus && (
+                <View style={s.bonusBadge}>
+                  <Check size={14} color={C.greenDark} />
+                  <TextR
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 18,
+                      color: C.greenDark,
+                      fontWeight: "700",
+                      flexShrink: 1,
+                    }}
+                  >
+                    {t("Today’s jaap bonus earned")}
+                  </TextR>
+                </View>
               )}
-            </TextR>
-            <TextR style={[j.small, { textAlign: "center" }]}>
-              {summary
-                ? t("{count} jaap · {minutes} active minutes", {
-                    count: formatNumber(summary.count),
-                    minutes: formatNumber(Math.floor(summary.activeMs / 60000)),
-                  })
-                : t("Continue whenever you feel ready.")}
-            </TextR>
-            {jaap.state.days[today]?.bonus && (
-              <View style={s.bonusBadge}>
-                <Check size={14} color={C.greenDark} />
-                <TextR
-                  style={{
-                    fontSize: 13,
-                    color: C.greenDark,
-                    fontWeight: "700",
-                  }}
-                >
-                  {t("Today’s jaap bonus earned")}
-                </TextR>
-              </View>
-            )}
-            <JaapButton
-              label={t(summary ? "Another session" : "Continue chanting")}
-              onPress={() => {
-                if (summary) void jaap.begin();
-                setSummary(null);
-                setGoal(false);
-              }}
-            />
-            <JaapButton
-              secondary
-              label={t("Done")}
-              onPress={() => {
-                if (summary && summary.count > 0 && focused && !alarm.active) {
-                  offerStoreReview({ trigger: 'jaap', from: '/jaap/practice', destination: '/jaap' });
-                }
-                setSummary(null);
-                setGoal(false);
-                audio.suspend();
-                void jaap.pause();
-                router.replace("/jaap");
-              }}
-            />
+              <JaapButton
+                label={t(summary ? "Another session" : "Continue chanting")}
+                style={{ width: "100%" }}
+                onPress={() => {
+                  if (summary) void jaap.begin();
+                  setSummary(null);
+                  setGoal(false);
+                }}
+              />
+              <JaapButton
+                secondary
+                label={t("Done")}
+                style={{ width: "100%" }}
+                onPress={() => {
+                  if (summary && summary.count > 0 && focused && !alarm.active) {
+                    offerStoreReview({ trigger: 'jaap', from: '/jaap/practice', destination: '/jaap' });
+                  }
+                  setSummary(null);
+                  setGoal(false);
+                  audio.suspend();
+                  void jaap.pause();
+                  router.replace("/jaap");
+                }}
+              />
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -630,6 +645,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 6,
@@ -638,6 +654,7 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
+    flexShrink: 0,
     backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
@@ -662,9 +679,11 @@ const s = StyleSheet.create({
   },
   materialPill: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
+    flexShrink: 1,
+    minWidth: 0,
     backgroundColor: "rgba(255, 248, 242, 0.95)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
@@ -673,7 +692,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 2.5,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     shadowColor: "#8C4010",
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -690,7 +709,9 @@ const s = StyleSheet.create({
   },
   materialPillText: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "700",
+    flexShrink: 1,
   },
   bodyContainer: {
     flex: 1,
@@ -781,13 +802,16 @@ const s = StyleSheet.create({
   },
   stateBadge: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
+    justifyContent: "center",
+    maxWidth: "100%",
     gap: 7,
   },
   stateBadgePaused: {
     backgroundColor: "rgba(235, 106, 56, 0.08)",
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 14,
   },
   resumeHintPill: {
@@ -795,13 +819,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
-    marginLeft: 4,
+    maxWidth: "100%",
   },
   resumeHintPillNight: {
     backgroundColor: "rgba(229, 192, 123, 0.2)",
   },
   resumeHintText: {
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: "700",
     color: C.saffron,
   },
@@ -843,9 +868,11 @@ const s = StyleSheet.create({
     alignItems: "center",
   },
   undoBtn: {
-    width: 74,
+    minWidth: 74,
+    paddingHorizontal: 10,
     minHeight: 56,
     borderRadius: 22,
+    flexShrink: 0,
     backgroundColor: "rgba(255, 248, 242, 0.95)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
@@ -876,6 +903,8 @@ const s = StyleSheet.create({
   primaryBtn: {
     flex: 1,
     minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 24,
     backgroundColor: C.saffron,
     borderTopWidth: 1.5,
@@ -900,8 +929,11 @@ const s = StyleSheet.create({
   },
   primaryBtnText: {
     fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: "700",
     letterSpacing: 0.2,
+    flexShrink: 1,
+    textAlign: "center",
   },
   finishBtn: {
     minHeight: 38,
@@ -923,14 +955,19 @@ const s = StyleSheet.create({
   modalCard: {
     maxWidth: 440,
     width: "100%",
+    maxHeight: "88%",
     alignSelf: "center",
+    paddingVertical: 24,
+  },
+  modalScrollContent: {
     alignItems: "center",
-    paddingVertical: 28,
+    gap: 12,
   },
   bonusBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    maxWidth: "100%",
     backgroundColor: "#E7F7ED",
     paddingHorizontal: 12,
     paddingVertical: 6,

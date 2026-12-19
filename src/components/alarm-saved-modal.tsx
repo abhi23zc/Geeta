@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -26,7 +27,7 @@ import Svg, {
   Rect,
   Stop,
 } from 'react-native-svg';
-import { BellRing, Calendar, CheckCircle2, Music, Sparkles, Sun } from 'lucide-react-native';
+import { BellRing, Calendar, CheckCircle2, Music, Sun } from 'lucide-react-native';
 
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
@@ -280,8 +281,7 @@ export function AlarmSavedModal({
             isFirstTime && s.cardFirstTime,
             {
               maxWidth: cardMaxWidth,
-              paddingHorizontal: isCompact ? 18 : 24,
-              paddingVertical: isCompact ? 22 : 26,
+              maxHeight: Math.round(height * 0.88),
             },
             animatedCardStyle,
           ]}
@@ -326,6 +326,18 @@ export function AlarmSavedModal({
             </Svg>
           </View>
 
+          <ScrollView
+            style={s.cardScroll}
+            contentContainerStyle={[
+              s.cardScrollContent,
+              {
+                paddingHorizontal: isCompact ? 18 : 24,
+                paddingVertical: isCompact ? 22 : 26,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
           {/* Celebratory Icon Halo */}
           <Animated.View style={[s.iconOuterRing, isFirstTime && s.iconOuterRingGold, animatedBadgeStyle]}>
             <View style={[s.iconInnerCircle, isFirstTime ? s.iconInnerFirstTime : s.iconInnerRegular]}>
@@ -340,7 +352,7 @@ export function AlarmSavedModal({
           {/* First-time Congratulations Pill */}
           {isFirstTime && (
             <View style={s.firstTimePill}>
-              <Sparkles size={13} color={C.goldDark} />
+              <Sun size={13} color={C.goldDark} style={{ flexShrink: 0 }} />
               <TextR style={s.firstTimePillText}>
                 {translate('FIRST SACRED ALARM')}
               </TextR>
@@ -362,7 +374,7 @@ export function AlarmSavedModal({
             <View style={s.timeRow}>
               <TextR style={[s.timeText, isCompact && s.timeTextCompact]}>{timeLabel}</TextR>
               <View style={s.readyBadge}>
-                <CheckCircle2 size={13} color={C.greenDark} />
+                <CheckCircle2 size={13} color={C.greenDark} style={{ flexShrink: 0 }} />
                 <TextR style={s.readyBadgeText}>{translate('Active')}</TextR>
               </View>
             </View>
@@ -370,12 +382,12 @@ export function AlarmSavedModal({
             <View style={s.metaDivider} />
 
             <View style={s.metaRow}>
-              <Calendar size={15} color={C.primary} />
+              <Calendar size={15} color={C.primary} style={{ flexShrink: 0 }} />
               <TextR style={s.metaText}>{daysLabel}</TextR>
             </View>
             <View style={s.metaRow}>
-              <Music size={15} color={C.primary} />
-              <TextR style={s.metaText} numberOfLines={1}>
+              <Music size={15} color={C.primary} style={{ flexShrink: 0 }} />
+              <TextR style={s.metaText} numberOfLines={2}>
                 {toneLabel}
               </TextR>
             </View>
@@ -400,6 +412,7 @@ export function AlarmSavedModal({
               {isFirstTime ? translate('Begin my mornings') : translate('Done')}
             </TextR>
           </Pressable>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -425,7 +438,6 @@ const s = StyleSheet.create({
     width: '100%',
     backgroundColor: '#FFFBF5',
     borderRadius: 28,
-    alignItems: 'center',
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
     borderBottomColor: 'rgba(217, 119, 6, 0.35)',
@@ -437,6 +449,12 @@ const s = StyleSheet.create({
     elevation: 14,
     overflow: 'hidden',
     zIndex: 2,
+  },
+  cardScroll: {
+    width: '100%',
+  },
+  cardScrollContent: {
+    alignItems: 'center',
   },
   cardFirstTime: {
     borderColor: 'rgba(244, 185, 66, 0.65)',
@@ -484,23 +502,28 @@ const s = StyleSheet.create({
   firstTimePill: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     gap: 5,
     backgroundColor: 'rgba(254, 243, 199, 0.95)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.45)',
     paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 999,
     marginBottom: 10,
   },
   firstTimePillText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: '800',
     letterSpacing: 0.8,
     color: C.goldDark,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   title: {
     fontSize: 24,
+    lineHeight: 31,
     fontWeight: '800',
     color: C.ink,
     textAlign: 'center',
@@ -508,6 +531,7 @@ const s = StyleSheet.create({
   },
   titleCompact: {
     fontSize: 21,
+    lineHeight: 28,
   },
   subtitle: {
     fontSize: 14,
@@ -530,22 +554,27 @@ const s = StyleSheet.create({
   },
   timeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   timeText: {
     fontSize: 24,
+    lineHeight: 30,
     fontWeight: '800',
     color: C.ink,
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   timeTextCompact: {
     fontSize: 21,
+    lineHeight: 27,
   },
   readyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     backgroundColor: '#DCFCE7',
     paddingHorizontal: 10,
@@ -556,6 +585,7 @@ const s = StyleSheet.create({
   },
   readyBadgeText: {
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: '800',
     color: C.greenDark,
   },
@@ -571,7 +601,9 @@ const s = StyleSheet.create({
   },
   metaText: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '600',
     color: C.inkSoft,
   },
@@ -595,6 +627,8 @@ const s = StyleSheet.create({
   doneBtn: {
     width: '100%',
     minHeight: 52,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     borderRadius: 26,
     backgroundColor: C.saffron,
     alignItems: 'center',
@@ -616,8 +650,11 @@ const s = StyleSheet.create({
   },
   doneBtnText: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.2,
+    textAlign: 'center',
+    flexShrink: 1,
   },
 });

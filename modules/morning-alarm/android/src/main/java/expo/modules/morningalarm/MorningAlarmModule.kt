@@ -20,6 +20,7 @@ class MorningAlarmModule : Module() {
 
   private val widgetProviders = mapOf(
     "shloka" to DailyShlokaWidget::class.java,
+    "horoscope" to DailyHoroscopeWidget::class.java,
     "jaap" to MyJaapWidget::class.java,
     "growth" to MyGrowthTreeWidget::class.java,
     "intentions" to TodayIntentionsWidget::class.java,
@@ -47,6 +48,12 @@ class MorningAlarmModule : Module() {
       DailyShlokaSnapshots.publish(context, json, readStartedAt.toLong())
     }
     AsyncFunction("getDailyShloka") { key: String -> DailyShlokaSnapshots.read(context, key) }
+    AsyncFunction("setHoroscopeWidgetSnapshot") { configuration: String, reading: String? ->
+      HoroscopeWidgets.publish(context.applicationContext, configuration, reading)
+    }
+    AsyncFunction("getHoroscopeWidgetReading") { sign: String ->
+      HoroscopeWidgets.readForApp(context.applicationContext, sign)
+    }
     AsyncFunction("requestHomeWidget") { kind: String ->
       val provider = widgetProviders[kind] ?: throw IllegalArgumentException("Unknown widget")
       val manager = AppWidgetManager.getInstance(context)
@@ -138,7 +145,10 @@ class MorningAlarmModule : Module() {
     AsyncFunction("schedule") { input: ReadableArguments -> synchronized(AlarmScheduler) {
       require(!AlarmStore.isRinging(context)) { "Complete Start my day before changing an active alarm" }
       val tone = input.getArguments("tone")
+      val id = input.getString("id", AlarmConfig.ID) ?: AlarmConfig.ID
+      require(id == AlarmConfig.ID || runCatching { java.util.UUID.fromString(id).toString() == id }.getOrDefault(false)) { "Invalid alarm ID" }
       val config = AlarmConfig(
+        id = id,
         hour = input.getInt("hour").coerceIn(0, 23),
         minute = input.getInt("minute").coerceIn(0, 59),
         weekdays = input.getList("weekdays", emptyList<String>())
@@ -154,10 +164,29 @@ class MorningAlarmModule : Module() {
       )
       require(config.weekdays.isNotEmpty()) { "Choose at least one alarm day" }
       val stored = AlarmStore.put(context, config)
-      val scheduledAt = if (stored.enabled) {
-        AlarmScheduler.scheduleNext(context, stored)
-      } else { AlarmScheduler.cancel(context); null }
-      mapOf("scheduled" to (scheduledAt != null), "scheduledAt" to scheduledAt?.toDouble()) + AlarmScheduler.status(context)
+      val scheduledAt = AlarmScheduler.scheduleNext(context, stored)
+      mapOf("scheduled" to (scheduledAt != null), "scheduledAt" to scheduledAt?.toDouble()) + AlarmScheduler.status(context, id)
+    } }
+
+    Function("newAlarmId") { java.util.UUID.randomUUID().toString() }
+
+    AsyncFunction("listAlarms") { synchronized(AlarmScheduler) {
+      reconcile()
+      AlarmStore.all(context).map { configMap(it) + AlarmScheduler.status(context, it.id) }
+    } }
+
+    AsyncFunction("setAlarmEnabled") { id: String, enabled: Boolean -> synchronized(AlarmScheduler) {
+      require(!AlarmStore.isRinging(context) || AlarmStore.activeId(context) != id) { "Stop this alarm before changing it" }
+      val previous = AlarmStore.get(context, id) ?: error("Alarm unavailable")
+      val config = if (previous.enabled == enabled) previous else AlarmStore.put(context, previous.copy(enabled = enabled))
+      AlarmScheduler.scheduleNext(context, config)
+      configMap(config) + AlarmScheduler.status(context, id)
+    } }
+
+    AsyncFunction("deleteAlarm") { id: String -> synchronized(AlarmScheduler) {
+      require(!AlarmStore.isRinging(context) || AlarmStore.activeId(context) != id) { "Stop this alarm before deleting it" }
+      AlarmStore.remove(context, id)
+      AlarmScheduler.cancel(context, id = id)
     } }
 
     AsyncFunction("cancel") { synchronized(AlarmScheduler) {
@@ -193,8 +222,14 @@ class MorningAlarmModule : Module() {
     }
     AsyncFunction("getHomeSnapshot") { synchronized(AlarmScheduler) {
       reconcile()
-      mapOf("config" to AlarmStore.get(context)?.let(::configMap), "capabilities" to capabilityMap(context), "snoozedUntil" to AlarmSnooze.pendingAt(context).toDouble(),
-        "deliveryFailureAt" to context.createDeviceProtectedStorageContext().getSharedPreferences("alarm_delivery", Context.MODE_PRIVATE).getLong("failedAt", 0L).toDouble()) + AlarmScheduler.status(context)
+      val alarms = AlarmStore.all(context)
+      val upcoming = AlarmScheduler.upcoming(context)
+      val display = upcoming?.first ?: alarms.firstOrNull { it.enabled }
+      val status = display?.let { AlarmScheduler.status(context, it.id) } ?: mapOf("scheduleStatus" to "disabled")
+      status + mapOf("config" to display?.let(::configMap), "capabilities" to capabilityMap(context),
+        "scheduledAt" to upcoming?.second?.toDouble(), "snoozedUntil" to display?.let { AlarmSnooze.pendingAt(context, it.id).toDouble() },
+        "alarms" to alarms.map { configMap(it) + AlarmScheduler.status(context, it.id) },
+        "deliveryFailureAt" to context.createDeviceProtectedStorageContext().getSharedPreferences("alarm_delivery", Context.MODE_PRIVATE).getLong("failedAt", 0L).toDouble())
     } }
 
     AsyncFunction("reconcile") { reconcile() }
@@ -247,16 +282,14 @@ class MorningAlarmModule : Module() {
 
   private fun reconcile(): Boolean = synchronized(AlarmScheduler) {
     runCatching { AlarmSnooze.restore(context) }.onFailure { AlarmLog.event("snooze_restore_failed", it.javaClass.simpleName) }
-    val config = AlarmStore.get(context) ?: return false
-    if (!config.enabled) { AlarmScheduler.cancel(context); return false }
-    val status = capabilityMap(context)
-    if (status["exactAlarm"] != true || status["notifications"] != true || status["notificationChannelEnabled"] != true) {
-      AlarmScheduler.cancel(context, "needs-access")
-      AlarmLog.event("schedule_paused", "required access missing; config retained")
-      return false
+    var scheduled = false
+    for (config in AlarmStore.all(context)) {
+      val at = runCatching { AlarmScheduler.scheduleNext(context, config) }
+        .onFailure { AlarmLog.event("reschedule_failed", it.javaClass.simpleName) }.getOrNull()
+      if (at != null) scheduled = true
     }
-    return runCatching { AlarmScheduler.scheduleNext(context, config) != null }
-      .onFailure { AlarmLog.event("reschedule_failed", it.javaClass.simpleName) }.getOrDefault(false)
+    AlarmQueue.arm(context)
+    scheduled
   }
 
   private fun openReliabilitySettings(stepId: String): Map<String, Any> {

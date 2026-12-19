@@ -112,7 +112,9 @@ export function GoalStreakBadge({
 const s = StyleSheet.create({
   container3D: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    maxWidth: '100%',
     backgroundColor: '#FFFDF9',
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -127,7 +129,8 @@ const s = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
-    gap: 7,
+    rowGap: 4,
+    columnGap: 7,
     overflow: 'hidden',
     position: 'relative',
   },

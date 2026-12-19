@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CalendarCheck, Check, ChevronRight, Plus, Sparkles } from 'lucide-react-native';
+import { CalendarCheck, Check, CheckCircle2, ChevronRight, Plus } from 'lucide-react-native';
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
 import { useLanguage } from '@/i18n/provider';
@@ -57,7 +57,7 @@ export function TodayHomeCard({ style }: { style?: StyleProp<ViewStyle> }) {
       {/* Left Medallion */}
       <View style={[s.medallion, allDone && s.medallionDone]}>
         {allDone ? (
-          <Sparkles size={28} color={C.greenDark} strokeWidth={2.2} />
+          <CheckCircle2 size={28} color={C.greenDark} strokeWidth={2.2} />
         ) : (
           <CalendarCheck size={28} color="#9C5700" strokeWidth={2.1} />
         )}
@@ -84,11 +84,11 @@ export function TodayHomeCard({ style }: { style?: StyleProp<ViewStyle> }) {
           ) : null}
         </View>
 
-        <TextR serif style={s.headlineText} numberOfLines={1}>
+        <TextR serif style={s.headlineText} numberOfLines={2}>
           {headline}
         </TextR>
 
-        <TextR style={s.subText} numberOfLines={1}>
+        <TextR style={s.subText} numberOfLines={2}>
           {subtitle}
         </TextR>
 
@@ -172,6 +172,7 @@ const s = StyleSheet.create({
     borderTopColor: '#FFFFFF',
     borderBottomColor: 'rgba(215, 150, 100, 0.2)',
     borderBottomWidth: 2,
+    flexShrink: 0,
   },
   medallionDone: {
     backgroundColor: 'rgba(189, 239, 193, 0.55)',
@@ -189,15 +190,19 @@ const s = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10.5,
+    lineHeight: 15,
     fontWeight: '800',
     letterSpacing: 1.8,
     color: C.saffron,
     textTransform: 'uppercase',
+    flexShrink: 1,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    maxWidth: '100%',
+    flexShrink: 1,
     backgroundColor: 'rgba(229, 107, 39, 0.09)',
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -208,19 +213,23 @@ const s = StyleSheet.create({
   },
   statusText: {
     fontSize: 10,
+    lineHeight: 14,
     fontWeight: '700',
     color: C.primary,
+    flexShrink: 1,
   },
   statusTextDone: {
     color: C.greenDark,
   },
   headlineText: {
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: '700',
     color: C.ink,
   },
   subText: {
     fontSize: 12,
+    lineHeight: 17,
     color: C.muted,
   },
   track: {
@@ -248,6 +257,7 @@ const s = StyleSheet.create({
     borderWidth: 1.2,
     borderColor: 'rgba(255, 255, 255, 0.95)',
     borderTopColor: '#FFFFFF',
+    flexShrink: 0,
     borderBottomColor: 'rgba(215, 150, 100, 0.22)',
     borderBottomWidth: 2,
     shadowColor: '#8C4010',

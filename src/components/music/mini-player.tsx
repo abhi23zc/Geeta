@@ -196,9 +196,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 10,
     right: 10,
+    alignItems: 'center',
     zIndex: 99,
   },
   card: {
+    width: '100%',
+    maxWidth: 600,
     borderRadius: 22,
     overflow: 'hidden',
     borderWidth: 1.5,
@@ -293,10 +296,12 @@ const styles = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   title: {
     fontSize: 14.5,
+    lineHeight: 20,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -330,6 +335,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   playBtn: {
     width: 42,

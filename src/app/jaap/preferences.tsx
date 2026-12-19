@@ -41,7 +41,7 @@ export default function PreferencesScreen() {
           <View style={s.iconCircle}>
             <Heart size={18} color={C.saffron} strokeWidth={2} />
           </View>
-          <TextR style={[j.label, { flex: 1 }]}>{t('Daily mala target')}</TextR>
+          <TextR style={[j.label, { flex: 1, minWidth: 0 }]}>{t('Daily mala target')}</TextR>
         </View>
 
         <TextR style={j.small}>
@@ -71,7 +71,7 @@ export default function PreferencesScreen() {
 
       {/* Daily Practice Reminder */}
       <View style={[j.card, s.optionSection]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <View style={s.toggleLeft}>
             <View style={s.iconCircle}>
               <Clock size={18} color={C.saffron} strokeWidth={2} />
@@ -141,12 +141,15 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+    minWidth: 0,
   },
   toggleLabel: {
     fontSize: 15,
+    lineHeight: 21,
     fontWeight: '600',
     color: C.ink,
     flex: 1,
+    minWidth: 0,
   },
   iconCircle: {
     width: 36,
@@ -155,6 +158,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(229, 107, 39, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   optionSection: {
     padding: 18,

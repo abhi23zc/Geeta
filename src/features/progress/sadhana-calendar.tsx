@@ -1,6 +1,6 @@
 import { trackControl } from '@/analytics/events';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   Calendar as CalendarIcon,
@@ -24,6 +24,8 @@ interface SadhanaCalendarProps {
 
 export function SadhanaCalendar({ progress: p, today }: SadhanaCalendarProps) {
   const { t, language, formatNumber } = useLanguage();
+  const { fontScale } = useWindowDimensions();
+  const compactDayGrid = fontScale > 1.15;
   const [selectedMonth, setMonth] = useState<string | null>(null);
   const [inspectedDate, setInspectedDate] = useState<string | null>(today);
 
@@ -117,7 +119,7 @@ export function SadhanaCalendar({ progress: p, today }: SadhanaCalendarProps) {
       <View style={s.daysGrid}>
         {/* Blank days before start of month */}
         {Array.from({ length: firstDayOfWeek }, (_, i) => (
-          <View key={`blank-${i}`} style={s.dayCell} />
+          <View key={`blank-${i}`} style={[s.dayCell, compactDayGrid && s.dayCellScaled]} />
         ))}
 
         {/* Month Day Tiles */}
@@ -136,13 +138,14 @@ export function SadhanaCalendar({ progress: p, today }: SadhanaCalendarProps) {
             : 'Not started';
 
           return (
-            <View key={date} style={s.dayCell}>
+            <View key={date} style={[s.dayCell, compactDayGrid && s.dayCellScaled]}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${date}: ${t(status)}`}
                 onPress={() => { trackControl('progress_calendar', 'inspect_day'); setInspectedDate(date); }}
                 style={({ pressed }) => [
                   s.dayTile3D,
+                  compactDayGrid && s.dayTileScaled,
                   status === 'Complete' && s.dayTileComplete,
                   status === 'Partial' && s.dayTilePartial,
                   status === 'Missed' && s.dayTileMissed,
@@ -299,10 +302,12 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   monthNavButton3D: {
     width: 36,
     height: 36,
+    flexShrink: 0,
     borderRadius: 18,
     backgroundColor: '#FFF2E2',
     alignItems: 'center',
@@ -316,11 +321,15 @@ const s = StyleSheet.create({
   monthTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
+    flex: 1,
+    minWidth: 0,
   },
   calIconWrap: {
     width: 24,
     height: 24,
+    flexShrink: 0,
     borderRadius: 12,
     backgroundColor: '#FFE8D1',
     alignItems: 'center',
@@ -328,8 +337,11 @@ const s = StyleSheet.create({
   },
   monthTitle: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '800',
     color: C.ink,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   weekdaysRow: {
     flexDirection: 'row',
@@ -351,9 +363,13 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   dayCell: {
-    width: `${100 / 7}%`,
+    width: '14.28%',
     aspectRatio: 1,
     padding: 2.5,
+  },
+  dayCellScaled: {
+    aspectRatio: undefined,
+    minHeight: 44,
   },
   dayTile3D: {
     width: '100%',
@@ -367,6 +383,11 @@ const s = StyleSheet.create({
     borderTopColor: '#FFFFFF',
     borderBottomColor: 'rgba(140, 64, 16, 0.15)',
     borderBottomWidth: 2,
+  },
+  dayTileScaled: {
+    height: undefined,
+    minHeight: 42,
+    paddingVertical: 4,
   },
   dayTileComplete: {
     backgroundColor: '#E6F9EE',
@@ -395,6 +416,7 @@ const s = StyleSheet.create({
   },
   dayNumber: {
     fontSize: 13,
+    lineHeight: 17,
     fontWeight: '800',
     color: '#2A1808',
   },
@@ -420,9 +442,11 @@ const s = StyleSheet.create({
   },
   legendRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 16,
-    paddingTop: 4,
+    rowGap: 8,
+    columnGap: 14,
+    paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: 'rgba(140, 64, 16, 0.06)',
   },
@@ -441,6 +465,7 @@ const s = StyleSheet.create({
   },
   legendText: {
     fontSize: 11.5,
+    lineHeight: 16,
     color: C.muted,
     fontWeight: '600',
   },
@@ -457,24 +482,31 @@ const s = StyleSheet.create({
   },
   inspectorHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   inspectorDateGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flex: 1,
+    minWidth: 0,
   },
   inspectorDateText: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: '800',
     color: C.ink,
+    flexShrink: 1,
   },
   inspectorStatusPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
     backgroundColor: 'rgba(222, 192, 180, 0.3)',
+    flexShrink: 0,
   },
   inspectorStatusPillDone: {
     backgroundColor: '#D1F2DD',
@@ -496,11 +528,13 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flex: 1,
+    width: '100%',
+    minWidth: 0,
   },
   activityCheckDot: {
     width: 18,
     height: 18,
+    flexShrink: 0,
     borderRadius: 9,
     backgroundColor: 'rgba(222, 192, 180, 0.4)',
     alignItems: 'center',
@@ -510,8 +544,10 @@ const s = StyleSheet.create({
     backgroundColor: C.green,
   },
   activityLabel: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: '600',
     color: C.ink,
   },

@@ -3,8 +3,9 @@ import { AruMascot } from "@/components/aru-mascot";
 import { TreeGrowthOnboardingStage } from "@/components/onboarding/tree-growth-stage";
 import { Screen, TextR } from "@/components/ritual-ui";
 import { SacredLotusCoin } from "@/components/sacred-lotus-coin";
-import { C, R } from "@/constants/ritual-theme";
+import { C } from "@/constants/ritual-theme";
 import { ProgressAccountControls } from "@/features/progress/account-controls";
+import { useProgress } from "@/features/progress/provider";
 import { OnboardingButton } from "@/features/onboarding/button";
 import {
   needsIntroduction,
@@ -43,7 +44,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
   BackHandler,
+  ImageBackground,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -55,6 +59,8 @@ import {
   permissionPageIds,
 } from "@/features/onboarding/permission-model";
 
+const AUTH_SUNRISE_BG = require("../../assets/images/auth-sunrise-bg.jpg");
+const offerAccount = Platform.OS === "android";
 const ACTIVE_ONBOARDING_STEPS = [
   "welcome",
   "language",
@@ -62,6 +68,7 @@ const ACTIVE_ONBOARDING_STEPS = [
   "practice",
   "permissions",
 ] as const;
+const activeSteps: readonly OnboardingStep[] = ACTIVE_ONBOARDING_STEPS;
 
 export default function OnboardingScreen() {
   const { record, update, error, busy, retry, recover, takeDeferred } =
@@ -72,10 +79,11 @@ export default function OnboardingScreen() {
     error: languageError,
     formatNumber,
   } = useLanguage();
+  const { account } = useProgress();
   const navigation = useNavigation();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const alarm = useAlarmPresentation();
 
   const eligible = useCallback(
@@ -133,6 +141,19 @@ export default function OnboardingScreen() {
     track('onboarding_step_viewed', { step });
   }, [introVisible, replaying, step]);
 
+  // Skip standalone auth on platforms without Google backup or once signed in.
+  useEffect(() => {
+    if (step === "account" && !offerAccount && !busy && eligible()) {
+      void update((value) => ({ ...value, step: "welcome" }));
+    }
+  }, [step, busy, eligible, update]);
+
+  useEffect(() => {
+    if (step === "account" && account.user && !replaying && !busy && eligible()) {
+      void update((value) => ({ ...value, step: "welcome" }));
+    }
+  }, [step, account.user, replaying, busy, eligible, update]);
+
   // Resume older records that stopped on the removed alarm introduction.
   useEffect(() => {
     if (step === "alarm" && !busy && eligible())
@@ -166,19 +187,17 @@ export default function OnboardingScreen() {
   }, [record, alarm.active, focused, navigation, takeDeferred]);
 
   const back = useCallback(() => {
-    if (!record || busy || !eligible()) return;
+    if (!record || busy || (record.step === "account" && account.busy) || !eligible()) return;
     if (record.step === "permissions") {
       permissionBack.current?.();
       return;
     }
-    const currentIdx = ACTIVE_ONBOARDING_STEPS.indexOf(
-      record.step as (typeof ACTIVE_ONBOARDING_STEPS)[number],
-    );
+    const currentIdx = activeSteps.indexOf(record.step);
     const previous =
-      ACTIVE_ONBOARDING_STEPS[
+      activeSteps[
         Math.max(
           0,
-          (currentIdx >= 0 ? currentIdx : ACTIVE_ONBOARDING_STEPS.length - 1) -
+          (currentIdx >= 0 ? currentIdx : activeSteps.length - 1) -
             1,
         )
       ];
@@ -186,7 +205,7 @@ export default function OnboardingScreen() {
       ...value,
       step: previous,
     }));
-  }, [record, busy, eligible, update]);
+  }, [record, busy, account.busy, eligible, update]);
 
   useEffect(() => {
     if (!focused || alarm.active || !record || !needsIntroduction(record))
@@ -202,7 +221,7 @@ export default function OnboardingScreen() {
     if (eligible()) {
       void update((value) => ({
         ...value,
-        step: nextIntroductionStep(value.step),
+        step: value.step === step ? nextIntroductionStep(step, offerAccount) : value.step,
       })).then(saved => {
         if (saved) track('onboarding_step_completed', { step });
       });
@@ -233,33 +252,109 @@ export default function OnboardingScreen() {
   if (alarm.active || !needsIntroduction(record) || step === "alarm")
     return null;
 
-  const blocked = busy || languageBusy;
-  const currentStepIndex = ACTIVE_ONBOARDING_STEPS.indexOf(
-    step as (typeof ACTIVE_ONBOARDING_STEPS)[number],
-  );
+  const blocked = busy || languageBusy || (step === "account" && account.busy);
+  const currentStepIndex = activeSteps.indexOf(step);
   const position =
     (currentStepIndex >= 0
       ? currentStepIndex
-      : ACTIVE_ONBOARDING_STEPS.length - 1) +
+      : activeSteps.length - 1) +
     (step === "permissions" ? permissionProgress.position : 1);
   const progressSteps = [
-    ...ACTIVE_ONBOARDING_STEPS.slice(0, -1),
+    ...activeSteps.slice(0, -1),
     ...Array.from(
       { length: permissionProgress.total },
       (_, index) => `permission-${index}`,
     ),
   ];
-  const isCompact = height < 740;
-  const isTall = height >= 820;
+  const isNarrow = width < 360;
+  const isCompact = height < 740 || fontScale >= 1.2;
+  const isTall = height >= 820 && fontScale < 1.15;
+  const compactHeader = isNarrow || fontScale >= 1.25;
 
-  // Responsive stage sizing adapted gracefully to screen height
+  // Responsive stage sizing adapted gracefully to screen width & height
   const mascotSize = Math.min(
     200,
-    Math.max(130, Math.round(height * (isCompact ? 0.16 : isTall ? 0.20 : 0.18))),
+    Math.round(width * 0.44),
+    Math.max(115, Math.round(height * (isCompact ? 0.15 : isTall ? 0.2 : 0.18))),
   );
+
+  if (step === "account" && offerAccount && !error) {
+    return (
+      <ImageBackground
+        source={AUTH_SUNRISE_BG}
+        resizeMode="cover"
+        style={s.authBackdrop}
+      >
+        <View style={s.authScrim} />
+        <View style={[s.authTopBar, { paddingTop: Math.max(insets.top + 10, 22) }]}>
+          <View style={s.authTopSpacer} />
+          <TextR serif style={s.authBrand}>
+            Aarambh
+          </TextR>
+          <View style={s.authTopRight}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={blocked}
+              onPress={advance}
+              style={({ pressed }) => [s.authSkipPill, pressed && s.backBtnPressed]}
+            >
+              <TextR style={s.authSkipText}>{t("Skip")}</TextR>
+            </Pressable>
+          </View>
+        </View>
+
+        <View
+          style={[
+            s.authSheet,
+            isNarrow && s.authSheetNarrow,
+            {
+              maxHeight: Math.round(height * 0.8),
+              paddingBottom: Math.max(insets.bottom + 20, 28),
+            },
+          ]}
+        >
+          <View style={s.authHandle} />
+          <ScrollView
+            style={s.authSheetScroll}
+            contentContainerStyle={s.authSheetScrollContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            <TextR serif accessibilityRole="header" style={[s.authTitle, isNarrow && s.authTitleNarrow]}>
+              {t("Welcome to Aarambh")}
+            </TextR>
+            <TextR style={s.authSubtitle}>
+              {t("Sign in to sync your daily sadhana, Gita reflections, and sacred alarms.")}
+            </TextR>
+
+            <View style={s.authActions}>
+              <ProgressAccountControls onboarding disabled={blocked} />
+
+              <Pressable
+                accessibilityRole="button"
+                disabled={blocked}
+                onPress={advance}
+                style={({ pressed }) => [s.authGuestLink, pressed && { opacity: 0.6 }]}
+              >
+                <TextR style={s.authGuestText}>{t("Continue as guest")} →</TextR>
+              </Pressable>
+            </View>
+
+            <View style={s.authFooter}>
+              <Lock size={13} color={C.muted} style={s.noShrink} />
+              <TextR style={s.authFooterText}>
+                {t("Your spiritual journey is private and secure")}
+              </TextR>
+            </View>
+          </ScrollView>
+        </View>
+      </ImageBackground>
+    );
+  }
 
   return (
     <Screen
+      contentStyle={isNarrow ? s.screenContentNarrow : undefined}
       contentContainerStyle={[
         s.screenScroll,
         {
@@ -272,16 +367,16 @@ export default function OnboardingScreen() {
           s.pageContainer,
           {
             minHeight: Math.max(
-              480,
+              440,
               height - insets.top - insets.bottom - (isCompact ? 20 : 36),
             ),
           },
         ]}
       >
         {/* ── 1. Top Header Navigation Bar ──────────────────────────────── */}
-        <View style={s.header}>
+        <View style={[s.header, compactHeader && s.headerCompact]}>
           {step === "welcome" ? (
-            <View style={s.backPlaceholder} accessible={false} />
+            !compactHeader ? <View style={s.backPlaceholder} accessible={false} /> : null
           ) : (
             <Pressable
               accessibilityRole="button"
@@ -296,7 +391,7 @@ export default function OnboardingScreen() {
           )}
 
           {/* Stepped Progress Segment Bar */}
-          <View style={s.progressRow}>
+          <View style={[s.progressRow, compactHeader && s.progressRowCompact]}>
             {progressSteps.map((sKey, idx) => {
               const isActive = idx === position - 1;
               const isDone = idx < position - 1;
@@ -313,7 +408,7 @@ export default function OnboardingScreen() {
             })}
           </View>
 
-          <View style={s.stepPill}>
+          <View style={[s.stepPill, compactHeader && s.stepPillCompact]}>
             <TextR accessibilityLiveRegion="polite" style={s.step}>
               {step === "permissions"
                 ? t("Alarm setup")
@@ -326,9 +421,15 @@ export default function OnboardingScreen() {
         </View>
 
         {/* ── 2. Middle Immersive Hero Section ──────────────────────────── */}
-        <View style={s.middleHeroSection}>
+        <View
+          style={[
+            s.middleHeroSection,
+            isCompact && s.middleHeroCompact,
+            step === "permissions" && s.middleHeroTop,
+          ]}
+        >
           {/* Animated Mascot Stage with Radiant Sunburst Aura */}
-          {step !== "permissions" && (
+          {step !== "permissions" && step !== "account" && (
             <View
               style={[
                 s.mascotStage,
@@ -367,10 +468,10 @@ export default function OnboardingScreen() {
             <View style={s.stepBody}>
               <View style={s.titleGroup}>
                 <View style={s.kickerPill}>
-                  <Sun size={13} color={C.primary} />
+                  <Sun size={13} color={C.primary} style={s.noShrink} />
                   <TextR style={s.kickerText}>{t("Wake with purpose")}</TextR>
                 </View>
-                <TextR serif accessibilityRole="header" style={s.title}>
+                <TextR serif accessibilityRole="header" style={[s.title, isNarrow && s.titleNarrow]}>
                   {t("Meet Aru")}
                 </TextR>
                 <TextR style={s.lead}>
@@ -443,10 +544,10 @@ export default function OnboardingScreen() {
             <View style={s.stepBody}>
               <View style={s.titleGroup}>
                 <View style={s.kickerPill}>
-                  <Globe size={13} color={C.primary} />
+                  <Globe size={13} color={C.primary} style={s.noShrink} />
                   <TextR style={s.kickerText}>{t("App language")}</TextR>
                 </View>
-                <TextR serif accessibilityRole="header" style={s.title}>
+                <TextR serif accessibilityRole="header" style={[s.title, isNarrow && s.titleNarrow]}>
                   {t("Choose your language")}
                 </TextR>
                 <TextR style={s.lead}>
@@ -463,10 +564,10 @@ export default function OnboardingScreen() {
             <View style={s.stepBody}>
               <View style={s.titleGroup}>
                 <View style={s.kickerPill}>
-                  <Flame size={13} color={C.saffron} />
+                  <Flame size={13} color={C.saffron} style={s.noShrink} />
                   <TextR style={s.kickerText}>{t("Morning Ritual")}</TextR>
                 </View>
-                <TextR serif accessibilityRole="header" style={s.title}>
+                <TextR serif accessibilityRole="header" style={[s.title, isNarrow && s.titleNarrow]}>
                   {t("Your morning ritual")}
                 </TextR>
                 <TextR style={s.lead}>
@@ -475,7 +576,7 @@ export default function OnboardingScreen() {
               </View>
 
               {/* 3-Step Journey Pathway */}
-              <View style={s.sacredContainer}>
+              <View style={[s.sacredContainer, isNarrow && s.sacredContainerCompact]}>
                 <View style={s.pathwayRow}>
                   <View
                     style={[s.pathwayIconWrap, { backgroundColor: "#FFEDD5" }]}
@@ -532,12 +633,12 @@ export default function OnboardingScreen() {
             <View style={s.stepBody}>
               <View style={s.titleGroup}>
                 <View style={s.kickerPill}>
-                  <Sprout size={13} color={C.greenDark} />
+                  <Sprout size={13} color={C.greenDark} style={s.noShrink} />
                   <TextR style={s.kickerText}>
                     {t("EARTH SEVA · 30 DAYS")}
                   </TextR>
                 </View>
-                <TextR serif accessibilityRole="header" style={s.title}>
+                <TextR serif accessibilityRole="header" style={[s.title, isNarrow && s.titleNarrow]}>
                   {t("Grow your habit, plant a real tree")}
                 </TextR>
                 <TextR style={s.lead}>
@@ -548,7 +649,7 @@ export default function OnboardingScreen() {
               </View>
 
               {/* Sacred Tree & Real Seva Feature Card */}
-              <View style={s.sacredContainer}>
+              <View style={[s.sacredContainer, isNarrow && s.sacredContainerCompact]}>
                 {/* 1. Real Tree Planted in Your Name */}
                 <View style={s.rewardsFeatureRow}>
                   <View
@@ -559,7 +660,7 @@ export default function OnboardingScreen() {
                   >
                     <TreePine size={20} color={C.greenDark} />
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={s.featureCopy}>
                     <TextR style={s.featureHeading}>
                       {t("Real tree planted in your name")}
                     </TextR>
@@ -583,7 +684,7 @@ export default function OnboardingScreen() {
                   >
                     <Share2 size={18} color={C.primary} />
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={s.featureCopy}>
                     <TextR style={s.featureHeading}>
                       {t("Shareable tree details & certificate")}
                     </TextR>
@@ -599,8 +700,10 @@ export default function OnboardingScreen() {
 
                 {/* 3. Lotus Points */}
                 <View style={s.rewardsFeatureRow}>
-                  <SacredLotusCoin size={38} />
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={s.noShrink}>
+                    <SacredLotusCoin size={38} />
+                  </View>
+                  <View style={s.featureCopy}>
                     <TextR style={s.featureHeading}>
                       {t("+20 Lotus Points / Day")}
                     </TextR>
@@ -634,52 +737,59 @@ export default function OnboardingScreen() {
         </View>
 
         {/* ── 3. Bottom Pinned Action Bar (Full Width & Elevated) ─────── */}
-        <View style={s.bottomActionBar}>
-          {step === "welcome" && !blocked && <ProgressAccountControls onboarding />}
-          {step === "welcome" && (
-            <OnboardingButton
-              label={t("Get started")}
-              disabled={blocked}
-              onPress={advance}
-            />
-          )}
+        {step !== "permissions" && (
+          <View style={s.bottomActionBar}>
+            {step === "welcome" && (
+              <OnboardingButton
+                label={t("Get started")}
+                disabled={blocked}
+                onPress={advance}
+              />
+            )}
 
-          {step === "language" && (
-            <OnboardingButton
-              label={t("Continue")}
-              disabled={blocked || Boolean(languageError)}
-              onPress={advance}
-            />
-          )}
+            {step === "language" && (
+              <OnboardingButton
+                label={t("Continue")}
+                disabled={blocked || Boolean(languageError)}
+                onPress={advance}
+              />
+            )}
 
-          {step === "ritual" && (
-            <OnboardingButton
-              label={t("Continue")}
-              disabled={blocked}
-              onPress={advance}
-            />
-          )}
+            {step === "ritual" && (
+              <OnboardingButton
+                label={t("Continue")}
+                disabled={blocked}
+                onPress={advance}
+              />
+            )}
 
-          {step === "practice" && (
-            <OnboardingButton
-              label={t("Continue")}
-              disabled={blocked}
-              onPress={advance}
-            />
-          )}
-        </View>
+            {step === "practice" && (
+              <OnboardingButton
+                label={t("Continue")}
+                disabled={blocked}
+                onPress={advance}
+              />
+            )}
+          </View>
+        )}
       </View>
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
+  noShrink: {
+    flexShrink: 0,
+  },
+  screenContentNarrow: {
+    paddingHorizontal: 14,
+  },
   screenScroll: {
     flexGrow: 1,
   },
   pageContainer: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 0,
     paddingTop: 8,
     justifyContent: "space-between",
     width: "100%",
@@ -689,12 +799,16 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    gap: 10,
     paddingVertical: 6,
+  },
+  headerCompact: {
+    gap: 8,
   },
   backBtn: {
     width: 44,
     height: 44,
+    flexShrink: 0,
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
@@ -716,14 +830,20 @@ const s = StyleSheet.create({
   backPlaceholder: {
     width: 44,
     height: 44,
+    flexShrink: 0,
   },
   progressRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     flex: 1,
+    minWidth: 24,
     justifyContent: "center",
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
+  },
+  progressRowCompact: {
+    gap: 3,
+    paddingHorizontal: 2,
   },
   progressSegment: {
     height: 6,
@@ -742,6 +862,8 @@ const s = StyleSheet.create({
     shadowRadius: 4,
   },
   stepPill: {
+    maxWidth: "48%",
+    flexShrink: 1,
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 999,
@@ -749,10 +871,15 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.8)",
   },
+  stepPillCompact: {
+    paddingHorizontal: 10,
+  },
   step: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "700",
     color: C.muted,
+    textAlign: "center",
   },
   middleHeroSection: {
     flex: 1,
@@ -761,6 +888,14 @@ const s = StyleSheet.create({
     justifyContent: "space-evenly",
     paddingVertical: 10,
   },
+  middleHeroCompact: {
+    paddingVertical: 6,
+    gap: 8,
+  },
+  middleHeroTop: {
+    justifyContent: "flex-start",
+    paddingTop: 8,
+  },
   mascotStage: {
     width: "100%",
     alignItems: "center",
@@ -768,18 +903,19 @@ const s = StyleSheet.create({
   },
   stepBody: {
     width: "100%",
-    gap: 16,
+    gap: 14,
     alignItems: "center",
   },
   titleGroup: {
     alignItems: "center",
     gap: 8,
     width: "100%",
-    paddingHorizontal: 10,
+    paddingHorizontal: 4,
   },
   kickerPill: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
     gap: 5.5,
     paddingVertical: 4.5,
     paddingHorizontal: 11,
@@ -789,26 +925,33 @@ const s = StyleSheet.create({
   },
   kickerText: {
     fontSize: 10.5,
+    lineHeight: 16,
     fontWeight: "800",
     color: C.primary,
     letterSpacing: 0.8,
     textTransform: "uppercase",
+    flexShrink: 1,
+    textAlign: "center",
   },
   title: {
     fontSize: 24,
-    lineHeight: 31,
+    lineHeight: 33,
     fontWeight: "800",
     color: C.ink,
     textAlign: "center",
     letterSpacing: -0.3,
   },
+  titleNarrow: {
+    fontSize: 21,
+    lineHeight: 29,
+  },
   lead: {
     fontSize: 14,
-    lineHeight: 20.5,
+    lineHeight: 22,
     fontWeight: "500",
     color: C.inkSoft,
     textAlign: "center",
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
   body: {
     fontSize: 14,
@@ -851,16 +994,18 @@ const s = StyleSheet.create({
   },
   featureCopy: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   featureHeading: {
     fontSize: 14.5,
+    lineHeight: 21,
     fontWeight: "800",
     color: C.ink,
   },
   featureSub: {
     fontSize: 12.5,
-    lineHeight: 17,
+    lineHeight: 18.5,
     color: C.muted,
     fontWeight: "500",
   },
@@ -883,6 +1028,10 @@ const s = StyleSheet.create({
     elevation: 4,
     gap: 12,
   },
+  sacredContainerCompact: {
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+  },
   pathwayRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -891,22 +1040,25 @@ const s = StyleSheet.create({
   pathwayIconWrap: {
     width: 36,
     height: 36,
+    flexShrink: 0,
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
   pathwayInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   pathwayHeader: {
     fontSize: 14.5,
+    lineHeight: 21,
     fontWeight: "800",
     color: C.ink,
   },
   pathwaySub: {
     fontSize: 12.5,
-    lineHeight: 17,
+    lineHeight: 18.5,
     color: C.muted,
   },
   pathwayConnector: {
@@ -1028,5 +1180,143 @@ const s = StyleSheet.create({
     lineHeight: 22,
     textAlign: "center",
     fontWeight: "600",
+  },
+  authBackdrop: {
+    flex: 1,
+    justifyContent: "space-between",
+    backgroundColor: "#2C1810",
+  },
+  authScrim: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(32, 16, 8, 0.22)",
+  },
+  authTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    zIndex: 2,
+  },
+  authTopSpacer: {
+    flex: 1,
+    minWidth: 0,
+  },
+  authBrand: {
+    fontSize: 22,
+    lineHeight: 29,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    textShadowColor: "rgba(0, 0, 0, 0.35)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  authTopRight: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "flex-end",
+  },
+  authSkipPill: {
+    maxWidth: "100%",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: "rgba(24, 14, 8, 0.42)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.25)",
+  },
+  authSkipText: {
+    color: "#FFFFFF",
+    fontSize: 13.5,
+    lineHeight: 19,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  authSheet: {
+    backgroundColor: "#FFFDF9",
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 14,
+    paddingHorizontal: 24,
+    maxWidth: 560,
+    width: "100%",
+    alignSelf: "center",
+    shadowColor: "#1A0D05",
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 12,
+  },
+  authSheetNarrow: {
+    paddingHorizontal: 18,
+  },
+  authSheetScroll: {
+    width: "100%",
+  },
+  authSheetScrollContent: {
+    paddingBottom: 4,
+  },
+  authHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#E5D5C8",
+    alignSelf: "center",
+    marginBottom: 18,
+  },
+  authTitle: {
+    fontSize: 27,
+    lineHeight: 35,
+    fontWeight: "700",
+    color: C.ink,
+    textAlign: "center",
+  },
+  authTitleNarrow: {
+    fontSize: 24,
+    lineHeight: 31,
+  },
+  authSubtitle: {
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: C.muted,
+    textAlign: "center",
+    marginTop: 8,
+    paddingHorizontal: 8,
+  },
+  authActions: {
+    marginTop: 20,
+    gap: 12,
+    width: "100%",
+  },
+  authGuestLink: {
+    alignSelf: "center",
+    maxWidth: "100%",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  authGuestText: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+    color: C.primary,
+    textAlign: "center",
+  },
+  authFooter: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 18,
+  },
+  authFooterText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: C.muted,
+    flexShrink: 1,
+    textAlign: "center",
   },
 });

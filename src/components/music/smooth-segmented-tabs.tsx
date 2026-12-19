@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LayoutChangeEvent,
   Pressable,
+  StyleProp,
   StyleSheet,
   View,
+  ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -26,6 +29,7 @@ interface SmoothSegmentedTabsProps<T extends string = string> {
   tabs: TabItem<T>[];
   activeTab: T;
   onSelectTab: (tabId: T) => void;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 interface TabMeasurement {
@@ -37,8 +41,11 @@ export function SmoothSegmentedTabs<T extends string = string>({
   tabs,
   activeTab,
   onSelectTab,
+  containerStyle,
 }: SmoothSegmentedTabsProps<T>) {
   const motion = useDecorativeMotion();
+  const { width } = useWindowDimensions();
+  const isSmall = width < 360;
   const measurements = useRef<Record<string, TabMeasurement>>({});
   const [ready, setReady] = useState(false);
 
@@ -93,7 +100,7 @@ export function SmoothSegmentedTabs<T extends string = string>({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, containerStyle]}>
       {/* 3D Animated Sliding Indicator Pill */}
       <Animated.View
         pointerEvents="none"
@@ -112,19 +119,23 @@ export function SmoothSegmentedTabs<T extends string = string>({
             accessibilityState={{ selected: isActive }}
             onLayout={(e) => handleTabLayout(tab.id, e)}
             onPress={() => handleTabPress(tab.id)}
-            style={styles.tabButton}
+            style={[styles.tabButton, isSmall && styles.tabButtonSmall]}
           >
             {Icon && (
               <Icon
-                size={15}
+                size={isSmall ? 13 : 15}
                 color={isActive ? '#FFFFFF' : C.muted}
                 fill={tab.id === 'favorites' && isActive ? '#FFFFFF' : 'transparent'}
                 strokeWidth={2.2}
               />
             )}
             <TextR
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.76}
               style={[
                 styles.tabLabel,
+                isSmall && { fontSize: 12 },
                 isActive && styles.tabLabelActive,
               ]}
             >
@@ -175,6 +186,7 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -184,10 +196,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     zIndex: 2,
   },
+  tabButtonSmall: {
+    gap: 4,
+    paddingHorizontal: 4,
+  },
   tabLabel: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: '600',
     color: '#68564A',
+    flexShrink: 1,
   },
   tabLabelActive: {
     color: '#FFFFFF',
@@ -199,6 +217,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     borderRadius: 10,
     marginLeft: 1,
+    flexShrink: 0,
   },
   tabBadgeActive: {
     backgroundColor: 'rgba(255, 255, 255, 0.28)',

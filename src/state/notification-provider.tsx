@@ -1,5 +1,7 @@
+import { configTime, listAlarms } from '@/services/alarm';
 import { track } from '@/analytics/events';
 import { useJaap } from '@/features/jaap/provider';
+import { useHoroscope } from '@/features/horoscope/provider';
 import { todayTarget } from '@/features/jaap/model';
 import { dayKey } from '@/features/progress/model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -36,12 +38,13 @@ if (Platform.OS !== 'web') Notifications.setNotificationHandler({ handleNotifica
   const task = !owner && notification.request.content.data?.kind === 'task-reminder';
   const widget = notification.request.content.data?.kind === 'widget-invitation';
   const visible = widget && AppState.currentState === 'active' ? false : !owner || !!payload && ownerPresentationEnabled();
-  return { shouldShowBanner: visible, shouldShowList: visible, shouldPlaySound: visible && (task || owner && (payload?.sound ?? notification.request.content.sound != null)), ...(task ? { priority: Notifications.AndroidNotificationPriority.HIGH } : {}), shouldSetBadge: false };
+  return { shouldShowBanner: visible, shouldShowList: visible, shouldPlaySound: visible && (owner || notification.request.content.sound != null), ...(task ? { priority: Notifications.AndroidNotificationPriority.HIGH } : {}), shouldSetBadge: false };
 } });
 
 export function NotificationProvider({ children }: React.PropsWithChildren) {
   const gita = useGitaProgress(), tasks = useTasks(), ritual = useRitual();
   const jaap = useJaap();
+  const horoscope = useHoroscope();
   const jaapTarget = todayTarget(jaap.state, dayKey(new Date(), jaap.timezone));
   const jaapCompleted = jaapTarget.count >= jaapTarget.target;
   const content = useContent(), { language } = useLanguage(), onboarding = useOnboarding(), alarm = useAlarmPresentation();
@@ -81,6 +84,7 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
       const request = ++revision;
       if (!gita.ready || !tasks.ready || !ritual.alarmReady || !jaap.ready) return;
       const quiz = parseProgress(await AsyncStorage.getItem(QUIZ_STORAGE_KEY));
+      const alarms = await listAlarms();
       if (!active || request !== revision) return;
       const today = localDateKey();
       const jaapGoal = todayTarget(latestJaap.current, dayKey(new Date(), jaap.timezone));
@@ -89,8 +93,9 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
         quizCompleted: quiz.history.some(round => round.date === today),
         hasSavedTeaching: content.snapshot.saved.length > 0,
         tasks: tasks.tasks.map(task => ({ ...task, completedDates: tasks.completions?.[task.id] })),
+        scheduledAlarms: alarms?.filter(alarm => alarm.enabled && alarm.scheduleStatus === 'scheduled').map(alarm => ({ time: configTime(alarm), days: alarm.weekdays })),
         alarmEnabled: ritual.alarmEnabled, alarmTime: ritual.alarmTime, alarmDays: ritual.alarmDays,
-        preferences, language, active: AppState.currentState === 'active',
+        preferences, language, horoscopeSign: horoscope.selectedSign, active: AppState.currentState === 'active',
         jaap: { enabled: jaap.state.preferences.reminderEnabled, minutes: jaap.state.preferences.reminderMinutes,
           completed: jaapGoal.count >= jaapGoal.target, language },
       });
@@ -111,7 +116,7 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
   }, [gita.ready, gita.completedDates, tasks.ready, tasks.tasks, tasks.completions, ritual.alarmReady,
     ritual.alarmEnabled, ritual.alarmTime, ritual.alarmDays, content.snapshot.saved.length,
     jaap.ready, jaap.state.preferences.reminderEnabled, jaap.state.preferences.reminderMinutes,
-    jaapCompleted, jaap.timezone, language, preferences]);
+    jaapCompleted, jaap.timezone, language, horoscope.selectedSign, preferences]);
 
   const [reminderTaps] = useState(createReminderTapQueue);
   const routedOwner = useRef<string | undefined>(undefined);

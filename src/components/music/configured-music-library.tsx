@@ -11,33 +11,41 @@ import { C } from "@/constants/ritual-theme";
 import { useLanguage } from "@/i18n/provider";
 import { refreshMusicCatalog } from "@/services/music/catalog";
 import { useMusicCatalog, useMusicPlayer } from "@/state/music-player-store";
+import { downloadTrack, removeDownloadedTrack } from "@/services/music-downloads";
+import { useMusicDownloads } from "@/services/use-music-downloads";
 import type { MusicTrack } from "@/types/music";
-import { useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Activity,
   BookOpen,
+  Check,
   Clock,
   Compass,
+  Download,
   Flame,
   Heart,
+  MoreVertical,
   Music,
   Pause,
   Play,
-  RotateCw,
   Search,
   Sun,
+  Trash2,
   Wind,
   X,
 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   FlatList,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -51,8 +59,6 @@ import { libraryStyles as S } from "./library-styles";
 import { CategoryGrid, type CategoryGridItem } from "./category-grid";
 import { MusicArtwork } from "./music-artwork";
 import { formatUserFriendlyCatalogError } from "./music-player-error";
-import { Sacred3DTexture } from "./sacred-3d-texture";
-import { SmoothSegmentedTabs } from "./smooth-segmented-tabs";
 import { TactilePressable } from "./tactile-pressable";
 import {
   ShowMoreTracks,
@@ -101,6 +107,19 @@ export function ConfiguredMusicLibrary() {
     { page, tracks, playlists } = catalog,
     config = page.presentation;
   const { language, text: t } = useLanguage();
+  const { width } = useWindowDimensions();
+  const router = useRouter();
+  const { views: downloadViews } = useMusicDownloads();
+  const downloadedIds = useMemo(
+    () =>
+      new Set(
+        downloadViews
+          .filter((v) => v.saved || v.status === "ready")
+          .map((v) => v.track.id),
+      ),
+    [downloadViews],
+  );
+  const playlistCardWidth = Math.min(156, Math.max(138, Math.round(width * 0.39)));
   const player = useMusicPlayer(false),
     go = useMusicDestination(),
     dock = useDockHeight();
@@ -109,8 +128,31 @@ export function ConfiguredMusicLibrary() {
   const [category, setCategory] = useState<string | null>(null),
     [query, setQuery] = useState(""),
     [tab, setTab] = useState<"explore" | "favorites" | "recent">("explore"),
-    [refreshing, setRefreshing] = useState(false);
+    [refreshing, setRefreshing] = useState(false),
+    [menuTrack, setMenuTrack] = useState<MusicTrack | null>(null);
   const { listRef, onScroll, scrollBy } = useListTourBridge();
+  const selectCategory = (catId: string) => {
+    trackControl("music_library", "select_category");
+    setCategory(catId);
+    if (catId !== "all") {
+      requestAnimationFrame(() => {
+        (listRef.current as any)?.scrollToOffset?.({ offset: 0, animated: true });
+      });
+    }
+  };
+  const quickPicks = useMemo(() => {
+    const seen = new Set<string>();
+    const picks: MusicTrack[] = [];
+    const add = (track: MusicTrack) => {
+      if (picks.length >= 6 || seen.has(track.id) || track.availability !== "available") return;
+      seen.add(track.id);
+      picks.push(track);
+    };
+    player.recentlyPlayed.forEach(add);
+    tracks.filter((tr) => player.favorites.has(tr.id)).forEach(add);
+    tracks.forEach(add);
+    return picks;
+  }, [player.recentlyPlayed, player.favorites, tracks]);
   useScreenTour("library", {
     enabled: !player.isFullPlayerVisible && tracks.length > 0,
   });
@@ -302,9 +344,14 @@ export function ConfiguredMusicLibrary() {
       favorite = player.favorites.has(track.id),
       playable = track.availability === "available";
     const cat = categoryMap.get(track.category);
+    const subtitleParts = [
+      track.subtitle || track.artist || (cat ? copy(cat.name) : undefined),
+      playable ? time(track.durationMs) : t("Coming soon"),
+    ].filter(Boolean);
+    const isDownloaded = downloadedIds.has(track.id);
     return (
       <View style={S.trackCardWrap}>
-        <TactilePressable
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${track.title}, ${playable ? t("Play") : t("Coming soon")}`}
           accessibilityState={{ disabled: !playable }}
@@ -315,12 +362,13 @@ export function ConfiguredMusicLibrary() {
               .then(player.openFullPlayer)
               .catch(() => undefined);
           }}
-          style={[
+          style={({ pressed }) => [
             S.trackCard,
             compact && styles.collection,
-            theme && tint(theme),
+            theme && compact && tint(theme),
             current && S.trackCardActive,
-            !playable && { opacity: 0.75 },
+            pressed && playable && { opacity: 0.72 },
+            !playable && { opacity: 0.6 },
           ]}
         >
           <View style={compact ? styles.compactImage : S.trackThumbWrap}>
@@ -344,20 +392,18 @@ export function ConfiguredMusicLibrary() {
             <TextR
               style={[
                 S.trackItemTitle,
-                current && { color: C.primary, fontWeight: "800" },
+                current && { color: C.saffron, fontWeight: "700" },
               ]}
-              numberOfLines={compact ? 2 : 1}
+              numberOfLines={1}
             >
               {track.title}
             </TextR>
             <View style={S.trackMetaRow}>
-              {cat && (
-                <View style={S.categoryBadgeWrap}>
-                  <TextR style={S.categoryBadgeText}>{copy(cat.name)}</TextR>
-                </View>
+              {isDownloaded && (
+                <Check size={11} color={C.saffron} strokeWidth={3} />
               )}
               <TextR style={S.trackItemArtist} numberOfLines={1}>
-                {track.subtitle || track.artist}
+                {subtitleParts.join(" · ")}
               </TextR>
             </View>
           </View>
@@ -371,7 +417,7 @@ export function ConfiguredMusicLibrary() {
                 e.stopPropagation();
                 player.toggleFavorite(track.id);
               }}
-              hitSlop={10}
+              hitSlop={8}
               style={S.trackFavBtn}
             >
               <Heart
@@ -380,11 +426,22 @@ export function ConfiguredMusicLibrary() {
                 fill={favorite ? C.saffron : "transparent"}
               />
             </Pressable>
-            <TextR style={S.trackDurationText}>
-              {playable ? time(track.durationMs) : t("Coming soon")}
-            </TextR>
+            {playable && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={track.title}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  setMenuTrack(track);
+                }}
+                hitSlop={8}
+                style={{ padding: 5 }}
+              >
+                <MoreVertical size={17} color="#9C8474" />
+              </Pressable>
+            )}
           </View>
-        </TactilePressable>
+        </Pressable>
       </View>
     );
   };
@@ -396,6 +453,11 @@ export function ConfiguredMusicLibrary() {
           target.type === "playlist" ? playlistMap.get(target.id) : undefined;
       const cat = track ? categoryMap.get(track.category) : undefined,
         image = images.get(section.imageId ?? "");
+      const heroArtUri =
+        image?.square ??
+        track?.artworkUrl ??
+        track?.artworkThumbnail ??
+        (playlist?.coverImage ? String(playlist.coverImage) : undefined);
       const disabled =
         target.type === "track"
           ? !track || track.availability !== "available"
@@ -409,18 +471,23 @@ export function ConfiguredMusicLibrary() {
         current =
           !!track && player.currentTrack?.id === track.id && player.isPlaying;
       return (
-        <View style={[S.heroCard, tint(section.theme)]}>
-          <Sacred3DTexture
-            tintColor={
-              section.theme === "gita" ? "#FEE4C3" : colors[section.theme]
-            }
-          />
+        <View style={S.heroCard}>
+          {!!heroArtUri && (
+            <Image
+              source={{ uri: heroArtUri }}
+              style={S.heroBgImage}
+              contentFit="cover"
+              blurRadius={45}
+              cachePolicy="memory-disk"
+            />
+          )}
+          <View style={S.heroBgScrim} pointerEvents="none" />
           <View style={S.heroTopRow}>
-            <View style={[S.heroBadgeGroup, { flex: 1 }]}>
+            <View style={S.heroBadgeGroup}>
               <View style={S.heroIconCircle}>
-                <Flame size={15} color={C.saffron} fill={C.saffron} />
+                <Flame size={13} color="#FFD28A" fill="#FFD28A" />
               </View>
-              <TextR style={[S.heroBadgeText, { flexShrink: 1 }]}>
+              <TextR style={S.heroBadgeText} numberOfLines={1}>
                 {copy(section.title)}
               </TextR>
             </View>
@@ -435,8 +502,8 @@ export function ConfiguredMusicLibrary() {
                 style={[S.heroFavBtn, favorite && S.heroFavBtnActive]}
               >
                 <Heart
-                  size={17}
-                  color={favorite ? C.saffron : C.muted}
+                  size={16}
+                  color={favorite ? "#FFB878" : "#FFFFFF"}
                   fill={favorite ? C.saffron : "transparent"}
                 />
               </Pressable>
@@ -453,75 +520,76 @@ export function ConfiguredMusicLibrary() {
           <View style={S.heroMainRow}>
             <View style={S.heroTrackMetaCol}>
               {section.type === "featured" && (
-                <TextR serif style={S.heroTitle}>
+                <TextR serif style={S.heroTitle} numberOfLines={2}>
                   {track?.title ?? playlist?.title}
                 </TextR>
               )}
-              <TextR style={S.heroSubtitle}>
-                {copy(section.subtitle) ||
-                  track?.subtitle ||
-                  playlist?.subtitle}
-              </TextR>
+              {!!(
+                copy(section.subtitle) ||
+                track?.subtitle ||
+                playlist?.subtitle
+              ) && (
+                <TextR style={S.heroSubtitle} numberOfLines={1}>
+                  {copy(section.subtitle) ||
+                    track?.subtitle ||
+                    playlist?.subtitle}
+                </TextR>
+              )}
               {cat && (
                 <View style={S.heroTagsRow}>
                   <View style={S.heroTagPill}>
-                    <BookOpen size={11} color={C.primary} />
-                    <TextR style={S.heroTagText}>{copy(cat.name)}</TextR>
+                    <BookOpen size={10} color="#FFE8CA" />
+                    <TextR style={S.heroTagText} numberOfLines={1}>
+                      {copy(cat.name)}
+                    </TextR>
                   </View>
                 </View>
               )}
+              <View style={S.heroFooter}>
+                <TactilePressable
+                  accessibilityRole="button"
+                  disabled={!!disabled}
+                  accessibilityState={{ disabled: !!disabled }}
+                  style={[S.heroPlayBtn, disabled && { opacity: 0.5 }]}
+                  onPress={() => navigate(section.target)}
+                >
+                  {current ? (
+                    <AudioSpectrumVisualizer isPlaying barCount={3} height={12} />
+                  ) : (
+                    <Play
+                      size={14}
+                      color="white"
+                      fill="white"
+                      style={{ marginLeft: 1 }}
+                    />
+                  )}
+                  <TextR style={S.heroPlayText}>
+                    {disabled
+                      ? t("Coming soon")
+                      : current
+                        ? t("Now Playing")
+                        : copy(section.button)}
+                  </TextR>
+                </TactilePressable>
+                {!!track?.durationMs && (
+                  <View style={S.heroDurationPill}>
+                    <Clock size={11} color="#FFE8CA" />
+                    <TextR style={S.heroDuration}>{time(track.durationMs)}</TextR>
+                  </View>
+                )}
+              </View>
             </View>
             {section.type === "featured" && (
               <View style={S.heroMedallionWrap}>
-                <View style={S.heroMedallionHalo} pointerEvents="none" />
                 <View style={S.heroMedallionBorder}>
                   <MusicArtwork
-                    uri={
-                      image?.square ??
-                      track?.artworkUrl ??
-                      (playlist?.coverImage
-                        ? String(playlist.coverImage)
-                        : undefined)
-                    }
+                    uri={heroArtUri}
                     alt={image ? copy(image.alt) : track?.artworkAlt}
                     category={section.theme}
                     style={S.heroMedallionArt}
-                    iconSize={26}
+                    iconSize={28}
                   />
                 </View>
-              </View>
-            )}
-          </View>
-          <View style={S.heroFooter}>
-            <TactilePressable
-              accessibilityRole="button"
-              disabled={!!disabled}
-              accessibilityState={{ disabled: !!disabled }}
-              style={[S.heroPlayBtn, disabled && { opacity: 0.5 }]}
-              onPress={() => navigate(section.target)}
-            >
-              {current ? (
-                <AudioSpectrumVisualizer isPlaying barCount={3} height={12} />
-              ) : (
-                <Play
-                  size={16}
-                  color="white"
-                  fill="white"
-                  style={{ marginLeft: 2 }}
-                />
-              )}
-              <TextR style={S.heroPlayText}>
-                {disabled
-                  ? t("Coming soon")
-                  : current
-                    ? t("Now Playing")
-                    : copy(section.button)}
-              </TextR>
-            </TactilePressable>
-            {!!track?.durationMs && (
-              <View style={S.heroDurationPill}>
-                <Clock size={12} color={C.muted} />
-                <TextR style={S.heroDuration}>{time(track.durationMs)}</TextR>
               </View>
             )}
           </View>
@@ -621,18 +689,6 @@ export function ConfiguredMusicLibrary() {
               : lowerId.includes("soundscape") || lowerTitle.includes("bells")
                 ? "soundscape"
                 : section.theme);
-      const defaultSubtitle =
-        artworkTheme === "flute"
-          ? t("Morning flute music")
-          : artworkTheme === "mantra"
-            ? t("Vedic mantras and jaap")
-            : artworkTheme === "raga"
-              ? t("Morning ragas")
-              : artworkTheme === "pranayama"
-                ? t("Music for breathing practice")
-                : artworkTheme === "soundscape"
-                  ? t("Temple sounds")
-                  : t("Music for quiet moments");
       const resolvedSubtitle =
         playlist.subtitle &&
         !playlist.subtitle.includes("tracks") &&
@@ -642,15 +698,21 @@ export function ConfiguredMusicLibrary() {
               !playlist.description.includes("tracks") &&
               !playlist.description.includes("recordings")
             ? playlist.description
-            : defaultSubtitle;
+            : availabilityLabel;
       return (
         <TactilePressable
           key={id}
           accessibilityRole="button"
-          style={[
-            section.layout === "list" ? S.trackCard : S.playlistCard,
-            tint(section.theme),
-          ]}
+          style={
+            section.layout === "list"
+              ? S.trackCard
+              : [
+                  S.playlistCard,
+                  section.type === "playlists"
+                    ? styles.playlistGridCard
+                    : { width: playlistCardWidth },
+                ]
+          }
           onPress={() => { track('feature_opened', { feature: 'playlist_detail', entry_point: 'manual' }); navigate({ type: "playlist", id }); }}
         >
           <View
@@ -668,27 +730,22 @@ export function ConfiguredMusicLibrary() {
               iconSize={32}
             />
             {section.layout === "cards" && (
-              <>
-                <View style={S.playlistBadgePill}>
-                  <TextR style={S.playlistBadgeText}>{availabilityLabel}</TextR>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t("Play")} ${playlist.title}`}
-                  accessibilityState={{ disabled: !availableCount }}
-                  disabled={!availableCount}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    navigate({ type: "playlist", id, play: true });
-                  }}
-                  style={[
-                    S.playlistPlayOverlay,
-                    !availableCount && { opacity: 0.4 },
-                  ]}
-                >
-                  <Play size={14} color="white" fill="white" />
-                </Pressable>
-              </>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t("Play")} ${playlist.title}`}
+                accessibilityState={{ disabled: !availableCount }}
+                disabled={!availableCount}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  navigate({ type: "playlist", id, play: true });
+                }}
+                style={[
+                  S.playlistPlayOverlay,
+                  !availableCount && { opacity: 0.4 },
+                ]}
+              >
+                <Play size={14} color="white" fill="white" />
+              </Pressable>
             )}
           </View>
           <View
@@ -699,7 +756,7 @@ export function ConfiguredMusicLibrary() {
             <TextR serif style={S.playlistTitle} numberOfLines={2}>
               {playlist.title}
             </TextR>
-            <TextR style={S.playlistSubtitle} numberOfLines={2}>
+            <TextR style={S.playlistSubtitle} numberOfLines={1}>
               {resolvedSubtitle}
             </TextR>
           </View>
@@ -728,7 +785,7 @@ export function ConfiguredMusicLibrary() {
       return (
         <TourTarget id="library.categories" style={S.categoriesSection}>
           <View style={S.categoriesHeaderRow}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 140 }}>
               {!!sectionTitle && (
                 <TextR serif style={S.sectionHeading}>
                   {sectionTitle}
@@ -763,10 +820,7 @@ export function ConfiguredMusicLibrary() {
           <CategoryGrid
             items={gridItems}
             selectedId={selected}
-            onSelect={(catId) => {
-              trackControl("music_library", "select_category");
-              setCategory(catId);
-            }}
+            onSelect={selectCategory}
           />
         </TourTarget>
       );
@@ -782,6 +836,25 @@ export function ConfiguredMusicLibrary() {
         {heading(copy(section.title), copy(section.subtitle))}
         {section.layout === "list" ? (
           items
+        ) : section.type === "playlists" ? (
+          <View style={styles.playlistGrid}>
+            {Array.from(
+              { length: Math.ceil(items.length / 2) },
+              (_, rowIdx) => items.slice(rowIdx * 2, rowIdx * 2 + 2),
+            ).map((pair, rowIdx) => (
+              <View key={`pl-row-${rowIdx}`} style={styles.playlistGridRow}>
+                {pair.map((card, colIdx) => (
+                  <View
+                    key={`pl-cell-${rowIdx}-${colIdx}`}
+                    style={styles.playlistGridCell}
+                  >
+                    {card}
+                  </View>
+                ))}
+                {pair.length === 1 && <View style={styles.playlistGridCell} />}
+              </View>
+            ))}
+          </View>
         ) : (
           <ScrollView
             horizontal
@@ -800,6 +873,8 @@ export function ConfiguredMusicLibrary() {
       <DawnMeshBackdrop />
       {config.header.visible && (
         <Header
+          responsive
+          back
           logo={
             config.header.icon === "gita" ? undefined : (
               <HeaderIcon size={28} color={C.saffron} />
@@ -813,13 +888,13 @@ export function ConfiguredMusicLibrary() {
               <TactilePressable
                 style={S.headerRefreshBtn}
                 accessibilityRole="button"
-                accessibilityLabel={t("Refresh music catalog")}
+                accessibilityLabel={t("Downloads")}
                 onPress={() => {
-                  void refresh();
+                  router.push("/downloads");
                 }}
                 hitSlop={8}
               >
-                <RotateCw size={17} color={C.primary} strokeWidth={2.4} />
+                <Download size={17} color={C.primary} strokeWidth={2.3} />
               </TactilePressable>
               <TourHelpButton screenId="library" />
             </View>
@@ -901,44 +976,159 @@ export function ConfiguredMusicLibrary() {
                 </TourTarget>
               )}
               <TourTarget id="library.tabs">
-                <SmoothSegmentedTabs
-                  tabs={[
-                    {
-                      id: "explore" as const,
-                      label: copy(config.tabs.explore),
-                      icon: Compass,
-                    },
-                    ...(config.tabs.showFavorites
-                      ? [
-                          {
-                            id: "favorites" as const,
-                            label: copy(config.tabs.favorites),
-                            icon: Heart,
-                            badgeCount: player.favorites.size,
-                          },
-                        ]
-                      : []),
-                    ...(config.tabs.showRecent
-                      ? [
-                          {
-                            id: "recent" as const,
-                            label: copy(config.tabs.recent),
-                            icon: Clock,
-                          },
-                        ]
-                      : []),
-                  ]}
-                  activeTab={activeTab}
-                  onSelectTab={setTab}
-                />
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={S.filterChipsScroll}
+                >
+                  {(
+                    [
+                      {
+                        id: "explore" as const,
+                        label: copy(config.tabs.explore),
+                        icon: Compass,
+                      },
+                      ...(config.tabs.showFavorites
+                        ? [
+                            {
+                              id: "favorites" as const,
+                              label: copy(config.tabs.favorites),
+                              icon: Heart,
+                              badge: player.favorites.size,
+                            },
+                          ]
+                        : []),
+                      ...(config.tabs.showRecent
+                        ? [
+                            {
+                              id: "recent" as const,
+                              label: copy(config.tabs.recent),
+                              icon: Clock,
+                            },
+                          ]
+                        : []),
+                    ] as const
+                  ).map((chip) => {
+                    const isActive = activeTab === chip.id;
+                    const Icon = chip.icon;
+                    return (
+                      <Pressable
+                        key={chip.id}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: isActive }}
+                        onPress={() => setTab(chip.id)}
+                        style={[
+                          S.filterChip,
+                          isActive && S.filterChipActive,
+                        ]}
+                      >
+                        <Icon
+                          size={14}
+                          color={isActive ? "#FFFFFF" : "#6E5545"}
+                          strokeWidth={2.2}
+                        />
+                        <TextR
+                          style={[
+                            S.filterChipText,
+                            isActive && S.filterChipTextActive,
+                          ]}
+                        >
+                          {chip.label}
+                        </TextR>
+                        {"badge" in chip && !!chip.badge && (
+                          <View
+                            style={[
+                              S.filterChipBadge,
+                              isActive && S.filterChipBadgeActive,
+                            ]}
+                          >
+                            <TextR
+                              style={[
+                                S.filterChipBadgeText,
+                                isActive && S.filterChipBadgeTextActive,
+                              ]}
+                            >
+                              {chip.badge}
+                            </TextR>
+                          </View>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push("/downloads")}
+                    style={S.filterChip}
+                  >
+                    <Download size={14} color="#6E5545" strokeWidth={2.2} />
+                    <TextR style={S.filterChipText}>{t("Downloads")}</TextR>
+                  </Pressable>
+                </ScrollView>
               </TourTarget>
+              {editorial && quickPicks.length >= 2 && (
+                <View style={S.quickPicksSection}>
+                  <View style={S.quickPicksGrid}>
+                    {Array.from(
+                      { length: Math.ceil(quickPicks.length / 2) },
+                      (_, rowIdx) => quickPicks.slice(rowIdx * 2, rowIdx * 2 + 2),
+                    ).map((pair, rowIdx) => (
+                      <View
+                        key={`qp-row-${rowIdx}`}
+                        style={S.quickPicksRow}
+                      >
+                        {pair.map((qp) => {
+                          const isCurrent = player.currentTrack?.id === qp.id;
+                          return (
+                            <Pressable
+                              key={qp.id}
+                              accessibilityRole="button"
+                              accessibilityLabel={qp.title}
+                              onPress={() => {
+                                void player
+                                  .activateTrack(qp, quickPicks)
+                                  .then(player.openFullPlayer)
+                                  .catch(() => undefined);
+                              }}
+                              style={({ pressed }) => [
+                                S.quickPickTile,
+                                isCurrent && S.quickPickTileActive,
+                                pressed && { opacity: 0.78 },
+                              ]}
+                            >
+                              <MusicArtwork
+                                uri={qp.artworkThumbnail ?? qp.artworkUrl}
+                                alt={qp.artworkAlt}
+                                category={qp.categoryTheme ?? qp.category}
+                                style={S.quickPickThumb}
+                                iconSize={20}
+                              />
+                              <View style={S.quickPickTitleCol}>
+                                <TextR
+                                  numberOfLines={2}
+                                  style={[
+                                    S.quickPickTitle,
+                                    isCurrent && S.quickPickTitleActive,
+                                  ]}
+                                >
+                                  {qp.title}
+                                </TextR>
+                              </View>
+                            </Pressable>
+                          );
+                        })}
+                        {pair.length === 1 && <View style={{ flex: 1 }} />}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
               {selected !== "all" && (
                 <TactilePressable
                   accessibilityRole="button"
                   onPress={() => setCategory("all")}
-                  style={S.categoryPill}
+                  style={[S.categoryPill, styles.backAllPill]}
                 >
-                  <TextR>← {copy(config.results.all)}</TextR>
+                  <TextR style={S.categoryPillText}>← {copy(config.results.all)}</TextR>
                 </TactilePressable>
               )}
               {!editorial && !filtered.length && (
@@ -967,11 +1157,127 @@ export function ConfiguredMusicLibrary() {
           }}
         />
       </TourScrollProvider>
+      <Modal
+        visible={!!menuTrack}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuTrack(null)}
+      >
+        <Pressable
+          style={styles.sheetBackdrop}
+          onPress={() => setMenuTrack(null)}
+        >
+          {menuTrack && (
+            <Pressable
+              style={[
+                styles.sheetCard,
+                { paddingBottom: Math.max(insets.bottom, 16) + 12 },
+              ]}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View style={styles.sheetHeader}>
+                <MusicArtwork
+                  uri={menuTrack.artworkThumbnail ?? menuTrack.artworkUrl}
+                  category={menuTrack.categoryTheme ?? menuTrack.category}
+                  style={styles.sheetArt}
+                  iconSize={20}
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <TextR numberOfLines={1} style={styles.sheetTitle}>
+                    {menuTrack.title}
+                  </TextR>
+                  <TextR numberOfLines={1} style={styles.sheetSub}>
+                    {menuTrack.subtitle ||
+                      menuTrack.artist ||
+                      time(menuTrack.durationMs)}
+                  </TextR>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("Close")}
+                  onPress={() => setMenuTrack(null)}
+                  hitSlop={10}
+                >
+                  <X size={20} color={C.muted} />
+                </Pressable>
+              </View>
+              <Pressable
+                style={styles.sheetAction}
+                onPress={() => {
+                  const tr = menuTrack;
+                  setMenuTrack(null);
+                  void player
+                    .activateTrack(tr, filtered.length ? filtered : tracks)
+                    .then(player.openFullPlayer)
+                    .catch(() => undefined);
+                }}
+              >
+                <Play size={18} color={C.ink} />
+                <TextR style={styles.sheetActionText}>{t("Play")}</TextR>
+              </Pressable>
+              <Pressable
+                style={styles.sheetAction}
+                onPress={() => {
+                  player.toggleFavorite(menuTrack.id);
+                  setMenuTrack(null);
+                }}
+              >
+                <Heart
+                  size={18}
+                  color={
+                    player.favorites.has(menuTrack.id) ? C.saffron : C.ink
+                  }
+                  fill={
+                    player.favorites.has(menuTrack.id)
+                      ? C.saffron
+                      : "transparent"
+                  }
+                />
+                <TextR style={styles.sheetActionText}>
+                  {t(
+                    player.favorites.has(menuTrack.id)
+                      ? "Remove from favorites"
+                      : "Add to favorites",
+                  )}
+                </TextR>
+              </Pressable>
+              {downloadedIds.has(menuTrack.id) ? (
+                <Pressable
+                  style={styles.sheetAction}
+                  onPress={() => {
+                    const id = menuTrack.id;
+                    setMenuTrack(null);
+                    void removeDownloadedTrack(id).catch(() => undefined);
+                  }}
+                >
+                  <Trash2 size={18} color={C.primary} />
+                  <TextR style={[styles.sheetActionText, { color: C.primary }]}>
+                    {t("Remove download")}
+                  </TextR>
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={styles.sheetAction}
+                  onPress={() => {
+                    const tr = menuTrack;
+                    setMenuTrack(null);
+                    void downloadTrack(tr).catch(() => undefined);
+                  }}
+                >
+                  <Download size={18} color={C.ink} />
+                  <TextR style={styles.sheetActionText}>{t("Download")}</TextR>
+                </Pressable>
+              )}
+            </Pressable>
+          )}
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
 const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: 7 },
+  backAllPill: { alignSelf: "flex-start", marginBottom: 12 },
   activeDot: {
     width: 6,
     height: 6,
@@ -979,12 +1285,75 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     marginRight: 2,
   },
-  collection: { width: 180, flexDirection: "column", alignItems: "stretch" },
+  collection: { width: 164, flexDirection: "column", alignItems: "stretch", borderBottomWidth: 0 },
   compactImage: {
     width: "100%",
     height: 120,
-    borderRadius: 15,
+    borderRadius: 12,
     overflow: "hidden",
   },
-  bannerArt: { width: "100%", height: 150, borderRadius: 16, marginBottom: 12 },
+  bannerArt: { width: "100%", height: 150, borderRadius: 14, marginBottom: 12 },
+  playlistGrid: {
+    gap: 14,
+    marginTop: 4,
+  },
+  playlistGridRow: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  playlistGridCell: {
+    flex: 1,
+    minWidth: 0,
+  },
+  playlistGridCard: {
+    width: "100%",
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(20, 10, 4, 0.45)",
+    justifyContent: "flex-end",
+  },
+  sheetCard: {
+    backgroundColor: "#FFFCF8",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 18,
+    paddingHorizontal: 20,
+    gap: 4,
+  },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingBottom: 14,
+    marginBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(140, 64, 16, 0.1)",
+  },
+  sheetArt: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+  },
+  sheetTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: C.ink,
+  },
+  sheetSub: {
+    fontSize: 12.5,
+    color: C.muted,
+    marginTop: 2,
+  },
+  sheetAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 14,
+  },
+  sheetActionText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: C.ink,
+  },
 });

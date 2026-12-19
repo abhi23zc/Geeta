@@ -97,7 +97,7 @@ export function JaapPage({
             >
               <ArrowLeft color={night ? '#FFF3DE' : C.ink} size={20} strokeWidth={2} />
             </Pressable>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={j.headerRight}>
               {right}
               {helpScreenId ? <TourHelpButton screenId={helpScreenId} night={night} /> : null}
             </View>
@@ -141,11 +141,11 @@ export function JaapRow({
       onPress={onPress}
       style={({ pressed }) => [j.row, { transform: [{ scale: pressed ? 0.98 : 1 }] }]}
     >
-      <View style={{ flex: 1, gap: 4 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <TextR style={j.rowTitle}>{label}</TextR>
         {!!value && <TextR style={j.small}>{value}</TextR>}
       </View>
-      <ChevronRight size={18} color={C.saffron} strokeWidth={2} />
+      <ChevronRight size={18} color={C.saffron} strokeWidth={2} style={{ flexShrink: 0 }} />
     </Pressable>
   );
 }
@@ -163,13 +163,23 @@ export const j = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingTop: 6,
     paddingBottom: 4,
+  },
+  headerRight: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 8,
   },
   back: {
     width: 42,
     height: 42,
     borderRadius: 21,
+    flexShrink: 0,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.95)',
@@ -194,6 +204,7 @@ export const j = StyleSheet.create({
   },
   title: {
     fontSize: 32,
+    lineHeight: 40,
     fontWeight: '700',
     color: C.ink,
     letterSpacing: -0.3,
@@ -254,6 +265,7 @@ export const j = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '600',
     color: C.ink,
   },
@@ -269,9 +281,11 @@ export const j = StyleSheet.create({
   },
   buttonText: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '700',
     textAlign: 'center',
     letterSpacing: 0.2,
+    flexShrink: 1,
   },
   primary: {
     backgroundColor: C.saffron,
@@ -320,6 +334,8 @@ export const j = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     padding: 14,
     fontSize: 16,
+    lineHeight: 22,
+    includeFontPadding: true,
     color: C.ink,
     shadowColor: '#8C4010',
     shadowOpacity: 0.04,

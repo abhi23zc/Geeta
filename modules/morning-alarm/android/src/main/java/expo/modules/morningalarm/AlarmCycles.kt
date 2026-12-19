@@ -85,16 +85,17 @@ object AlarmCycles {
   }
 
   /** Frozen on first delivery; snooze and sticky service recovery use the same track. */
-  @Synchronized fun session(c: Context, key: String, occurrence: Long): JSONObject? {
+  @Synchronized fun session(c: Context, key: String, occurrence: Long, alarmId: String): JSONObject? {
+    val slot = "session.$alarmId"
     val id = "$occurrence:$key"
-    val old = read(c, "session")
+    val old = read(c, slot) ?: if (alarmId == AlarmConfig.ID) read(c, "session") else null
     if (old?.optString("id") == id) return old.optJSONObject("track")
     val cycle = selected(c, key, localDate(occurrence))
     val track = cycle?.let {
       val index = AlarmCyclePolicy.index(it.getString("startDate"), localDate(occurrence), it.getJSONArray("tracks").length())!!
       JSONObject(it.getJSONArray("tracks").getJSONObject(index).toString()).put("revision", it.getString("revision")).put("day", index + 1).put("length", it.getJSONArray("tracks").length())
     }
-    check(prefs(c).edit().putString("session", JSONObject().put("id", id).put("track", track ?: JSONObject.NULL).toString()).commit())
+    check(prefs(c).edit().putString(slot, JSONObject().put("id", id).put("track", track ?: JSONObject.NULL).toString()).commit())
     return track
   }
   fun resolveSession(c: Context, track: JSONObject?): File? = track?.let { verified(c, it) }
@@ -117,19 +118,23 @@ object AlarmCycles {
     val tracks = cycle.getJSONArray("tracks")
     return runCatching { (0 until tracks.length()).all { verified(c, tracks.getJSONObject(it)) != null } }.getOrDefault(false)
   }
-  @Synchronized fun releaseSession(c: Context, occurrence: Long) {
-    val session = read(c, "session")
-    if (session?.optString("id")?.startsWith("$occurrence:") == true) {
-      check(prefs(c).edit().remove("session").commit())
-      cleanup(c)
+  @Synchronized fun releaseSession(c: Context, occurrence: Long, alarmId: String) {
+    val slots = if (alarmId == AlarmConfig.ID) listOf("session.$alarmId", "session") else listOf("session.$alarmId")
+    val edit = prefs(c).edit()
+    for (slot in slots) {
+      if (read(c, slot)?.optString("id")?.startsWith("$occurrence:") == true) edit.remove(slot)
     }
+    check(edit.commit())
+    cleanup(c)
   }
   @Synchronized fun cleanup(c: Context) {
     val keep = mutableSetOf<String>()
     for (key in listOf("gita", "shankh", "pranayama")) for (slot in listOf("active", "pending")) {
       read(c, "$key.$slot")?.getJSONArray("tracks")?.let { tracks -> for (i in 0 until tracks.length()) keep.add(tracks.getJSONObject(i).getString("file")) }
     }
-    read(c, "session")?.optJSONObject("track")?.optString("file")?.let { keep.add(it) }
+    for (slot in prefs(c).all.keys.filter { it == "session" || it.startsWith("session.") }) {
+      read(c, slot)?.optJSONObject("track")?.optString("file")?.let { keep.add(it) }
+    }
     root(c).listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
   }
 }

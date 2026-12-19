@@ -7,6 +7,7 @@ import {
   Flower2,
   Leaf,
   PauseCircle,
+  SkipForward,
   Timer,
   Wind,
 } from "lucide-react-native";
@@ -16,6 +17,7 @@ import {
   AppState,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -565,31 +567,46 @@ export default function Breathe() {
 
   const headerBtnSize = isSmall ? 36 : isTablet ? 46 : isCompact ? 38 : 42;
   const headerIconSize = isSmall ? 16 : isTablet ? 20 : 18;
+  const enableScroll = height < 720 || fontScale > 1.15 || (isSmall && height < 760);
 
   return (
-    <Screen scroll={height < 700 || fontScale > 1.15}>
-      <View style={[s.singleViewportContainer, (height < 700 || fontScale > 1.15) && { flex: undefined, gap: 20 }]}>
+    <Screen scroll={enableScroll}>
+      <View style={[s.singleViewportContainer, enableScroll && { flex: undefined, gap: 18 }]}>
         {/* ─── 1. Top Header Row with Addictive 5-Bead Sadhana Tracker ────────── */}
         <View style={s.topHeaderRow}>
           <TactileRoundButton
             onPress={exitToHome}
             accessibilityLabel={translate("Back to Home")}
             size={headerBtnSize}
+            style={{ flexShrink: 0 }}
           >
             <ChevronLeft size={headerIconSize} color={C.ink} />
           </TactileRoundButton>
 
           {!complete && (entry !== 'alarm' || (sessionId && canSkipAlarmBreathing)) && (
-            <Pressable accessibilityRole="button" onPress={offerSkip} style={s.skipLink}>
-              <TextR style={s.skipLinkText}>{translate("Skip breathing")}</TextR>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate("Skip breathing")}
+              hitSlop={8}
+              onPress={offerSkip}
+              style={({ pressed }) => [
+                s.skipLink,
+                isSmall && s.skipLinkSmall,
+                pressed && s.skipLinkPressed,
+              ]}
+            >
+              <TextR style={[s.skipLinkText, isSmall && { fontSize: 11, lineHeight: 15 }]} numberOfLines={2}>
+                {translate("Skip breathing")}
+              </TextR>
+              <SkipForward size={isSmall ? 11 : 12} color={C.muted} strokeWidth={2.2} style={s.noShrink} />
             </Pressable>
           )}
 
           {/* Round progress uses the same configuration as the practice timer. */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5 }]}>
-              <TextR style={[s.beadTrackerText, isSmall && { fontSize: 10 }]}>
-                 {translate("Round")} {currentRound}/{TOTAL_ROUNDS}
+          <View style={s.headerRightGroup}>
+            <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5, gap: 6 }]}>
+              <TextR style={[s.beadTrackerText, isSmall && { fontSize: 10.5, lineHeight: 15 }]}>
+                {translate("Round")} {currentRound}/{TOTAL_ROUNDS}
               </TextR>
               <View style={s.beadsRow}>
                 {Array.from({ length: TOTAL_ROUNDS }).map((_, i) => {
@@ -616,7 +633,21 @@ export default function Breathe() {
             )}
           </View>
         </View>
-        {checkpointError ? <Pressable accessibilityRole="button" onPress={() => { void persist().then(() => setCheckpointError('')).catch(() => setCheckpointError('Could not save ritual progress. Please retry.')); }}><TextR accessibilityRole="alert">{translateText(checkpointError)}</TextR></Pressable> : null}
+        {checkpointError ? (
+          <Pressable
+            accessibilityRole="button"
+            style={s.checkpointNotice}
+            onPress={() => {
+              void persist()
+                .then(() => setCheckpointError(''))
+                .catch(() => setCheckpointError('Could not save ritual progress. Please retry.'));
+            }}
+          >
+            <TextR accessibilityRole="alert" style={s.checkpointErrorText}>
+              {translateText(checkpointError)}
+            </TextR>
+          </Pressable>
+        ) : null}
 
 
         {/* ─── 2. Meditative Dais & Aru Breathing Sanctum ────────────────────── */}
@@ -698,13 +729,14 @@ export default function Breathe() {
                   <Animated.View
                     key={`prep-stage-${preparationSecondsLeft}`}
                     entering={FadeIn.duration(220)}
-                    style={s.countdownHeroStage}
+                    style={[s.countdownHeroStage, { maxWidth: Math.round(rInner * 1.75) }]}
                   >
                     <TextR
                       serif
+                      maxFontSizeMultiplier={1.3}
                       style={[
                         s.countdownBigNumber,
-                        isSmall && { fontSize: 58, lineHeight: 64 },
+                        isSmall && { fontSize: 56, lineHeight: 62 },
                         isTablet && { fontSize: 94, lineHeight: 102 },
                         isTall && { fontSize: 82, lineHeight: 90 },
                       ]}
@@ -714,11 +746,12 @@ export default function Breathe() {
                     <TextR
                       style={[
                         s.countdownBigSub,
-                        isSmall && { fontSize: 10.5 },
-                        isTall && { fontSize: 13 },
+                        isSmall && { fontSize: 10.5, lineHeight: 15 },
+                        isTall && { fontSize: 13, lineHeight: 18 },
                       ]}
                     >
-                       {translate("GET READY")} </TextR>
+                      {translate("GET READY")}
+                    </TextR>
                   </Animated.View>
                 ) : (
                   <Animated.View entering={FadeIn.duration(400)}>
@@ -754,8 +787,8 @@ export default function Breathe() {
             <TextR
               style={[
                 s.phaseText,
-                isSmall && { fontSize: 11.5 },
-                isTablet && { fontSize: 14.5 },
+                isSmall && { fontSize: 11.5, lineHeight: 17 },
+                isTablet && { fontSize: 14.5, lineHeight: 21 },
                 { color: preparing ? C.saffron : phase.accentColor },
               ]}
             >
@@ -799,8 +832,8 @@ export default function Breathe() {
             <TextR
               style={[
                 s.promptText,
-                isSmall && { fontSize: 11.5, lineHeight: 16 },
-                isTablet && { fontSize: 14.5, lineHeight: 20 },
+                isSmall && { fontSize: 11.5, lineHeight: 18 },
+                isTablet && { fontSize: 14.5, lineHeight: 22 },
               ]}
             >
               {preparing
@@ -831,8 +864,8 @@ export default function Breathe() {
                     <TextR
                       style={[
                         s.flowStepTitle,
-                        isSmall && { fontSize: 11.5 },
-                        isTablet && { fontSize: 15 },
+                        isSmall && { fontSize: 11.5, lineHeight: 16 },
+                        isTablet && { fontSize: 15, lineHeight: 21 },
                         isActive && s.flowStepTitleActive,
                       ]}
                     >
@@ -841,8 +874,8 @@ export default function Breathe() {
                     <TextR
                       style={[
                         s.flowStepSec,
-                        isSmall && { fontSize: 10 },
-                        isTablet && { fontSize: 12.5 },
+                        isSmall && { fontSize: 10, lineHeight: 15 },
+                        isTablet && { fontSize: 12.5, lineHeight: 18 },
                         isActive && s.flowStepSecActive,
                       ]}
                     >
@@ -851,7 +884,7 @@ export default function Breathe() {
                   </View>
 
                   {index < phases.length - 1 && (
-                    <View style={s.flowConnector}>
+                    <View style={[s.flowConnector, isSmall && { width: 5 }]}>
                       <View
                         style={[
                           s.flowConnectorLine,
@@ -868,15 +901,16 @@ export default function Breathe() {
           {/* Integrated Session Progress Bar */}
           <View style={[s.flowFooterRow, isSmall && { marginTop: 8, paddingTop: 6 }]}>
             <View style={s.flowFooterItem}>
-              <Timer size={isSmall ? 11 : 13} color="#9A3C08" />
-              <TextR style={[s.flowFooterText, isSmall && { fontSize: 10.5 }, isTablet && { fontSize: 13 }]}>
+              <Timer size={isSmall ? 11 : 13} color="#9A3C08" style={s.noShrink} />
+              <TextR style={[s.flowFooterText, isSmall && { fontSize: 10.5, lineHeight: 16 }, isTablet && { fontSize: 13, lineHeight: 18 }]}>
                 {formatMinSec(elapsedTotalSeconds)} / {formatMinSec(TOTAL_SESSION_SEC)}
               </TextR>
             </View>
             <View style={s.flowPatternBadge}>
-              <Flower2 size={isSmall ? 9 : 11} color="#C2410C" />
-              <TextR style={[s.flowPatternKicker, isSmall && { fontSize: 9 }, isTablet && { fontSize: 11.5 }]}>
-                 {translate("4 · 4 · 6 PRANAYAMA")} </TextR>
+              <Flower2 size={isSmall ? 9 : 11} color="#C2410C" style={s.noShrink} />
+              <TextR style={[s.flowPatternKicker, isSmall && { fontSize: 9.5, lineHeight: 15 }, isTablet && { fontSize: 11.5, lineHeight: 17 }]}>
+                {translate("4 · 4 · 6 PRANAYAMA")}
+              </TextR>
             </View>
           </View>
         </TourTarget>
@@ -888,15 +922,17 @@ export default function Breathe() {
           statusBarTranslucent
           onRequestClose={dismissSkip}
         >
-          <View style={s.modalBackdrop}>
-            <View style={[s.celebrationCard, s.skipCard]} accessibilityViewIsModal>
-              <TextR accessibilityRole="header" style={s.skipTitle}>{translate("Skip breathing?")}</TextR>
-              <TextR style={s.skipBody}>
-                {translate(entry === 'alarm' ? "You can continue to Gita. Skipping this step means you won’t earn the full ritual reward." : "Take a moment to breathe first, or continue to Gita.")}
-              </TextR>
-              {skipError && <TextR accessibilityRole="alert" style={s.skipBody}>{translate("Could not skip breathing. Please try again.")}</TextR>}
-              <OnboardingButton label={translate("Keep breathing")} onPress={dismissSkip} disabled={skipping} />
-              <OnboardingButton label={translate("Skip and go to Gita")} onPress={() => { void confirmSkip(); }} disabled={skipping} secondary />
+          <View style={[s.modalBackdrop, isSmall && s.modalBackdropCompact]}>
+            <View style={[s.celebrationCard, { maxHeight: Math.round(height * 0.85) }]} accessibilityViewIsModal>
+              <ScrollView contentContainerStyle={s.skipCard} showsVerticalScrollIndicator={false} bounces={false}>
+                <TextR accessibilityRole="header" style={s.skipTitle}>{translate("Skip breathing?")}</TextR>
+                <TextR style={s.skipBody}>
+                  {translate(entry === 'alarm' ? "You can continue to Gita. Skipping this step means you won’t earn the full ritual reward." : "Take a moment to breathe first, or continue to Gita.")}
+                </TextR>
+                {skipError && <TextR accessibilityRole="alert" style={s.skipErrorText}>{translate("Could not skip breathing. Please try again.")}</TextR>}
+                <OnboardingButton label={translate("Keep breathing")} onPress={dismissSkip} disabled={skipping} />
+                <OnboardingButton label={translate("Skip and go to Gita")} onPress={() => { void confirmSkip(); }} disabled={skipping} secondary />
+              </ScrollView>
             </View>
           </View>
         </Modal>
@@ -909,41 +945,45 @@ export default function Breathe() {
           statusBarTranslucent
           onRequestClose={exitToHome}
         >
-          <View style={s.modalBackdrop}>
+          <View style={[s.modalBackdrop, isSmall && s.modalBackdropCompact]}>
             <Animated.View
               entering={FadeIn.duration(350)}
               style={[
                 s.celebrationCard,
+                { maxHeight: Math.round(height * 0.88) },
                 isSmall && { borderRadius: 22 },
                 isTablet && { borderRadius: 32 },
               ]}
             >
-              <Animated.View style={[s.celebrationInner, animatedCelebrateStyle]}>
+              <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <Animated.View style={[s.celebrationInner, isSmall && s.celebrationInnerCompact, animatedCelebrateStyle]}>
                 <View style={[s.celebrationIconWrap, isSmall && { width: 54, height: 54, borderRadius: 27 }]}>
                   <CheckCircle2 size={isSmall ? 30 : 36} color={C.white} strokeWidth={2.5} />
                 </View>
-                <TextR style={[s.celebrationTitle, isSmall && { fontSize: 19 }, isTablet && { fontSize: 25 }]}>
-                   {translate("Prana Awakened")} </TextR>
-                <TextR style={[s.celebrationSub, isSmall && { fontSize: 12.5, marginBottom: 16 }, isTablet && { fontSize: 15.5 }]}>
-                  {TOTAL_ROUNDS}  {translate("rounds completed ·")} {formatMinSec(TOTAL_SESSION_SEC)}{" "}
-                   {translate("of mindful breathing")} </TextR>
+                <TextR style={[s.celebrationTitle, isSmall && { fontSize: 19, lineHeight: 26 }, isTablet && { fontSize: 25, lineHeight: 33 }]}>
+                  {translate("Prana Awakened")}
+                </TextR>
+                <TextR style={[s.celebrationSub, isSmall && { fontSize: 12.5, lineHeight: 19, marginBottom: 16 }, isTablet && { fontSize: 15.5, lineHeight: 23 }]}>
+                  {TOTAL_ROUNDS} {translate("rounds completed ·")} {formatMinSec(TOTAL_SESSION_SEC)}{" "}
+                  {translate("of mindful breathing")}
+                </TextR>
 
                 {/* Continue to Gita (primary action) */}
                 <Pressable
                   onPress={handleContinueToGita}
                   style={({ pressed }) => [
                     s.continueButton,
-                    isSmall && { height: 48 },
-                    isTablet && { height: 56 },
+                    isSmall && { minHeight: 48 },
+                    isTablet && { minHeight: 56 },
                     pressed && s.pressed,
                   ]}
                 >
-                  <TextR style={[s.continueText, isSmall && { fontSize: 14.5 }, isTablet && { fontSize: 17 }]}>
-                     {translate("Continue to Gita")} </TextR>
+                  <TextR style={[s.continueText, isSmall && { fontSize: 14.5, lineHeight: 20 }, isTablet && { fontSize: 17, lineHeight: 23 }]}>
+                    {translate("Continue to Gita")}
+                  </TextR>
                 </Pressable>
-
-
               </Animated.View>
+              </ScrollView>
             </Animated.View>
           </View>
         </Modal>
@@ -965,20 +1005,87 @@ const s = StyleSheet.create({
   },
 
   // ─── Header & Sadhana Bead Tracker ──────────────────────────────────────────
+  noShrink: {
+    flexShrink: 0,
+  },
   topHeaderRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    rowGap: 8,
+    columnGap: 8,
     marginBottom: 6,
   },
-  skipLink: { minHeight: 48, justifyContent: "center", flexShrink: 1, paddingHorizontal: 8 },
-  skipLinkText: { color: C.muted, fontSize: 12, textAlign: "center", textDecorationLine: "underline" },
+  headerRightGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 1,
+    maxWidth: "100%",
+  },
+  skipLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: "100%",
+    backgroundColor: "rgba(255, 248, 240, 0.88)",
+    borderWidth: 1.2,
+    borderColor: "rgba(222, 192, 180, 0.55)",
+    borderTopColor: "#FFFFFF",
+    borderBottomWidth: 2,
+    borderBottomColor: "rgba(216, 144, 64, 0.25)",
+    shadowColor: C.shadow3D,
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  skipLinkSmall: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    gap: 4,
+  },
+  skipLinkPressed: {
+    opacity: 0.82,
+    transform: [{ scale: 0.96 }],
+  },
+  skipLinkText: {
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "600",
+    textAlign: "center",
+    flexShrink: 1,
+  },
+  checkpointNotice: {
+    marginVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "#FBE3DF",
+  },
+  checkpointErrorText: {
+    color: "#9C2F20",
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: "600",
+    textAlign: "center",
+  },
   skipCard: { padding: 20, gap: 14 },
-  skipTitle: { color: C.ink, fontSize: 21, fontWeight: "700" },
-  skipBody: { color: C.muted, fontSize: 14 },
+  skipTitle: { color: C.ink, fontSize: 21, lineHeight: 28, fontWeight: "700" },
+  skipBody: { color: C.muted, fontSize: 14, lineHeight: 21 },
+  skipErrorText: { color: "#9C2F20", fontSize: 13, lineHeight: 19, fontWeight: "600" },
   beadTrackerPill: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 1,
+    minWidth: 0,
     gap: 9,
     paddingHorizontal: 14,
     paddingVertical: 7,
@@ -998,13 +1105,16 @@ const s = StyleSheet.create({
   beadTrackerText: {
     color: "#9A3C08",
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     letterSpacing: 0.8,
+    flexShrink: 1,
   },
   beadsRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
+    flexShrink: 0,
   },
   beadDot: {
     width: 9,
@@ -1152,6 +1262,7 @@ const s = StyleSheet.create({
   },
   countdownBigSub: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     letterSpacing: 2,
     color: "#9A3C08",
@@ -1160,8 +1271,10 @@ const s = StyleSheet.create({
   },
   phaseBadge: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
+    maxWidth: "100%",
     gap: 7,
     paddingHorizontal: 20,
     paddingVertical: 7,
@@ -1184,11 +1297,15 @@ const s = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
+    flexShrink: 0,
   },
   phaseText: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "900",
     letterSpacing: 1.4,
+    flexShrink: 1,
+    textAlign: "center",
   },
   phaseBadgeSep: {
     fontSize: 15,
@@ -1208,9 +1325,10 @@ const s = StyleSheet.create({
   },
   prompt: {
     marginHorizontal: 8,
+    maxWidth: "100%",
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: 999,
+    borderRadius: 22,
     backgroundColor: "rgba(254, 244, 234, 0.85)",
     borderWidth: 1,
     borderColor: "rgba(229, 107, 39, 0.18)",
@@ -1223,7 +1341,7 @@ const s = StyleSheet.create({
   },
   promptText: {
     fontSize: 13.5,
-    lineHeight: 19,
+    lineHeight: 21,
     color: "#5C3826",
     textAlign: "center",
     fontWeight: "600",
@@ -1253,10 +1371,11 @@ const s = StyleSheet.create({
   },
   flowStepItem: {
     flex: 1,
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 9,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: 15,
   },
   flowStepItemActive: {
@@ -1278,9 +1397,11 @@ const s = StyleSheet.create({
   },
   flowStepTitle: {
     fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: "800",
     color: "#7D5036",
     marginTop: 2,
+    textAlign: "center",
   },
   flowStepTitleActive: {
     color: C.white,
@@ -1288,6 +1409,7 @@ const s = StyleSheet.create({
   },
   flowStepSec: {
     fontSize: 11.5,
+    lineHeight: 16,
     color: C.muted,
     marginTop: 1,
     fontWeight: "600",
@@ -1312,8 +1434,11 @@ const s = StyleSheet.create({
   },
   flowFooterRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    rowGap: 6,
+    columnGap: 10,
     marginTop: 10,
     paddingTop: 9,
     borderTopWidth: 1,
@@ -1324,9 +1449,11 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    flexShrink: 0,
   },
   flowFooterText: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     color: "#7D4A26",
   },
@@ -1334,12 +1461,16 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
+    flexShrink: 1,
+    minWidth: 0,
   },
   flowPatternKicker: {
     fontSize: 10.5,
+    lineHeight: 16,
     fontWeight: "800",
     color: "#C2410C",
     letterSpacing: 1.1,
+    flexShrink: 1,
   },
 
   // ─── Modal Celebration Dialog ───────────────────────────────────────────────
@@ -1349,6 +1480,9 @@ const s = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 28,
+  },
+  modalBackdropCompact: {
+    paddingHorizontal: 18,
   },
   celebrationCard: {
     maxWidth: 440,
@@ -1372,6 +1506,10 @@ const s = StyleSheet.create({
     paddingVertical: 28,
     paddingHorizontal: 24,
   },
+  celebrationInnerCompact: {
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+  },
   celebrationIconWrap: {
     width: 64,
     height: 64,
@@ -1393,21 +1531,24 @@ const s = StyleSheet.create({
   },
   celebrationTitle: {
     fontSize: 22,
-    lineHeight: 28,
+    lineHeight: 30,
     fontWeight: "800",
     color: C.ink,
     marginBottom: 6,
+    textAlign: "center",
   },
   celebrationSub: {
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 21,
     color: C.inkSoft,
     textAlign: "center",
     marginBottom: 22,
   },
   continueButton: {
     width: "100%",
-    height: 52,
+    minHeight: 52,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     borderRadius: 999,
     backgroundColor: C.saffron,
     borderWidth: 1.5,
@@ -1428,8 +1569,11 @@ const s = StyleSheet.create({
   },
   continueText: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: "800",
     color: C.white,
+    flexShrink: 1,
+    textAlign: "center",
   },
 
   pressed: {

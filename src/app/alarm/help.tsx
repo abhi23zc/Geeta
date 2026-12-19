@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { AppState, BackHandler, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from 'expo-router/react-navigation';
 import { ArrowLeft } from 'lucide-react-native';
 import { Screen, TextR } from '@/components/ritual-ui';
@@ -12,6 +12,8 @@ import { replaceAppRoute } from '@/navigation/route-actions';
 
 export default function AlarmHelpScreen() {
   const { t, formatNumber } = useLanguage();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 360;
   const navigation = useNavigation();
   const focused = useIsFocused();
   const alarm = useAlarmPresentation();
@@ -43,15 +45,15 @@ export default function AlarmHelpScreen() {
     fullScreenBackground
     scrollRef={scrollRef}
     contentContainerStyle={{ paddingBottom: 0 }}
-    contentStyle={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 }}
+    contentStyle={{ paddingHorizontal: isCompact ? 16 : 24, paddingTop: 16, paddingBottom: 32, maxWidth: 620, width: '100%', alignSelf: 'center' }}
   >
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Go back')} onPress={back} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: isCompact ? 12 : 16, marginBottom: 24 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Go back')} onPress={back} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <ArrowLeft size={24} color={C.ink} />
       </Pressable>
-      <View style={{ flex: 1, gap: 4 }}>
-        <TextR accessibilityRole="header" style={{ fontSize: 22, fontWeight: '800' }}>{t('Alarm help')}</TextR>
-        <TextR accessibilityLiveRegion="polite" style={{ color: C.muted }}>{t('Step {current} of {total}', { current: formatNumber(progress.position), total: formatNumber(progress.total) })}</TextR>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <TextR accessibilityRole="header" style={{ fontSize: isCompact ? 20 : 22, lineHeight: isCompact ? 27 : 30, fontWeight: '800' }}>{t('Alarm help')}</TextR>
+        <TextR accessibilityLiveRegion="polite" style={{ color: C.muted, lineHeight: 20 }}>{t('Step {current} of {total}', { current: formatNumber(progress.position), total: formatNumber(progress.total) })}</TextR>
       </View>
     </View>
     <OnboardingPermissions onProgress={onProgress} registerBack={registerBack} onFinish={finish} />

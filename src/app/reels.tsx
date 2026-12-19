@@ -33,7 +33,7 @@ import {
   RotateCw,
   Share2,
   SlidersHorizontal,
-  Sparkles,
+  BookOpen,
   X,
 } from "lucide-react-native";
 import {
@@ -51,8 +51,10 @@ import {
   Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, {
@@ -78,7 +80,9 @@ import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tou
 export default function ReelsScreen() {
   const router = useRouter(),
     insets = useSafeAreaInsets(),
+    { height: windowHeight, fontScale } = useWindowDimensions(),
     { text: t, language } = useLanguage();
+  const compactRail = windowHeight < 680 || fontScale >= 1.2;
 
   const { catalog, saved, ready, loading, error, checkpointError } =
     useSyncExternalStore(
@@ -337,7 +341,6 @@ export default function ReelsScreen() {
             )}
           </TextR>
           {checkpointError && <TextR style={s.errorNotice}>{t(checkpointError)}</TextR>}
-          {checkpointError && <TextR style={s.errorNotice}>{t(checkpointError)}</TextR>}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Retry")}
@@ -555,7 +558,7 @@ export default function ReelsScreen() {
             </Pressable>
 
             {/* Category Selector Pill */}
-            <TourTarget id="reels.category" style={{ maxWidth: "56%", flexShrink: 1 }}>
+            <TourTarget id="reels.category" style={{ maxWidth: "58%", flexShrink: 1 }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Select Category")}
@@ -565,13 +568,13 @@ export default function ReelsScreen() {
                   ).catch(() => undefined);
                   setShowCategories(true);
                 }}
-                style={[s.categoryPill, { maxWidth: "100%" }]}
+                style={s.categoryPill}
               >
-                <SlidersHorizontal size={13} color="#ffb36d" />
+                <SlidersHorizontal size={13} color="#ffb36d" style={{ flexShrink: 0 }} />
                 <TextR numberOfLines={1} style={s.categoryPillText}>
                   {activeCategoryTitle}
                 </TextR>
-                <ChevronDown size={13} color="#ffb36d" />
+                <ChevronDown size={13} color="#ffb36d" style={{ flexShrink: 0 }} />
               </Pressable>
             </TourTarget>
 
@@ -588,7 +591,11 @@ export default function ReelsScreen() {
           {/* Right-Hand Floating Action Rail (Reference Style) */}
           <TourTarget
             id="reels.actions"
-            style={[s.floatingRightRail, { bottom: bottomInset }]}
+            style={[
+              s.floatingRightRail,
+              { bottom: bottomInset },
+              compactRail && s.floatingRightRailCompact,
+            ]}
             pointerEvents="box-none"
           >
             {/* Category Button */}
@@ -603,10 +610,10 @@ export default function ReelsScreen() {
               }}
               style={s.sideAction}
             >
-              <View style={s.sideIconCircle}>
-                <SlidersHorizontal size={20} color="#ffb36d" />
+              <View style={[s.sideIconCircle, compactRail && s.sideIconCircleCompact]}>
+                <SlidersHorizontal size={compactRail ? 18 : 20} color="#ffb36d" />
               </View>
-              <TextR style={s.sideActionLabel}>{t("Category")}</TextR>
+              <TextR style={s.sideActionLabel} numberOfLines={2}>{t("Category")}</TextR>
             </Pressable>
 
             {/* Save / Bookmark Button */}
@@ -624,16 +631,21 @@ export default function ReelsScreen() {
               style={s.sideAction}
             >
               <View
-                style={[s.sideIconCircle, isSaved && s.sideIconCircleActive]}
+                style={[
+                  s.sideIconCircle,
+                  compactRail && s.sideIconCircleCompact,
+                  isSaved && s.sideIconCircleActive,
+                ]}
               >
                 <Bookmark
-                  size={21}
+                  size={compactRail ? 19 : 21}
                   color={isSaved ? "#ffb36d" : "#fff"}
                   fill={isSaved ? "#ffb36d" : "transparent"}
                 />
               </View>
               <TextR
                 style={[s.sideActionLabel, isSaved && { color: "#ffb36d" }]}
+                numberOfLines={2}
               >
                 {t(isSaved ? "Saved" : "Save")}
               </TextR>
@@ -656,10 +668,10 @@ export default function ReelsScreen() {
               }); }}
               style={s.sideAction}
             >
-              <View style={s.sideIconCircle}>
-                {sharing.busy ? <ActivityIndicator color="#fff" /> : <Share2 size={20} color="#fff" />}
+              <View style={[s.sideIconCircle, compactRail && s.sideIconCircleCompact]}>
+                {sharing.busy ? <ActivityIndicator color="#fff" /> : <Share2 size={compactRail ? 18 : 20} color="#fff" />}
               </View>
-              <TextR style={s.sideActionLabel}>{t("Share")}</TextR>
+              <TextR style={s.sideActionLabel} numberOfLines={2}>{t("Share")}</TextR>
             </Pressable>
 
             {/* Play / Replay / Retry Button */}
@@ -691,16 +703,17 @@ export default function ReelsScreen() {
                 <View
                   style={[
                     s.sideIconCircle,
+                    compactRail && s.sideIconCircleCompact,
                     { backgroundColor: "rgba(255, 179, 109, 0.32)" },
                   ]}
                 >
                   {status === "error" ? (
-                    <RotateCw size={20} color="#ffb36d" />
+                    <RotateCw size={compactRail ? 18 : 20} color="#ffb36d" />
                   ) : (
-                    <Play size={20} color="#ffb36d" fill="#ffb36d" />
+                    <Play size={compactRail ? 18 : 20} color="#ffb36d" fill="#ffb36d" />
                   )}
                 </View>
-                <TextR style={[s.sideActionLabel, { color: "#ffb36d" }]}>
+                <TextR style={[s.sideActionLabel, { color: "#ffb36d" }]} numberOfLines={2}>
                   {t(
                     status === "ended"
                       ? "Replay"
@@ -719,9 +732,9 @@ export default function ReelsScreen() {
                 accessibilityLabel={t("Previous")}
                 disabled={index === 0}
                 onPress={() => select(index - 1)}
-                style={[s.chevronBtn, index === 0 && { opacity: 0.28 }]}
+                style={[s.chevronBtn, compactRail && s.chevronBtnCompact, index === 0 && { opacity: 0.28 }]}
               >
-                <ChevronUp size={20} color="#fff" />
+                <ChevronUp size={compactRail ? 18 : 20} color="#fff" />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -730,10 +743,11 @@ export default function ReelsScreen() {
                 onPress={() => select(index + 1)}
                 style={[
                   s.chevronBtn,
+                  compactRail && s.chevronBtnCompact,
                   !hasNext && { opacity: 0.28 },
                 ]}
               >
-                <ChevronDown size={20} color="#fff" />
+                <ChevronDown size={compactRail ? 18 : 20} color="#fff" />
               </Pressable>
             </TourTarget>
           </TourTarget>
@@ -752,7 +766,7 @@ export default function ReelsScreen() {
             {/* Geeta Reflection / Summary */}
             {!!current.summary && (
               <View style={s.reflectionBox}>
-                <Sparkles
+                <BookOpen
                   size={12}
                   color="#ffb36d"
                   style={{ marginTop: 2, marginRight: 5 }}
@@ -804,7 +818,11 @@ export default function ReelsScreen() {
                   </Pressable>
                 </View>
 
-                <View style={s.categoriesGrid}>
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  bounces={false}
+                  contentContainerStyle={s.categoriesGrid}
+                >
                   {[
                     { id: "all", title: t("All") },
                     { id: "saved", title: t("Saved") },
@@ -861,7 +879,7 @@ export default function ReelsScreen() {
                       </Pressable>
                     );
                   })}
-                </View>
+                </ScrollView>
               </Pressable>
             </Pressable>
           </Modal>
@@ -907,6 +925,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     zIndex: 10,
   },
   topIconButton: {
@@ -918,6 +937,7 @@ const s = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.12)",
     justifyContent: "center",
     alignItems: "center",
+    flexShrink: 0,
   },
   categoryPill: {
     flexDirection: "row",
@@ -929,12 +949,14 @@ const s = StyleSheet.create({
     backgroundColor: "rgba(22, 22, 26, 0.72)",
     borderWidth: 1,
     borderColor: "rgba(255, 179, 109, 0.28)",
-    maxWidth: "52%",
+    maxWidth: "100%",
   },
   categoryPillText: {
     color: "#fff4ea",
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: "600",
+    flexShrink: 1,
   },
   floatingRightRail: {
     position: "absolute",
@@ -943,9 +965,13 @@ const s = StyleSheet.create({
     gap: 16,
     zIndex: 10,
   },
+  floatingRightRailCompact: {
+    gap: 10,
+  },
   sideAction: {
     alignItems: "center",
     gap: 4,
+    maxWidth: 68,
   },
   sideIconCircle: {
     width: 44,
@@ -957,6 +983,11 @@ const s = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  sideIconCircleCompact: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
   sideIconCircleActive: {
     backgroundColor: "rgba(255, 179, 109, 0.28)",
     borderColor: "#ffb36d",
@@ -964,7 +995,9 @@ const s = StyleSheet.create({
   sideActionLabel: {
     color: "#e8d8cc",
     fontSize: 10,
+    lineHeight: 14,
     fontWeight: "500",
+    textAlign: "center",
     textShadowColor: "rgba(0,0,0,0.85)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
@@ -982,10 +1015,15 @@ const s = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  chevronBtnCompact: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
   floatingBottomContent: {
     position: "absolute",
     left: 16,
-    right: 76,
+    right: 84,
     gap: 7,
     zIndex: 10,
   },
@@ -1020,12 +1058,13 @@ const s = StyleSheet.create({
   reflectionText: {
     color: "#f0d5be",
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 18,
     flex: 1,
   },
   errorNotice: {
     color: "#ff9d73",
     fontSize: 12,
+    lineHeight: 17,
     backgroundColor: "rgba(35, 18, 14, 0.8)",
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -1042,13 +1081,17 @@ const s = StyleSheet.create({
   heading: {
     color: "#fff4e9",
     fontSize: 20,
+    lineHeight: 28,
     fontWeight: "700",
     textAlign: "center",
+    maxWidth: 420,
   },
   dim: {
     color: "#bfae9f",
     fontSize: 13,
+    lineHeight: 20,
     textAlign: "center",
+    maxWidth: 420,
   },
   emptyRetryBtn: {
     flexDirection: "row",
@@ -1063,6 +1106,7 @@ const s = StyleSheet.create({
   emptyRetryText: {
     color: "#16110e",
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "700",
   },
   modalOverlay: {
@@ -1071,6 +1115,10 @@ const s = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalSheet: {
+    width: "100%",
+    maxWidth: 540,
+    alignSelf: "center",
+    maxHeight: "82%",
     backgroundColor: "#19191d",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -1083,17 +1131,22 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
     marginBottom: 16,
   },
   modalTitle: {
+    flex: 1,
+    minWidth: 0,
     color: "#fff",
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: "700",
   },
   modalCloseBtn: {
     padding: 6,
     borderRadius: 16,
     backgroundColor: "rgba(255,255,255,0.08)",
+    flexShrink: 0,
   },
   categoriesGrid: {
     gap: 9,
@@ -1102,6 +1155,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderRadius: 16,
@@ -1111,8 +1165,11 @@ const s = StyleSheet.create({
     backgroundColor: "#ffb36d",
   },
   categoryCardTitle: {
+    flex: 1,
+    minWidth: 0,
     color: "#e2d6cd",
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "600",
   },
   categoryCardTitleActive: {
@@ -1123,6 +1180,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    flexShrink: 0,
   },
   categoryCardCount: {
     color: "#9e9188",

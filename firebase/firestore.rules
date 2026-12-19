@@ -29,8 +29,9 @@ service cloud.firestore {
       }
       allow get: if owner() || admin();
       allow list: if admin();
-      allow create, update: if owner() && validProgress();
+      allow create, update: if owner() && validProgress() &&
+        !exists(/databases/$(database)/documents/deletedProgressAccounts/$(uid));
     }
-    match /{document=**} { allow read: if admin(); allow write: if false; }
+    match /{root}/{document=**} { allow read: if admin() && root != 'quizAccounts'; allow write: if false; }
   }
 }

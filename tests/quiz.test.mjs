@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { compileBank, TOPICS, validateBank } from '../src/features/quiz/bank.ts';
-import { emptyProgress, startSession, submitAnswer, continueSession, revisionPool, reconcileBank, dateKey, restartActiveSession } from '../src/features/quiz/engine.ts';
+import { emptyProgress, startSession, submitAnswer, expireQuestion, continueSession, revisionPool, reconcileBank, dateKey, restartActiveSession } from '../src/features/quiz/engine.ts';
 import { withQuizReward } from '../src/features/progress/quiz-receipts.ts';
 import { createQuizStorage, parseProgress } from '../src/features/quiz/storage.ts';
 
@@ -233,4 +233,14 @@ test('failed reset persistence leaves the stored round available for retry', asy
   assert.equal(stored, original);
   fail = false; await storage.commit(restarted);
   assert.deepEqual(parseProgress(stored).active, restarted.active);
+});
+test('expiring a question moves to feedback without scoring and remains serializable', () => {
+  const p = begin();
+  const q = p.active.questions[0];
+  const expired = expireQuestion(p, '2026-10-04');
+  assert.equal(expired.active.phase, 'feedback');
+  assert.equal(expired.active.answers[q.id], '__timeout__');
+  assert.equal(expired.questions[q.id].seen, 1);
+  assert.equal(expired.questions[q.id].wrong, 1);
+  assert.equal(parseProgress(JSON.stringify(expired)).active.phase, 'feedback');
 });

@@ -14,13 +14,17 @@ object RitualRewards {
     val p = prefs(context)
     val session = AlarmPresentation.state(context)["sessionId"] as? String ?: return false
     // Existing upgraded sessions retain their original proof; new deliveries must match exactly.
-    return AlarmPolicy.matchesRewardSession(session, p.getLong("scheduledAt", -1L), p.getBoolean("test", true))
+    val alarmId = p.getString("alarmId", AlarmConfig.ID) ?: AlarmConfig.ID
+    val at = p.getLong("scheduledAt", -1L)
+    val test = p.getBoolean("test", true)
+    return if (alarmId == AlarmConfig.ID) AlarmPolicy.matchesRewardSession(session, at, test)
+      else session == AlarmPresentation.occurrenceId(alarmId, at, test)
   }
-  @Synchronized fun begin(context: Context, scheduledAt: Long, test: Boolean) {
+  @Synchronized fun begin(context: Context, scheduledAt: Long, test: Boolean, alarmId: String = AlarmConfig.ID) {
     val p = prefs(context)
-    if (p.getLong("scheduledAt", -1L) == scheduledAt && p.getBoolean("test", false) == test) return
+    if (p.getLong("scheduledAt", -1L) == scheduledAt && p.getBoolean("test", false) == test && p.getString("alarmId", AlarmConfig.ID) == alarmId) return
     check(p.edit().putString("id", UUID.randomUUID().toString()).putLong("scheduledAt", scheduledAt)
-      .putBoolean("test", test).putString("startedAt", Instant.now().toString())
+      .putString("alarmId", alarmId).putBoolean("test", test).putString("startedAt", Instant.now().toString())
       .remove("wakeAt").remove("breathingAt").remove("completedAt").commit()) { "Could not save ritual receipt" }
   }
   @Synchronized fun awaken(context: Context) {

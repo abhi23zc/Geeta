@@ -2,7 +2,7 @@
 export const DESTINATIONS = { home: '/', today: '/today', gita: '/gita', quiz: '/quiz', progress: '/progress', saved: '/saved', downloads: '/downloads' } as const;
 export type Destination = keyof typeof DESTINATIONS;
 export type NotificationLanguage = 'en' | 'hi' | 'hinglish';
-export const OWNER_CHANNEL = 'owner-announcements-v1';
+export const OWNER_CHANNEL = 'owner-announcements-v3';
 export const OWNER_SILENT_CHANNEL = 'owner-announcements-silent-v1';
 export type Engagement = { practiceDate: string | null; quizDate: string | null; streak: number; hasSaved: boolean };
 export type Registration = { tokenProvider: 'fcm'; token: string | null; enabled: boolean; permission: boolean; language: NotificationLanguage; timezone: string; appVersion: string; engagement: Engagement | null };

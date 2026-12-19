@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="horoscope_widget_title">Daily Rashifal</string>
+    <string name="horoscope_widget_description">Read your saved sign’s daily horoscope on your home screen.</string>
+    <string name="horoscope_widget_choose">Choose your sign ↗</string>
+    <string name="horoscope_widget_load">Open to load forecast ↗</string>
+    <string name="horoscope_widget_read">Read full forecast ↗</string>
+    <string name="horoscope_widget_last">Last available reading</string>
+    <string name="horoscope_widget_english">In English</string>
+    <string name="horoscope_widget_preview_title">Mesh · Daily Rashifal</string>
+    <string name="horoscope_widget_preview_date">13 Dec</string>
+    <string name="horoscope_widget_preview_excerpt">Stay calm and focused today. Patience brings clarity in your work and peaceful moments at home.</string>
+    <string name="horoscope_widget_sun" translatable="false">☀︎</string>
+</resources>

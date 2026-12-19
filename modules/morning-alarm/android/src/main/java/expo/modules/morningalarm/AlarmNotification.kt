@@ -27,12 +27,14 @@ internal object AlarmNotification {
   }
 
   fun build(context: Context, occurrenceAt: Long, initialDelivery: Boolean, minimal: Boolean = false): Notification {
+    val sessionId = AlarmPresentation.state(context)["sessionId"] as? String
     val open = PendingIntent.getActivity(context, 6201, AlarmActivity.intent(context)
       .putExtra(AlarmScheduler.EXTRA_SCHEDULED_AT, occurrenceAt)
       .putExtra(AlarmPresentation.EXTRA_SESSION_ID, AlarmPresentation.state(context)["sessionId"] as? String),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val stop = PendingIntent.getBroadcast(context, 6202, Intent(context, AlarmStopReceiver::class.java)
-      .setData(Uri.parse("geeta://alarm-stop/$occurrenceAt"))
+      .setData(Uri.parse("geeta://alarm-stop").buildUpon().appendPath(sessionId ?: occurrenceAt.toString()).build())
+      .putExtra(AlarmPresentation.EXTRA_SESSION_ID, sessionId)
       .putExtra(AlarmScheduler.EXTRA_SCHEDULED_AT, occurrenceAt),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(context, AlarmService.CHANNEL_ID)

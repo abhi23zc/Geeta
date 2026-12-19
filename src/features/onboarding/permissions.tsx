@@ -98,8 +98,8 @@ export function OnboardingPermissions({ onProgress, registerBack, onFinish }: {
     {!isNativeAlarmAvailable ? <TextR>{t('Alarm setup is available in the Android app. You can continue with reading and quizzes here.')}</TextR> : <>
       {!status || !reviews ? <>{!controller.error && <><ActivityIndicator /><TextR accessibilityLiveRegion="polite">{t('Checking access…')}</TextR></>}</> : <>
         {page && <View key={id} style={{ gap: 14 }}>
-          <TextR serif accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontSize: 24, fontWeight: '800' }}>{text(page.label)}</TextR>
-          <TextR accessibilityLiveRegion="polite" style={{ color: ready ? C.greenDark : C.muted }}>{text(page.required ? ready ? 'Ready' : 'Needed for alarms' : 'Optional')}</TextR>
+          <TextR serif accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontSize: 24, lineHeight: 32, fontWeight: '800' }}>{text(page.label)}</TextR>
+          <TextR accessibilityLiveRegion="polite" style={{ color: ready ? C.greenDark : C.muted, lineHeight: 20 }}>{text(page.required ? ready ? 'Ready' : 'Needed for alarms' : 'Optional')}</TextR>
           <PermissionGuide key={`${status.manufacturer}:${id}`} manufacturer={alarmGuideManufacturer(status)} setting={id} instruction={page.guidance} />
           {!ready && (!hasReviewed || id === 'notifications') && (
             <OnboardingButton

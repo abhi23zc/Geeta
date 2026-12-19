@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { track } from '@/analytics/events';
-import { startSession } from './engine';
+import { quizAvailability, startSession } from './engine';
 import { useQuiz } from './provider';
 import type { StartOptions } from './types';
-import { Button, useCopy } from './ui';
+import { Button, Copy, useCopy } from './ui';
 import { confirmAction } from './actions';
 
 export function StartButton({ label, options }: { label: string; options: StartOptions }) {
@@ -29,9 +29,15 @@ export function StartButton({ label, options }: { label: string; options: StartO
       router.push('/quiz/play');
     }
   };
-  return <Button primary label={label} disabled={busy} onPress={() => {
+  const unavailable = bank && progress ? quizAvailability(bank, progress, options) : null;
+  return <><Button primary label={label} disabled={busy || !bank || !progress || !!unavailable} onPress={() => {
     if (progress?.active && progress.active.phase !== 'results') {
       confirmAction(t('Unfinished quiz', 'अधूरी क्विज़'), t('Discard the unfinished round and start this one? To resume, use Continue on the quiz home.', 'अधूरी क्विज़ छोड़कर यह शुरू करें? जारी रखने के लिए क्विज़ होम पर जारी रखें चुनें।'), t('Discard & start', 'छोड़ें और शुरू करें'), () => { void start(); });
     } else void start();
-  }} />;
+  }} />
+  {unavailable && <Copy small>{unavailable === 'empty'
+    ? t('No questions match this selection.', 'इस चयन के लिए कोई प्रश्न नहीं है।')
+    : t('Not enough questions for this selection. Try a different topic, difficulty or round length.',
+      'इस चयन के लिए पर्याप्त प्रश्न नहीं हैं। दूसरा विषय, स्तर या दौर की लंबाई चुनें।')}</Copy>}</>;
+
 }

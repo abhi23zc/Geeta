@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { Award, Check, ChevronRight, Flame, Leaf, RotateCcw, Sprout, Trophy } from 'lucide-react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -41,6 +41,8 @@ function stageBadgeKey(streak: number) {
 export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = false, count = 0, compact = false, reducedMotion = false, simulateFailure = false, homeStats }: GrowthCardProps) {
   const streak = growthStage(rawLevel);
   const { t, formatNumber } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
+  const useTwoColStats = width < 340 || fontScale >= 1.25;
   const [replay, setReplay] = useState(0);
   const [playing, setPlaying] = useState(false);
   const stop = useCallback(() => setPlaying(false), [setPlaying]);
@@ -91,21 +93,23 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
       <View style={s.compactRoot}>
         {/* Sacred Tree Sanctuary Viewport */}
         <View style={s.compactViewport}>
-          {/* Floating Level Tag */}
-          <View style={s.floatingTag}>
-            <Leaf size={12} color={C.saffron} />
-            <TextR style={s.floatingTagText}>
-              {t('Tree {count}', { count: formatNumber(cycle) })} · {t('Level {count} of 30', { count: formatNumber(streak) })}
-            </TextR>
-          </View>
-
-          {/* Floating Completed Badge */}
-          {completed && (
-            <View style={s.floatingDoneBadge}>
-              <Check size={11} color="#92400E" strokeWidth={2.8} />
-              <TextR style={s.floatingDoneText}>{t('Today’s growth is complete')}</TextR>
+          <View style={s.floatingTopRow} pointerEvents="none">
+            {/* Floating Level Tag */}
+            <View style={s.floatingTag}>
+              <Leaf size={12} color={C.saffron} />
+              <TextR style={s.floatingTagText}>
+                {t('Tree {count}', { count: formatNumber(cycle) })} · {t('Level {count} of 30', { count: formatNumber(streak) })}
+              </TextR>
             </View>
-          )}
+
+            {/* Floating Completed Badge */}
+            {completed && (
+              <View style={s.floatingDoneBadge}>
+                <Check size={11} color="#92400E" strokeWidth={2.8} />
+                <TextR style={s.floatingDoneText}>{t('Today’s growth is complete')}</TextR>
+              </View>
+            )}
+          </View>
 
           {recovery && isPlaying ? (
             <TreeRecovery {...recovery} onEnd={stop} />
@@ -171,8 +175,8 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
     );
   }
 
-  return (
-    <View style={s.card}>
+  const cardBody = (
+    <>
       {/* Soft top sunlit ambience confined to the header so TreeScene edge blending stays exact */}
       <View style={s.headerAmbience} pointerEvents="none">
         <Svg width="100%" height="100%">
@@ -208,19 +212,21 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
       </View>
 
       <View style={s.viewportWrapper}>
-        <View style={s.floatingTag}>
-          <Leaf size={11} color={C.saffron} />
-          <TextR style={s.floatingTagText}>
-            {t('Tree {count}', { count: formatNumber(cycle) })} · {stageLabel}
-          </TextR>
-        </View>
-
-        {completed && (
-          <View style={s.floatingDoneBadge}>
-            <Check size={11} color="#92400E" strokeWidth={2.8} />
-            <TextR style={s.floatingDoneText}>{t('Completed')}</TextR>
+        <View style={s.floatingTopRow} pointerEvents="none">
+          <View style={s.floatingTag}>
+            <Leaf size={11} color={C.saffron} />
+            <TextR style={s.floatingTagText}>
+              {t('Tree {count}', { count: formatNumber(cycle) })} · {stageLabel}
+            </TextR>
           </View>
-        )}
+
+          {completed && (
+            <View style={s.floatingDoneBadge}>
+              <Check size={11} color="#92400E" strokeWidth={2.8} />
+              <TextR style={s.floatingDoneText}>{t('Completed')}</TextR>
+            </View>
+          )}
+        </View>
 
         {recovery && isPlaying ? (
           <TreeRecovery {...recovery} onEnd={stop} />
@@ -265,30 +271,30 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
 
       {homeStats && (
         <View style={s.homeStatsSection}>
-          <View style={s.homeStatsRow}>
-            <View style={s.homeStatItem}>
+          <View style={[s.homeStatsRow, useTwoColStats && s.homeStatsRowTwoCol]}>
+            <View style={[s.homeStatItem, useTwoColStats && s.homeStatItemTwoCol]}>
               <SacredLotusCoin size={24} />
               <TextR style={s.homeStatValue}>{formatNumber(homeStats.balance)}</TextR>
               <TextR style={s.homeStatLabel}>{t('Points')}</TextR>
             </View>
-            <View style={s.homeStatDivider} />
-            <View style={s.homeStatItem}>
+            {!useTwoColStats && <View style={s.homeStatDivider} />}
+            <View style={[s.homeStatItem, useTwoColStats && s.homeStatItemTwoCol]}>
               <View style={[s.homeStatIconCircle, { backgroundColor: '#FFEAD9' }]}>
                 <Flame size={13} color={C.saffron} fill={homeStats.currentStreak > 0 ? C.saffron : 'none'} />
               </View>
               <TextR style={s.homeStatValue}>{formatNumber(homeStats.currentStreak)}d</TextR>
               <TextR style={s.homeStatLabel}>{t('Current streak')}</TextR>
             </View>
-            <View style={s.homeStatDivider} />
-            <View style={s.homeStatItem}>
+            {!useTwoColStats && <View style={s.homeStatDivider} />}
+            <View style={[s.homeStatItem, useTwoColStats && s.homeStatItemTwoCol]}>
               <View style={[s.homeStatIconCircle, { backgroundColor: '#FEF3C7' }]}>
                 <Trophy size={13} color="#B45309" />
               </View>
               <TextR style={s.homeStatValue}>{formatNumber(homeStats.bestStreak)}d</TextR>
               <TextR style={s.homeStatLabel}>{t('Best streak')}</TextR>
             </View>
-            <View style={s.homeStatDivider} />
-            <View style={s.homeStatItem}>
+            {!useTwoColStats && <View style={s.homeStatDivider} />}
+            <View style={[s.homeStatItem, useTwoColStats && s.homeStatItemTwoCol]}>
               <View style={[s.homeStatIconCircle, { backgroundColor: '#FDE68A' }]}>
                 <Award size={13} color="#92400E" />
               </View>
@@ -297,24 +303,34 @@ export function GrowthCard({ streak: rawLevel, cycle = 1, screen, completed = fa
             </View>
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('View Growth & Calendar')}
-            onPress={homeStats.onPressProgress}
-            style={({ pressed }) => [
-              s.viewGrowthBtn,
-              pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
-            ]}
-          >
+          <View style={s.viewGrowthBtn}>
             <TextR style={s.viewGrowthBtnText}>{t('View Growth & Calendar')} →</TextR>
             <View style={s.viewGrowthChevron}>
               <ChevronRight size={14} color={C.saffron} />
             </View>
-          </Pressable>
+          </View>
         </View>
       )}
-    </View>
+    </>
   );
+
+  if (homeStats) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('View Growth & Calendar')}
+        onPress={homeStats.onPressProgress}
+        style={({ pressed }) => [
+          s.card,
+          pressed && { opacity: 0.96, transform: [{ scale: 0.99 }] },
+        ]}
+      >
+        {cardBody}
+      </Pressable>
+    );
+  }
+
+  return <View style={s.card}>{cardBody}</View>;
 }
 
 const s = StyleSheet.create({
@@ -333,13 +349,24 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#FFF9F2',
   },
-  floatingTag: {
+  floatingTopRow: {
     position: 'absolute',
     top: 10,
     left: 10,
+    right: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 6,
+    zIndex: 4,
+  },
+  floatingTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    flexShrink: 1,
+    maxWidth: '100%',
     backgroundColor: 'rgba(255, 255, 255, 0.92)',
     paddingHorizontal: 9,
     paddingVertical: 4.5,
@@ -351,21 +378,21 @@ const s = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
-    zIndex: 4,
   },
   floatingTagText: {
+    flexShrink: 1,
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: '800',
     color: '#92400E',
     letterSpacing: 0.2,
   },
   floatingDoneBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
+    maxWidth: '100%',
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 9,
     paddingVertical: 4.5,
@@ -377,10 +404,11 @@ const s = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
-    zIndex: 4,
   },
   floatingDoneText: {
+    flexShrink: 1,
     fontSize: 10.5,
+    lineHeight: 14,
     fontWeight: '800',
     color: '#92400E',
   },
@@ -452,7 +480,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
-    minWidth: 150,
+    minWidth: 130,
   },
   goalIconCircle: {
     width: 38,
@@ -480,12 +508,14 @@ const s = StyleSheet.create({
   kicker: {
     color: C.saffron,
     fontSize: 12,
+    lineHeight: 17,
     letterSpacing: 1.1,
     fontWeight: '800',
   },
   title: {
     color: C.ink,
     fontSize: 13.5,
+    lineHeight: 20,
     fontWeight: '700',
     letterSpacing: -0.1,
   },
@@ -493,6 +523,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 1,
+    maxWidth: '100%',
     backgroundColor: 'rgba(255, 248, 230, 0.95)',
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -514,10 +546,13 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(244, 185, 66, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   badgeText: {
+    flexShrink: 1,
     color: '#633D00',
     fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '800',
   },
   floatingReplayBtn: {
@@ -586,10 +621,26 @@ const s = StyleSheet.create({
     borderLeftColor: 'rgba(255, 255, 255, 0.9)',
     borderRightColor: 'rgba(217, 119, 6, 0.1)',
   },
+  homeStatsRowTwoCol: {
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    rowGap: 12,
+    columnGap: 8,
+  },
   homeStatItem: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'flex-start',
     gap: 3,
+    paddingHorizontal: 3,
+    minWidth: 0,
+  },
+  homeStatItemTwoCol: {
+    flex: 0,
+    width: '48%',
+    paddingHorizontal: 4,
   },
   homeStatIconCircle: {
     width: 24,
@@ -605,9 +656,11 @@ const s = StyleSheet.create({
   },
   homeStatLabel: {
     fontSize: 10.5,
+    lineHeight: 14.5,
     fontWeight: '700',
     color: '#7A583E',
     textAlign: 'center',
+    paddingHorizontal: 1,
   },
   homeStatDivider: {
     width: 1,
@@ -618,6 +671,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     backgroundColor: '#FFF8EE',
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -629,7 +683,10 @@ const s = StyleSheet.create({
     borderRightColor: 'rgba(229, 107, 39, 0.14)',
   },
   viewGrowthBtnText: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: '800',
     color: C.saffron,
   },

@@ -15,3 +15,12 @@ small{display:block;margin-top:5px;font-size:12px}h1{margin-bottom:8px}h2{font-s
 
 .app-update-preview { max-width: 380px; padding: 24px; border-radius: 24px; background: #fff9f5; border: 1px solid #dcc8b8; }
 .app-update-preview small { display: block; text-align: center; padding: 16px; }
+
+.quiz-workspace-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.quiz-editor-grid { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.quiz-question-list { max-height: 45vh; overflow: auto; list-style: none; padding: 0; }
+.quiz-question-list button { width: calc(100% - 12px); text-align: left; }
+.quiz-workspace input[type="checkbox"] { display: inline-block; margin-right: 8px; }
+@media (max-width: 760px) {
+  .quiz-editor-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

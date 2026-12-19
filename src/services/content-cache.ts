@@ -5,7 +5,7 @@ import * as Network from 'expo-network';
 import { Platform } from 'react-native';
 import { alarmImageIndex, contentAssetFilename, type ContentAsset, type AlarmImageCycle, type ImageAsset, alarmCycleIndex, dateWindow, MB, parseWindow, toneKey, type AlarmCycle, type ContentWindow, type PublishedPractice } from '../../shared/content';
 import { localDateKey, type GitaVerse } from '@/data/gita-verses';
-import { getNativeAlarmConfig, getRitualCheckpoint, hashContentFile, installAlarmTone, installAlarmCycle, getAlarmMusicStatus, verifyAlarmCycle } from './alarm';
+import { getNativeAlarmConfig, listAlarms, getRitualCheckpoint, hashContentFile, installAlarmTone, installAlarmCycle, getAlarmMusicStatus, verifyAlarmCycle } from './alarm';
 
 export type CacheSnapshot = { alarmImageCycle?: AlarmImageCycle; days: Record<string, GitaVerse>; saved: GitaVerse[]; alarms: ContentWindow['alarms']; alarmCycles?: AlarmCycle[]; installedKey?: string; installedRevision?: string; wifiOnly: boolean; bytes: number; lastSync: number; error: string | null; syncing: boolean; progress: string; configured: boolean };
 type DayRow = { date: string; json: string; asset: string };
@@ -175,6 +175,12 @@ async function recover() {
     } else if (!asset || (!pins.has(asset.id) && !persistentPins.has(asset.id))) entry.delete();
   }
 }
+async function selectedAlarmTones() {
+  const alarms = await listAlarms();
+  if (!alarms) return [toneKey((await getNativeAlarmConfig())?.tone.key ?? 'gita')];
+  return [...new Set(['gita' as const, ...alarms.filter(alarm => alarm.tone.kind !== 'system').map(alarm => toneKey(alarm.tone.key ?? 'gita'))])];
+}
+
 async function cleanup(start: string) {
   const d = await db(), dates = dateWindow(start);
   await d.runAsync('DELETE FROM playback_pins WHERE expires<?', Date.now());
@@ -190,11 +196,11 @@ async function cleanup(start: string) {
   if (selection?.image) keep.add(selection.image.id);
   const ritual = getRitualCheckpoint('gita');
   if (ritual?.stage === 'gita' && ritual.verse.narration?.assetId) keep.add(ritual.verse.narration.assetId);
-  const selected = toneKey((await getNativeAlarmConfig())?.tone.key ?? 'gita');
+  const selected = await selectedAlarmTones();
   const alarms = JSON.parse(await setting('alarms', '[]')) as ContentWindow['alarms'];
-  const alarm = alarms.find(a => a.key === selected); if (alarm) keep.add(alarm.asset.id);
-  const cycle = (JSON.parse(await setting('alarmCycles', '[]')) as AlarmCycle[]).find(c => c.key === selected);
-  cycle?.tracks.forEach(t => keep.add(t.asset.id));
+  const cycles = JSON.parse(await setting('alarmCycles', '[]')) as AlarmCycle[];
+  for (const alarm of alarms) if (selected.includes(alarm.key)) keep.add(alarm.asset.id);
+  for (const cycle of cycles) if (selected.includes(cycle.key)) cycle.tracks.forEach(track => keep.add(track.asset.id));
   for (const row of await d.getAllAsync<AssetRow>('SELECT * FROM assets')) {
     if (keep.has(row.id) || pins.has(row.id) || persistentPins.has(row.id)) continue;
     await d.runAsync('DELETE FROM assets WHERE id=?', row.id);
@@ -267,12 +273,17 @@ async function runSync(force: boolean) {
     if (!network.isConnected || network.isInternetReachable === false) throw new Error('Offline — downloaded practices are still available');
     if (await setting('wifiOnly') === 'true' && network.type !== Network.NetworkStateType.WIFI) throw new Error('Waiting for Wi-Fi');
     const coverage = await d.getAllAsync<DayRow>('SELECT * FROM days WHERE date>=? AND date<=?', start, dateWindow(start)[6]);
-    const selectedKey = toneKey((await getNativeAlarmConfig())?.tone.key ?? 'gita');
-    const currentTone = (JSON.parse(await setting('alarms', '[]')) as ContentWindow['alarms']).find(a => a.key === selectedKey);
-    const currentCycle = (JSON.parse(await setting('alarmCycles', '[]')) as AlarmCycle[]).find(c => c.key === selectedKey);
-    const nativeMusic = await getAlarmMusicStatus(selectedKey);
-    const cycleReady = !currentCycle || nativeMusic?.revision === currentCycle.revision || nativeMusic?.pendingRevision === currentCycle.revision;
-    const alarmReady = cycleReady && currentTone && await setting('installedKey') === selectedKey && await setting('installedRevision') === currentTone.revision;
+    const selectedKeys = await selectedAlarmTones();
+    const currentTones = JSON.parse(await setting('alarms', '[]')) as ContentWindow['alarms'];
+    const currentCycles = JSON.parse(await setting('alarmCycles', '[]')) as AlarmCycle[];
+    const readiness = await Promise.all(selectedKeys.map(async key => {
+      const tone = currentTones.find(entry => entry.key === key);
+      const cycle = currentCycles.find(entry => entry.key === key);
+      const native = await getAlarmMusicStatus(key);
+      return (!cycle || native?.revision === cycle.revision || native?.pendingRevision === cycle.revision) &&
+        (!tone || native?.fallbackRevision === tone.revision);
+    }));
+    const alarmReady = readiness.every(Boolean);
     const installedImages = JSON.parse(await setting('alarmImageCycle', 'null')) as AlarmImageCycle | null;
     const pendingManifest = JSON.parse(await setting('manifest', 'null')) as ContentWindow | null;
     let imagesReady = !pendingManifest?.alarmImageCycle || pendingManifest.alarmImageCycle.revision === installedImages?.revision;
@@ -309,10 +320,10 @@ async function runSync(force: boolean) {
     const oldCycles = JSON.parse(await setting('alarmCycles', '[]')) as AlarmCycle[];
     const cycles = [...oldCycles.filter(c => !(manifest!.alarmCycles ?? []).some(n => n.key === c.key)), ...(manifest.alarmCycles ?? [])];
     await setSetting('alarmCycles', JSON.stringify(cycles));
-    const config = await getNativeAlarmConfig(), selected = toneKey(config?.tone.key ?? 'gita');
-    const alarm = (JSON.parse(await setting('alarms', '[]')) as ContentWindow['alarms']).find(a => a.key === selected);
-    const cycle = cycles.find(c => c.key === selected);
-    const install = async () => {
+    const toneCatalog = JSON.parse(await setting('alarms', '[]')) as ContentWindow['alarms'];
+    const install = async (selected: typeof selectedKeys[number]) => {
+      const alarm = toneCatalog.find(entry => entry.key === selected);
+      const cycle = cycles.find(entry => entry.key === selected);
       if (cycle) {
         const native = await getAlarmMusicStatus(selected);
         if ((native?.revision !== cycle.revision && native?.pendingRevision !== cycle.revision) || !await verifyAlarmCycle(selected, cycle.revision)) {
@@ -334,7 +345,8 @@ async function runSync(force: boolean) {
       }
       // A failed cycle must not replace the previous single-track installation either.
       if (!alarm) return;
-      const native = cycle ? await getAlarmMusicStatus(selected) : null;
+      const native = await getAlarmMusicStatus(selected);
+      if (native?.fallbackRevision === alarm.revision) return;
       // Stage future cycles without changing the single track that is still in use today.
       if (cycle && cycle.startDate > start && native?.fallbackRevision) return;
       const a = await download(alarm.asset, owner);
@@ -351,7 +363,10 @@ async function runSync(force: boolean) {
           await d.runAsync('INSERT OR REPLACE INTO days VALUES(?,?,?)', slot.date, JSON.stringify(slot.practice), slot.practice.narration.asset.id); notify();
         } catch (error) { failures.push(`${slot.date}: ${error instanceof Error ? error.message : 'Download failed'}`); }
       }
-      if (i === 0) { try { await install(); } catch (error) { failures.push(error instanceof Error ? error.message : 'Alarm installation failed'); } }
+      if (i === 0) for (const key of selectedKeys) {
+        try { await install(key); }
+        catch (error) { failures.push(error instanceof Error ? error.message : 'Alarm installation failed'); }
+      }
     }
     if (manifest.alarmImageCycle) {
       try {

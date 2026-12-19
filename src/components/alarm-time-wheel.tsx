@@ -35,8 +35,9 @@ export function AlarmTimeWheel({
   small: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
-  const rowHeight = Math.round((small ? 52 : 58) * Math.max(1, fontScale));
-  const columnWidth = small ? 76 : 88;
+  const effectiveScale = Math.min(Math.max(1, fontScale), 1.35);
+  const rowHeight = Math.round((small ? 52 : 58) * effectiveScale);
+  const columnWidth = Math.round((small ? 74 : 86) * Math.min(effectiveScale, 1.25));
   const containerHeight = rowHeight * 3;
 
   const initialIndex = data.length * 2 + Math.max(0, data.indexOf(value));
@@ -250,6 +251,7 @@ export function AlarmTimeWheel({
                 }}
               >
                 <Text
+                  maxFontSizeMultiplier={1.35}
                   style={[
                     styles.fadedNumber,
                     { fontSize: small ? 38 : 44, lineHeight: rowHeight },
@@ -293,6 +295,7 @@ export function AlarmTimeWheel({
                   }}
                 >
                   <Text
+                    maxFontSizeMultiplier={1.35}
                     style={[
                       styles.selectedNumber,
                       { fontSize: small ? 40 : 46, lineHeight: rowHeight },

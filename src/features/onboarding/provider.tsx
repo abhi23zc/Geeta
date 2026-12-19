@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { getAlarmStartupState, getNativeAlarmConfig } from '@/services/alarm';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import { bootstrapOnboarding, createOnboardingWriter, ONBOARDING_KEY, OnboardingRecordError, type OnboardingRecord } from './model';
@@ -17,7 +17,12 @@ type OnboardingContext = {
 const Context = createContext<OnboardingContext | null>(null);
 export function StartupRecovery({ error, retry, recover }: { error: string | null; retry: () => void; recover?: () => void }) {
   return (
-    <View onLayout={error ? releaseStartupSplash : undefined} style={{ flex: 1, backgroundColor: '#FFF9F5', justifyContent: 'center', alignItems: 'center', padding: 24, gap: 20 }}>
+    <ScrollView
+      onLayout={error ? releaseStartupSplash : undefined}
+      style={{ flex: 1, backgroundColor: '#FFF9F5' }}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 20 }}
+      showsVerticalScrollIndicator={false}
+    >
       <Image source={require('@/assets/images/aru-splash.png')} style={{ width: 170, height: 170 }} resizeMode="contain" accessible={false} />
       {error ? (
         <View style={{ width: '100%', maxWidth: 400, gap: 16, alignItems: 'center' }}>
@@ -33,7 +38,7 @@ export function StartupRecovery({ error, retry, recover }: { error: string | nul
             onPress={retry}
             style={({ pressed }) => [{ minHeight: 52, paddingHorizontal: 24, paddingVertical: 14, backgroundColor: '#E56B27', borderRadius: 999, width: '100%', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.88 }]}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700' }}>Retry / फिर प्रयास करें / Phir try karein</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 16, lineHeight: 22, textAlign: 'center', fontWeight: '700' }}>Retry / फिर प्रयास करें / Phir try karein</Text>
           </Pressable>
           {recover && (
             <Pressable
@@ -41,14 +46,14 @@ export function StartupRecovery({ error, retry, recover }: { error: string | nul
               onPress={recover}
               style={({ pressed }) => [{ minHeight: 52, paddingHorizontal: 24, paddingVertical: 14, backgroundColor: 'rgba(254, 236, 220, 0.95)', borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255, 255, 255, 0.95)', width: '100%', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.88 }]}
             >
-              <Text style={{ color: '#A8470C', fontSize: 15, fontWeight: '700' }}>Restart introduction / परिचय फिर शुरू करें / Introduction phir shuru karein</Text>
+              <Text style={{ color: '#A8470C', fontSize: 15, lineHeight: 22, textAlign: 'center', fontWeight: '700' }}>Restart introduction / परिचय फिर शुरू करें / Introduction phir shuru karein</Text>
             </Pressable>
           )}
         </View>
       ) : (
         <ActivityIndicator size="large" color="#E56B27" accessibilityLabel="Loading / लोड हो रहा है / Load ho raha hai" />
       )}
-    </View>
+    </ScrollView>
   );
 }
 

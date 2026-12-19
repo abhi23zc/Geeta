@@ -62,7 +62,7 @@ internal object RitualWidgets {
     "listening" to ContinueListeningWidget::class.java,
   )
   private val rows = intArrayOf(R.id.ritual_task_1, R.id.ritual_task_2, R.id.ritual_task_3)
-  private const val ALARM_ROUTE = "geeta:///alarm/setup"
+  private const val ALARM_ROUTE = "geeta:///alarm/list"
   private const val INTENTIONS_ROUTE = "geeta:///today"
   private const val PAUSE_ROUTE = "geeta:///one-minute-pause?start=1"
   private const val INTENTIONS = "intentions"
@@ -111,17 +111,15 @@ internal object RitualWidgets {
   private data class AlarmCard(val primary: String, val detail: String, val brief: String, val action: String)
 
   private fun readAlarm(context: Context, strings: Context, locale: Locale, now: Instant, zone: ZoneId): AlarmCard {
-    val config = AlarmStore.get(context)
     fun missing(info: Int, action: Int): AlarmCard {
       val label = strings.getString(info)
       return AlarmCard(label, strings.getString(R.string.ritual_widget_alarm_missing_detail), label, strings.getString(action))
     }
-    if (config?.enabled != true) return missing(R.string.ritual_widget_alarm_off, R.string.ritual_widget_set_alarm)
+    if (AlarmStore.all(context).none { it.enabled }) return missing(R.string.ritual_widget_alarm_off, R.string.ritual_widget_set_alarm)
     if (!AlarmCapabilities.ready(context)) return missing(R.string.ritual_widget_alarm_access, R.string.ritual_widget_check_alarm)
-    val scheduled = AlarmScheduler.confirmedWidgetTime(context, config)
-    val snooze = AlarmSnooze.pendingAt(context).takeIf { it > now.toEpochMilli() }
-    val target = listOfNotNull(scheduled, snooze).filter { it > now.toEpochMilli() }.minOrNull()
+    val (config, target) = AlarmScheduler.upcoming(context)
       ?: return missing(R.string.ritual_widget_alarm_unconfirmed, R.string.ritual_widget_check_alarm)
+    val snooze = AlarmSnooze.pendingAt(context, config.id)
     val at = Instant.ofEpochMilli(target).atZone(zone)
     val currentDate = now.atZone(zone).toLocalDate()
     val day = when (at.toLocalDate()) {

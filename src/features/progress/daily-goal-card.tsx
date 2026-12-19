@@ -1,3 +1,5 @@
+import { supportsMultipleAlarms } from '@/services/alarm';
+import type { Href } from 'expo-router';
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
 import { useLanguage } from "@/i18n/provider";
@@ -296,7 +298,7 @@ export function DailyGoalCard({
           } else if (ritualDone) {
             router.push("/gita");
           } else {
-            router.push("/alarm/setup");
+            router.push((supportsMultipleAlarms ? "/alarm/list" : "/alarm/setup") as Href);
           }
         }}
         style={({ pressed }) => [
@@ -561,7 +563,7 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     flex: 1,
-    minWidth: 140,
+    minWidth: 120,
   },
   goalIconCircle: {
     width: 38,
@@ -623,6 +625,8 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    maxWidth: "100%",
+    flexShrink: 1,
     backgroundColor: "rgba(255, 248, 230, 0.95)",
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -757,6 +761,8 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    rowGap: 10,
+    columnGap: 10,
     padding: 12,
     borderRadius: 18,
     borderWidth: 1.2,
@@ -784,11 +790,12 @@ const s = StyleSheet.create({
     opacity: 0.92,
   },
   taskLeft: {
-    flexBasis: 150,
+    flexBasis: 165,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
   },
   taskIconCircle3D: {
@@ -823,11 +830,13 @@ const s = StyleSheet.create({
   },
   taskTitle: {
     fontSize: 15.5,
+    lineHeight: 22,
     fontWeight: "800",
     color: "#241407",
   },
   taskSub: {
     fontSize: 12.5,
+    lineHeight: 18,
     color: "#7A583E",
     marginTop: 2,
     fontWeight: "500",
@@ -837,10 +846,10 @@ const s = StyleSheet.create({
     fontWeight: "700",
   },
   taskRight: {
-    minHeight: 48,
+    minHeight: 40,
     justifyContent: "center",
-    marginLeft: 8,
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: "100%",
   },
   statusPillDone3D: {
     flexDirection: "row",
@@ -858,8 +867,10 @@ const s = StyleSheet.create({
   },
   statusPillDoneText: {
     fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: "800",
     color: "#8C5E0D",
+    flexShrink: 1,
   },
   actionPillPending3D: {
     paddingHorizontal: 12,
@@ -898,8 +909,10 @@ const s = StyleSheet.create({
   },
   actionPillPrimaryText: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     color: C.white,
+    flexShrink: 1,
   },
 
   systemNoticePill: {
@@ -977,16 +990,19 @@ const s = StyleSheet.create({
   },
   linkButton3D: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     paddingTop: 10,
     paddingBottom: 2,
     borderTopWidth: 1,
     borderTopColor: "rgba(140, 64, 16, 0.08)",
   },
   linkButtonText: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: "800",
     color: C.saffron,
   },

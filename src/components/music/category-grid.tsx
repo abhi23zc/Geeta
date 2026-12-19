@@ -1,11 +1,11 @@
 import React, { useMemo } from "react";
-import { View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 import {
   Activity,
   BookOpen,
   Flame,
   Music,
-  Sparkles,
+  Disc3,
   Sun,
   Wind,
 } from "lucide-react-native";
@@ -76,8 +76,8 @@ const THEME_PALETTE: Record<
   soundscape: { cardBg: "#F8F3FC", iconBg: "#EADAF8", iconColor: "#6B21A8" },
 };
 
-const THEME_ICONS: Record<MusicTheme | "all", typeof Sparkles> = {
-  all: Sparkles,
+const THEME_ICONS: Record<MusicTheme | "all", typeof Disc3> = {
+  all: Disc3,
   gita: BookOpen,
   mantra: Flame,
   raga: Music,
@@ -96,14 +96,17 @@ export function CategoryGrid({
   onSelect,
 }: CategoryGridProps) {
   const { text: t, formatNumber } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
+  const singleCol = width < 330 || fontScale >= 1.4;
 
   const rows = useMemo(() => {
+    const step = singleCol ? 1 : 2;
     const chunked: CategoryGridItem[][] = [];
-    for (let i = 0; i < items.length; i += 2) {
-      chunked.push(items.slice(i, i + 2));
+    for (let i = 0; i < items.length; i += step) {
+      chunked.push(items.slice(i, i + step));
     }
     return chunked;
-  }, [items]);
+  }, [items, singleCol]);
 
   return (
     <View style={S.categoryGrid}>
@@ -116,7 +119,7 @@ export function CategoryGrid({
             const active = selectedId === item.id;
             const visualTheme = inferVisualTheme(item);
             const palette = THEME_PALETTE[visualTheme] ?? THEME_PALETTE.all;
-            const IconComponent = THEME_ICONS[visualTheme] ?? Sparkles;
+            const IconComponent = THEME_ICONS[visualTheme] ?? Disc3;
             const countLabel = `${formatNumber(item.count)} ${
               item.count === 1 ? t("track") : t("tracks")
             }`;
@@ -177,7 +180,7 @@ export function CategoryGrid({
               </View>
             );
           })}
-          {pair.length === 1 && <View style={S.categoryGridSpacer} />}
+          {!singleCol && pair.length === 1 && <View style={S.categoryGridSpacer} />}
         </View>
       ))}
     </View>

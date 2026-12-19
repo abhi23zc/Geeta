@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, Flower2 } from 'lucide-react-native';
 import { TextR } from '@/components/ritual-ui';
@@ -15,6 +15,8 @@ export default function MalaScreen() {
   const jaap = useJaap();
   const router = useRouter();
   const { t } = useLanguage();
+  const { width } = useWindowDimensions();
+  const previewSize = width < 360 ? 88 : 110;
   const [selected, setSelected] = useState<MalaMaterial>(jaap.state.preferences.material);
   useScreenTour('jaap-mala', { enabled: jaap.ready });
 
@@ -73,8 +75,8 @@ export default function MalaScreen() {
               )}
 
               {/* Mala Bead Preview Cluster */}
-              <View style={s.previewContainer}>
-                <MalaPreview material={m} size={110} />
+              <View style={[s.previewContainer, { height: previewSize }]}>
+                <MalaPreview material={m} size={previewSize} />
               </View>
 
               {/* Mala Name */}
@@ -95,7 +97,7 @@ export default function MalaScreen() {
           <View style={s.sparkleBox}>
             <Flower2 size={18} color={C.saffron} strokeWidth={2} />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <TextR style={s.showcaseEyebrow}>{t('SELECTED MALA')}</TextR>
             <TextR serif style={s.showcaseTitle}>
               {names[selected]}
@@ -192,6 +194,7 @@ const s = StyleSheet.create({
   },
   malaTitle: {
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: '700',
     color: C.ink,
     textAlign: 'center',
@@ -232,9 +235,11 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(229, 107, 39, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   showcaseEyebrow: {
     fontSize: 10.5,
+    lineHeight: 15,
     fontWeight: '800',
     letterSpacing: 1.6,
     color: C.saffron,
@@ -242,6 +247,7 @@ const s = StyleSheet.create({
   },
   showcaseTitle: {
     fontSize: 22,
+    lineHeight: 28,
     fontWeight: '700',
     color: C.ink,
   },
@@ -263,11 +269,14 @@ const s = StyleSheet.create({
   },
   featurePill: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: '600',
     color: C.inkSoft,
     backgroundColor: 'rgba(254, 236, 220, 0.9)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
 });

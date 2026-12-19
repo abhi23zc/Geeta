@@ -2,13 +2,14 @@ import { track, trackControl } from '@/analytics/events';
 import { StorageRecoveryNotice } from "@/components/storage-recovery-notice";
 import { TodayHomeCard } from "@/components/today-home-card";
 import { JaapHomeCard } from "@/features/jaap/home-card";
+import { HoroscopeHomeCard } from "@/features/horoscope/home-card";
 import { HomeWidgetsCard } from "@/features/home-widgets/home-card";
 import { useOnboarding } from "@/features/onboarding/provider";
 import { useGrowthFocusTarget } from "@/features/progress/tree/focus-target";
 import type { AppLanguage } from "@/i18n/model";
 import { useLanguage } from "@/i18n/provider";
 import { translate, type TranslationKey } from "@/i18n/translations";
-import { Link, useFocusEffect, useRouter } from "expo-router";
+import { Link, useFocusEffect, useRouter, type Href } from "expo-router";
 import {
   BookOpen,
   Bookmark,
@@ -47,9 +48,12 @@ import {
   openExactAlarmSettings,
   openFullScreenIntentSettings,
   openNotificationChannelSettings,
+  setManagedAlarmEnabled,
+  supportsMultipleAlarms,
   scheduleRecurringAlarm,
   type AlarmHomeSnapshot,
 } from "@/services/alarm";
+import { notificationScheduleChanged } from "@/services/engagement-notifications";
 import { saveTeaching } from "@/services/content-cache";
 import { useAlarmMusic } from "@/services/use-alarm-music";
 import { useContent } from "@/state/content-store";
@@ -203,8 +207,9 @@ export default function Home() {
   const { t: translate, text: translateText, language } = useLanguage();
   const router = useRouter();
   const introduction = useOnboarding();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const isSmall = width < 360;
+  const twoColGrid = width < 340 || fontScale >= 1.25;
   const greetingInfo = useMemo(() => getGreetingInfo(), []);
 
   const ritualStore = useRitual();
@@ -256,8 +261,8 @@ export default function Home() {
   const displayedAlarmError = alarmError ?? snapshotError;
   const status = getAlarmStatus(snapshot, isUpdating);
   const issue = getAlarmIssue(snapshot);
-  const activeConfig = snapshot?.config;
-  const displayTime = activeConfig
+  const activeConfig = snapshot?.config ?? (supportsMultipleAlarms ? snapshot?.alarms?.[0] : undefined);
+  const displayTime = supportsMultipleAlarms && snapshot?.scheduledAt ? new Date(snapshot.scheduledAt).toTimeString().slice(0, 5) : activeConfig
     ? `${String(activeConfig.hour).padStart(2, "0")}:${String(activeConfig.minute).padStart(2, "0")}`
     : alarmTime;
   const formattedAlarm = formatAlarm(displayTime);
@@ -265,11 +270,12 @@ export default function Home() {
     activeConfig?.tone.key ?? alarmTone,
     snapshot?.scheduledAt ?? 0,
   );
-  const displayTone =
+  const displayTone = activeConfig?.tone.kind === "system" ? translate("System alarm sound") :
     music.status?.title ??
     translateText(toneLabel(activeConfig?.tone.key ?? alarmTone));
   const displayDays = activeConfig?.weekdays ?? alarmDays;
-  const alarmRequested = activeConfig?.enabled ?? alarmEnabled;
+  const alarmRoute = (supportsMultipleAlarms ? "/alarm/list" : "/alarm/setup") as Href;
+  const alarmRequested = supportsMultipleAlarms ? !!activeConfig?.enabled : activeConfig?.enabled ?? alarmEnabled;
   const bookmarked = bookmarks.has(todayVerse.id);
   const loading =
     (!alarmReady && !ritualStore.loadError) ||
@@ -284,7 +290,14 @@ export default function Home() {
     const enabling = !alarmRequested;
     if (enabling) track('alarm_setup_attempted', { entry_point: 'home' });
     try {
-      if (alarmRequested) {
+      if (supportsMultipleAlarms && activeConfig?.id) {
+        await setManagedAlarmEnabled(activeConfig.id, enabling);
+        notificationScheduleChanged();
+        if (enabling && snapshot.capabilities.notifications && snapshot.capabilities.exactAlarm && snapshot.capabilities.notificationChannelEnabled) {
+          track('alarm_configured', { recurrence_day_count: displayDays.length, entry_point: 'home' });
+        }
+        setAlarmEnabled(enabling);
+      } else if (alarmRequested) {
         await cancelScheduledAlarm();
         setAlarmEnabled(false);
       } else {
@@ -401,7 +414,7 @@ export default function Home() {
           accessibilityHint={translate(
             "Open alarm time, sound, and wake settings",
           )}
-          onPress={() => { track('feature_opened', { feature: 'alarm_setup', entry_point: 'home' }); router.navigate("/alarm/setup"); }}
+          onPress={() => { track('feature_opened', { feature: 'alarm_setup', entry_point: 'home' }); router.navigate(alarmRoute); }}
           style={({ pressed }) => [
             s.heroAlarmCard,
             status === "action-required" && s.heroAlarmAttention,
@@ -409,20 +422,25 @@ export default function Home() {
           ]}
         >
           <View style={s.alarmHeaderRow}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <TextR style={s.alarmKicker}>
-                {translate("AWAKENING SANKALPA")}
+                {translate(supportsMultipleAlarms ? "Next alarm" : "AWAKENING SANKALPA")}
               </TextR>
-              <View style={s.timeRow}>
-                <TextR serif style={[s.alarmTime, isSmall && { fontSize: 40 }]}>
+              {supportsMultipleAlarms && !activeConfig ? <TextR style={s.toneText}>{translate("No alarms scheduled")}</TextR> : <View style={s.timeRow}>
+                <TextR
+                  serif
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={[s.alarmTime, (isSmall || fontScale > 1.2) && { fontSize: 40 }]}
+                >
                   {formattedAlarm.time}
                 </TextR>
                 <TextR style={s.amText}>{formattedAlarm.meridiem}</TextR>
-              </View>
+              </View>}
             </View>
 
-            {/* 3D Glass Toggle Switch */}
-            <Pressable
+            {(!supportsMultipleAlarms || !!activeConfig) && <Pressable
               onPress={(event) => {
                 event.stopPropagation();
                 void toggleAlarm();
@@ -458,16 +476,17 @@ export default function Home() {
                   fill={alarmRequested ? C.saffron : "transparent"}
                 />
               </View>
-            </Pressable>
+            </Pressable>}
           </View>
 
+          {(!supportsMultipleAlarms || activeConfig) && <>
           <View style={s.toneRow}>
             <Music size={18} color={C.primary} />
             <TextR style={s.toneText} numberOfLines={1}>
               {displayTone}
             </TextR>
           </View>
-          {music.status?.length ? (
+          {activeConfig?.tone.kind !== "system" && music.status?.length ? (
             <TextR style={s.scheduleText}>
               {translate("Day {day} of {count}", {
                 day: music.status.day,
@@ -478,9 +497,10 @@ export default function Home() {
           <TextR style={s.scheduleText}>
             {formatDays(displayDays, language)}
           </TextR>
+          </>}
 
           <View style={s.alarmFooterRow}>
-            <Link href="/alarm/setup" asChild>
+            <Link href={alarmRoute} asChild>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={translate("Customize alarm")}
@@ -491,7 +511,7 @@ export default function Home() {
               >
                 <SlidersHorizontal size={16} color={C.saffron} />
                 <TextR style={s.customizeText}>
-                  {translate("Customize tone & ritual")}
+                  {translate(supportsMultipleAlarms ? "Manage alarms" : "Customize tone & ritual")}
                 </TextR>
               </Pressable>
             </Link>
@@ -602,7 +622,12 @@ export default function Home() {
         <JaapHomeCard />
       </TourTarget>
 
-      <TodayHomeCard />
+      <TourTarget id="home.today">
+        <TodayHomeCard />
+      </TourTarget>
+      <TourTarget id="home.horoscope">
+        <HoroscopeHomeCard />
+      </TourTarget>
 
       {/* Quick Access Devotional Action Grid */}
       <TourTarget id="home.gateways" style={s.gatewaysSection}>
@@ -611,30 +636,34 @@ export default function Home() {
           <TextR style={s.sectionSubtitle}>{translate("Daily Rites")}</TextR>
         </View>
 
-        <View style={s.gridRow}>
+        <View style={[s.gridRow, twoColGrid && s.gridRowWrap]}>
           <TactileTile
             href="/today"
             icon={<CalendarCheck size={isSmall ? 20 : 24} color="#3D2B00" />}
             bgColor="#FCE5AE"
             title={translate("Today")}
+            style={twoColGrid ? s.tileHalf : undefined}
           />
           <TactileTile
             href="/breathe"
             icon={<Leaf size={isSmall ? 20 : 24} color="#00210A" />}
             bgColor="#BDEFC1"
             title={translate("Sadhana")}
+            style={twoColGrid ? s.tileHalf : undefined}
           />
           <TactileTile
             href="/gita"
             icon={<BookOpen size={isSmall ? 20 : 24} color="#351000" />}
             bgColor="#FFDBCC"
             title={translate("Daily Gita")}
+            style={twoColGrid ? s.tileHalf : undefined}
           />
           <TactileTile
             href="/quiz"
             icon={<Trophy size={isSmall ? 20 : 24} color="#574239" />}
             bgColor="#F2DFD1"
             title={translate("Quiz")}
+            style={twoColGrid ? s.tileHalf : undefined}
           />
         </View>
       </TourTarget>
@@ -903,11 +932,13 @@ const s = StyleSheet.create({
     color: C.ink,
     fontWeight: "300",
     letterSpacing: -0.5,
+    flexShrink: 1,
   },
   amText: {
     fontSize: 17,
     fontWeight: "800",
     color: C.saffron,
+    flexShrink: 0,
   },
   switchTrack: {
     width: 58,
@@ -915,6 +946,7 @@ const s = StyleSheet.create({
     borderRadius: 16,
     padding: 3,
     justifyContent: "center",
+    flexShrink: 0,
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.8)",
     borderTopColor: "rgba(0, 0, 0, 0.12)",
@@ -982,55 +1014,74 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     flexShrink: 1,
+    minWidth: 0,
   },
   customizeText: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "800",
     color: C.saffron,
+    flexShrink: 1,
   },
   gentleWakeBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: "100%",
   },
   greenDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
     backgroundColor: C.green,
+    flexShrink: 0,
   },
   gentleWakeText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: "800",
     color: C.greenDark,
     letterSpacing: 0.8,
+    flexShrink: 1,
   },
   gatewaysSection: {
     marginBottom: 22,
   },
   sectionHeader: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 6,
     marginBottom: 12,
   },
   sectionTitle: {
     fontSize: 12,
+    lineHeight: 17,
     letterSpacing: 1.4,
     fontWeight: "800",
     color: C.ink,
     textTransform: "uppercase",
+    flexShrink: 1,
   },
   sectionSubtitle: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "700",
     color: C.saffron,
+    flexShrink: 1,
   },
   gridRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 8,
+  },
+  gridRowWrap: {
+    flexWrap: "wrap",
+  },
+  tileHalf: {
+    minWidth: "47%",
   },
   growthHomeWrap: {
     marginBottom: 16,
@@ -1081,8 +1132,10 @@ const s = StyleSheet.create({
   },
   shlokaHeader: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 6,
     marginBottom: 12,
   },
   shlokaKickerGroup: {
@@ -1090,18 +1143,22 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 7,
     flexShrink: 1,
+    minWidth: 0,
   },
   shlokaDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
     backgroundColor: C.saffron,
+    flexShrink: 0,
   },
   shlokaKicker: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     color: C.saffron,
     letterSpacing: 1.2,
+    flexShrink: 1,
   },
   shlokaChapter: {
     fontSize: 12.5,
@@ -1148,11 +1205,14 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
     flexShrink: 1,
+    maxWidth: "100%",
   },
   reflectText: {
     fontSize: 13.5,
+    lineHeight: 19,
     fontWeight: "800",
     color: "#351000",
+    flexShrink: 1,
   },
   bookmarkBtn: {
     width: 42,

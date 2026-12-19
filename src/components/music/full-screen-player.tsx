@@ -1,4 +1,5 @@
 import { useMotionEnvironment } from '@/hooks/use-motion-environment';
+import { Image } from 'expo-image';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -206,8 +207,26 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
           },
         ]}
       >
-        {/* Background Dawn Mesh Gradient */}
+        {/* Background Dawn Mesh Gradient + Dynamic Blurred Artwork Atmosphere */}
         <DawnMeshBackdrop />
+        {!!(track.artworkUrl ?? track.artworkThumbnail) && (
+          <>
+            <Image
+              source={{ uri: (track.artworkUrl ?? track.artworkThumbnail)! }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              blurRadius={60}
+              cachePolicy="memory-disk"
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: 'rgba(255, 248, 240, 0.78)' },
+              ]}
+            />
+          </>
+        )}
 
         <TourScrollProvider scrollBy={playerScrollBy}>
           <ScrollView

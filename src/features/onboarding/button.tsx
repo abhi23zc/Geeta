@@ -72,7 +72,7 @@ export function OnboardingButton({
           {label}
         </TextR>
         {!secondary && !icon && (
-          <ChevronRight size={22} color={C.white} strokeWidth={2.8} />
+          <ChevronRight size={22} color={C.white} strokeWidth={2.8} style={{ flexShrink: 0 }} />
         )}
       </View>
     </AnimatedPressable>
@@ -128,6 +128,7 @@ const s = StyleSheet.create({
   },
   label: {
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: '800',
     flexShrink: 1,
     textAlign: 'center',
@@ -142,5 +143,6 @@ const s = StyleSheet.create({
   iconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
 });

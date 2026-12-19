@@ -20,7 +20,7 @@ internal object TaskReminders {
   const val TAP = "expo.modules.morningalarm.TASK_REMINDER_TAP"
   private const val FIRE = "expo.modules.morningalarm.TASK_REMINDERS"
   private const val SCHEDULED_AT = "scheduled_at"
-  private const val CHANNEL = "personal-tasks-v2"
+  private const val CHANNEL = "personal-tasks-v5"
 
   internal data class Task(
     val id: String,
@@ -146,7 +146,8 @@ internal object TaskReminders {
       .setContentText(body)
       .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
       .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+      .setSound(Uri.parse("android.resource://${context.packageName}/raw/task_flute"))
+      .setVibrate(longArrayOf(0, 2000))
       .setContentIntent(pending)
       .setAutoCancel(true)
       .build()

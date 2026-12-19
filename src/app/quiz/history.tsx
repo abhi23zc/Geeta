@@ -77,7 +77,7 @@ export default function QuizHistory() {
                 <History size={16} color={C.saffron} />
               </View>
               <Copy small style={s.storageBannerText}>
-                {t('Your latest 50 completed rounds are saved on this device.')}
+                {t('Your latest 50 completed rounds appear here.')}
               </Copy>
             </View>
 
@@ -310,15 +310,17 @@ const s = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     backgroundColor: 'rgba(254, 236, 220, 0.75)',
-    borderRadius: 999,
+    borderRadius: 24,
     padding: 4.5,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.9)',
     gap: 4,
   },
   filterPill: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 96,
     minHeight: 40,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -361,13 +363,17 @@ const s = StyleSheet.create({
   },
   cardHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   modeGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+    minWidth: 0,
   },
   modeIconCircle: {
     width: 32,
@@ -375,17 +381,20 @@ const s = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   modeTitle: {
     fontSize: 17,
-    lineHeight: 21,
+    lineHeight: 22,
     fontWeight: '800',
     color: '#241407',
+    flexShrink: 1,
   },
   datePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    flexShrink: 0,
     backgroundColor: 'rgba(245, 237, 230, 0.7)',
     borderRadius: 999,
     paddingHorizontal: 9,
@@ -406,6 +415,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    maxWidth: '100%',
+    flexShrink: 1,
     backgroundColor: '#FFF6ED',
     borderColor: 'rgba(229, 107, 39, 0.25)',
     borderWidth: 1,
@@ -417,6 +428,7 @@ const s = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#43210C',
+    flexShrink: 1,
   },
   diffChip: {
     backgroundColor: 'rgba(240, 233, 226, 0.8)',
@@ -431,8 +443,10 @@ const s = StyleSheet.create({
   },
   scoreBanner: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -453,6 +467,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    flex: 1,
+    minWidth: 0,
   },
   scoreIconWrap: {
     width: 28,
@@ -460,6 +476,7 @@ const s = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   scoreIconWrapPerfect: {
     backgroundColor: '#DCFCE7',
@@ -469,8 +486,9 @@ const s = StyleSheet.create({
   },
   scoreLabel: {
     fontSize: 16,
-    lineHeight: 20,
+    lineHeight: 22,
     fontWeight: '800',
+    flexShrink: 1,
   },
   scoreLabelPerfect: {
     color: '#15803D',
@@ -524,6 +542,7 @@ const s = StyleSheet.create({
   },
   player: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
@@ -534,6 +553,7 @@ const s = StyleSheet.create({
     backgroundColor: '#EADBCF',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   playerAvatarText: {
     fontSize: 11,
@@ -542,6 +562,7 @@ const s = StyleSheet.create({
   },
   name: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
     fontWeight: '700',
     color: C.ink,
@@ -550,6 +571,7 @@ const s = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: C.primary,
+    flexShrink: 0,
   },
   empty: {
     alignItems: 'center',

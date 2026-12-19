@@ -124,3 +124,6 @@ export { privacyPolicy, accountDeletion } from './privacy';
 export { musicApi } from './music';
 export { reelsApi, reelsMetadataRefresh } from './reels';
 export { appUpdatesApi } from './app-updates';
+export { horoscopeApi } from './horoscope';
+
+export { quizApi } from './quiz';

@@ -42,7 +42,7 @@ export default function HistoryScreen() {
           <View style={s.trophyCircle}>
             <Trophy size={20} color={C.saffron} strokeWidth={2.2} />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <TextR style={s.eyebrow}>{t('Lifetime jaap')}</TextR>
             <TextR style={s.lifetimeNumber}>{formatNumber(lifetime)}</TextR>
           </View>
@@ -177,7 +177,7 @@ export default function HistoryScreen() {
               </TextR>
 
               <View style={s.sessionFooter}>
-                <TextR style={j.small}>
+                <TextR style={[j.small, { flexShrink: 1 }]}>
                   {t('{count} jaap', { count: formatNumber(counts) })} ·{' '}
                   {t('{count} active minutes', {
                     count: formatNumber(Math.floor(sess.activeMs / 60000)),
@@ -213,6 +213,7 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
+    flexShrink: 0,
     backgroundColor: 'rgba(229, 107, 39, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -243,6 +244,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 4,
     paddingBottom: 4,
   },
@@ -250,6 +252,7 @@ const s = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
+    flexShrink: 0,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.2,
     borderColor: 'rgba(255, 255, 255, 0.95)',
@@ -264,9 +267,13 @@ const s = StyleSheet.create({
     elevation: 2,
   },
   monthTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '700',
     color: C.ink,
+    textAlign: 'center',
   },
   weekHeaderRow: {
     flexDirection: 'row',
@@ -276,9 +283,10 @@ const s = StyleSheet.create({
     paddingBottom: 6,
   },
   weekdayLabel: {
-    width: '14.285%',
+    width: '14.28%',
     textAlign: 'center',
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: '600',
     color: C.muted,
   },
@@ -287,11 +295,11 @@ const s = StyleSheet.create({
     flexWrap: 'wrap',
   },
   emptyDayCell: {
-    width: '14.285%',
+    width: '14.28%',
     height: 44,
   },
   dayCell: {
-    width: '14.285%',
+    width: '14.28%',
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
@@ -344,11 +352,14 @@ const s = StyleSheet.create({
   },
   daySummaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   dayCountBig: {
     fontSize: 28,
+    lineHeight: 34,
     fontWeight: '800',
     color: C.ink,
   },
@@ -357,9 +368,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   malaCountText: {
     fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '700',
     color: C.primary,
   },
@@ -369,21 +383,27 @@ const s = StyleSheet.create({
   },
   sessionHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   sessionMantraName: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: '800',
     letterSpacing: 1.4,
     color: C.saffron,
     textTransform: 'uppercase',
+    flex: 1,
+    minWidth: 0,
   },
   sessionStatusPill: {
     backgroundColor: 'rgba(229, 107, 39, 0.1)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
+    flexShrink: 0,
   },
   sessionStatusText: {
     fontSize: 11,
@@ -392,13 +412,16 @@ const s = StyleSheet.create({
   },
   sessionMantraText: {
     fontSize: 18,
+    lineHeight: 26,
     fontWeight: '700',
     color: C.ink,
   },
   sessionFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginTop: 2,
   },
 });

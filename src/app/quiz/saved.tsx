@@ -37,6 +37,9 @@ export default function Saved() {
         </TourTarget>
       )}
 
+      {(progress?.saved.length ?? 0) > questions.length && <Copy small>
+        {t('Some saved questions are archived and unavailable for practice.', 'कुछ सहेजे गए प्रश्न संग्रहित हैं और अभ्यास के लिए उपलब्ध नहीं हैं।')}
+      </Copy>}
       {/* Saved Questions List */}
       <FlatList
         data={questions}
@@ -181,5 +184,6 @@ const s = StyleSheet.create({
     minHeight: 44,
     paddingVertical: 8,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
 });

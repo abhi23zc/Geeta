@@ -5,12 +5,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.net.Uri
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 object AlarmScheduler {
+  const val EXTRA_ID = "alarm_id"
   const val EXTRA_REVISION = "revision"
   const val EXTRA_SCHEDULED_AT = "scheduled_at"
   private const val REQUEST_ALARM = 6101
@@ -28,32 +30,36 @@ object AlarmScheduler {
     return null
   }
 
-  private fun prefs(context: Context) = context.createDeviceProtectedStorageContext()
-    .getSharedPreferences("morning-alarm-schedule-v1", Context.MODE_PRIVATE)
+  private fun prefs(context: Context, id: String) = context.createDeviceProtectedStorageContext()
+    .getSharedPreferences(if (id == AlarmConfig.ID) "morning-alarm-schedule-v1" else "alarm-schedule-$id", Context.MODE_PRIVATE)
 
-  @Synchronized fun status(context: Context): Map<String, Any?> {
-    val p = prefs(context)
+  @Synchronized fun status(context: Context, id: String = AlarmConfig.ID): Map<String, Any?> {
+    val p = prefs(context, id)
     return mapOf("scheduleStatus" to p.getString("status", "unknown"),
       "scheduledAt" to p.getLong("at", 0L).toDouble(), "revision" to p.getLong("revision", -1L),
       "scheduleError" to p.getString("error", null))
   }
 
   @Synchronized fun confirmedWidgetTime(context: Context, config: AlarmConfig): Long? {
-    val p = prefs(context)
+    val p = prefs(context, config.id)
     if (p.getString("status", null) != "scheduled" || p.getLong("revision", -1L) != config.revision) return null
-    val operation = PendingIntent.getBroadcast(context, REQUEST_ALARM, Intent(context, AlarmReceiver::class.java),
+    val operation = PendingIntent.getBroadcast(context, REQUEST_ALARM, operationIntent(context, config.id),
       PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
     return if (operation == null) null else p.getLong("at", 0L).takeIf { it > 0L }
   }
 
-  @Synchronized fun scheduleNext(context: Context, config: AlarmConfig, force: Boolean = false): Long? {
+  @Synchronized fun scheduleNext(context: Context, config: AlarmConfig, force: Boolean = false, consumedAt: Long? = null): Long? {
     val at = nextOccurrence(config, Instant.now())?.toEpochMilli()
-    if (!config.enabled || at == null) { cancel(context); return null }
-    if (!AlarmCapabilities.ready(context)) { cancel(context, "needs-access"); return null }
-    val p = prefs(context)
-    val operation = PendingIntent.getBroadcast(context, REQUEST_ALARM, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+    if (!config.enabled || at == null) { cancel(context, id = config.id); return null }
+    if (!AlarmCapabilities.ready(context)) { cancel(context, "needs-access", config.id); return null }
+    val p = prefs(context, config.id)
+    val operation = PendingIntent.getBroadcast(context, REQUEST_ALARM, operationIntent(context, config.id), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+    val previousAt = p.getLong("at", 0L)
+    val now = System.currentTimeMillis()
+    if (!force && consumedAt == null && operation != null && accepts(context, config, previousAt) &&
+      previousAt in (now - 120_000L)..now) return previousAt
     if (AlarmPolicy.reuseSchedule(force, operation != null, p.getString("status", null), p.getLong("revision", -1L), config.revision, p.getLong("at", 0L), at)) return at
-    cancel(context, "unknown")
+    cancel(context, "unknown", config.id)
     try {
       scheduleAt(context, config, at)
       check(p.edit().putString("status", "scheduled").putLong("at", at)
@@ -61,7 +67,7 @@ object AlarmScheduler {
       runCatching { RitualWidgets.alarmChanged(context) }
       return at
     } catch (error: Exception) {
-      cancel(context, "failed")
+      cancel(context, "failed", config.id)
       p.edit().putString("error", error.javaClass.simpleName).commit()
       AlarmLog.event("schedule_failed", error.javaClass.simpleName)
       return null
@@ -76,7 +82,7 @@ object AlarmScheduler {
     val operation = PendingIntent.getBroadcast(
       context,
       if (test) 6111 else REQUEST_ALARM,
-      Intent(context, AlarmReceiver::class.java)
+      operationIntent(context, config.id)
         .putExtra("test", test)
         .putExtra(EXTRA_REVISION, config.revision)
         .putExtra(EXTRA_SCHEDULED_AT, at),
@@ -86,7 +92,7 @@ object AlarmScheduler {
       context,
       if (test) 6112 else REQUEST_SHOW,
       (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(context, AlarmActivity::class.java))
-        .setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("geeta:///alarm/setup")),
+        .setAction(Intent.ACTION_VIEW).setData(Uri.parse("geeta:///alarm/list")),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     AlarmLog.initialize(context)
@@ -101,21 +107,39 @@ object AlarmScheduler {
     return at
   }
 
-  @Synchronized fun cancel(context: Context, status: String = "disabled") {
+  @Synchronized fun cancel(context: Context, status: String = "disabled", id: String = AlarmConfig.ID) {
     val operation = PendingIntent.getBroadcast(
       context,
       REQUEST_ALARM,
-      Intent(context, AlarmReceiver::class.java),
+      operationIntent(context, id),
       PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
     )
     if (operation != null) {
       context.getSystemService(AlarmManager::class.java).cancel(operation)
       operation.cancel()
     }
-    check(prefs(context).edit().putString("status", status).remove("at").remove("revision")
+    check(prefs(context, id).edit().putString("status", status).remove("at").remove("revision")
       .remove("error").putLong("updatedAt", System.currentTimeMillis()).commit())
     if (status != "unknown") runCatching { RitualWidgets.alarmChanged(context) }
   }
+
+  private fun operationIntent(context: Context, id: String) =
+    Intent(context, AlarmReceiver::class.java).putExtra(EXTRA_ID, id).apply {
+      // Retain the legacy identity for the migrated alarm.
+      if (id != AlarmConfig.ID) data = Uri.parse("geeta://alarm-clock/$id")
+    }
+
+  fun accepts(context: Context, config: AlarmConfig, at: Long): Boolean {
+    val p = prefs(context, config.id)
+    return at > 0 && p.getLong("at", 0L) == at && p.getLong("revision", -1L) == config.revision
+  }
+
+  fun upcoming(context: Context) = AlarmStore.all(context).mapNotNull { config ->
+    if (!config.enabled) return@mapNotNull null
+    val at = listOfNotNull(confirmedWidgetTime(context, config), AlarmSnooze.pendingAt(context, config.id))
+      .filter { it > System.currentTimeMillis() }.minOrNull() ?: return@mapNotNull null
+    config to at
+  }.minWithOrNull(compareBy({ it.second }, { it.first.id }))
 
   fun canScheduleExact(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true

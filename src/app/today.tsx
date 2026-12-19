@@ -1,3 +1,5 @@
+import { AlarmTimeWheel } from "@/components/alarm-time-wheel";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AruMascot } from "@/components/aru-mascot";
 import {
   DawnMeshBackdrop,
@@ -30,7 +32,6 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  ChevronUp,
   Clock3,
   Dumbbell,
   Leaf,
@@ -38,7 +39,7 @@ import {
   PenLine,
   Plus,
   Repeat2,
-  Sparkles,
+  CheckCircle2,
   SunMedium,
 } from "lucide-react-native";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
@@ -144,22 +145,21 @@ const TaskRow = memo(
           <View style={s.taskCopy}>
             <TextR
               style={[s.taskTitle, task.done && s.taskDone]}
-              numberOfLines={2}
             >
               {taskDisplayTitle(task, language)}
             </TextR>
             <View style={s.meta}>
-              <Clock3 size={12} color={C.muted} />
+              <Clock3 size={12} color={C.muted} style={s.noShrink} />
               <TextR style={s.metaText}>{translateText(task.time)}</TextR>
               <View style={s.categoryTag}>
-                <CategoryIcon size={11} color={C.greenDark} strokeWidth={2.2} />
+                <CategoryIcon size={11} color={C.greenDark} strokeWidth={2.2} style={s.noShrink} />
                 <TextR style={s.categoryText}>
                   {translateText(task.category)}
                 </TextR>
               </View>
               {task.recurrence === "daily" ? (
                 <View style={s.recurrenceTag}>
-                  <Repeat2 size={11} color={C.muted} />
+                  <Repeat2 size={11} color={C.muted} style={s.noShrink} />
                   <TextR style={s.recurrenceText}>{translate("Daily")}</TextR>
                 </View>
               ) : null}
@@ -225,24 +225,33 @@ function Choice({
   );
 }
 
+const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const MINUTES = Array.from({ length: 60 }, (_, i) => i);
+
 function TimeSelector({
   hour,
   minute,
   meridiem,
-  onHourChange,
-  onMinuteChange,
+  onHourDelta,
+  onMinuteDelta,
+  onHourMoving,
+  onMinuteMoving,
   onMeridiemChange,
   onPresetSelect,
 }: {
   hour: number;
   minute: number;
   meridiem: "AM" | "PM";
-  onHourChange: (h: number) => void;
-  onMinuteChange: (m: number) => void;
+  onHourDelta: (delta: number) => void;
+  onMinuteDelta: (delta: number) => void;
+  onHourMoving: (moving: boolean) => void;
+  onMinuteMoving: (moving: boolean) => void;
   onMeridiemChange: (m: "AM" | "PM") => void;
   onPresetSelect: (h: number, m: number, med: "AM" | "PM") => void;
 }) {
   const { t: translate, text: translateText } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
+  const isSmall = width < 360 || fontScale >= 1.2;
   const PRESETS = [
     { label: translate("Dawn 6:00 AM"), h: 6, m: 0, med: "AM" as const },
     { label: translate("Morning 8:30 AM"), h: 8, m: 30, med: "AM" as const },
@@ -251,73 +260,27 @@ function TimeSelector({
     { label: translate("Night 9:00 PM"), h: 9, m: 0, med: "PM" as const },
   ];
 
-  const updateHour = (dir: 1 | -1) => {
-    const next =
-      dir === 1 ? (hour === 12 ? 1 : hour + 1) : hour === 1 ? 12 : hour - 1;
-    onHourChange(next);
-  };
-
-  const updateMinute = (dir: 1 | -1) => {
-    const step = 5;
-    const next = (minute + dir * step + 60) % 60;
-    onMinuteChange(next);
-  };
-
   return (
     <View style={s.timePickerCard}>
       <View style={s.timePickerRow}>
-        {/* Hour Stepper */}
-        <View style={s.timeStepCol}>
-          <Pressable
-            accessibilityLabel={translate("Increase hour")}
-            onPress={() => updateHour(1)}
-            hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
-            style={({ pressed }) => [s.timeChevron, pressed && s.pressed]}
-          >
-            <ChevronUp size={20} color={C.primary} strokeWidth={2.5} />
-          </Pressable>
-          <View style={s.timeDisplayBox}>
-            <TextR serif style={s.timeDisplayText}>
-              {String(hour).padStart(2, "0")}
-            </TextR>
-          </View>
-          <Pressable
-            accessibilityLabel={translate("Decrease hour")}
-            onPress={() => updateHour(-1)}
-            hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
-            style={({ pressed }) => [s.timeChevron, pressed && s.pressed]}
-          >
-            <ChevronDown size={20} color={C.primary} strokeWidth={2.5} />
-          </Pressable>
-        </View>
-
-        <TextR serif style={s.timeColon}>
-          :
-        </TextR>
-
-        {/* Minute Stepper */}
-        <View style={s.timeStepCol}>
-          <Pressable
-            accessibilityLabel={translate("Increase minute")}
-            onPress={() => updateMinute(1)}
-            hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
-            style={({ pressed }) => [s.timeChevron, pressed && s.pressed]}
-          >
-            <ChevronUp size={20} color={C.primary} strokeWidth={2.5} />
-          </Pressable>
-          <View style={s.timeDisplayBox}>
-            <TextR serif style={s.timeDisplayText}>
-              {String(minute).padStart(2, "0")}
-            </TextR>
-          </View>
-          <Pressable
-            accessibilityLabel={translate("Decrease minute")}
-            onPress={() => updateMinute(-1)}
-            hitSlop={{ top: 8, bottom: 8, left: 10, right: 10 }}
-            style={({ pressed }) => [s.timeChevron, pressed && s.pressed]}
-          >
-            <ChevronDown size={20} color={C.primary} strokeWidth={2.5} />
-          </Pressable>
+        <View style={s.timeDigits}>
+          <AlarmTimeWheel
+            data={HOURS}
+            value={hour}
+            label={translate("Hour")}
+            onDelta={onHourDelta}
+            onMoving={onHourMoving}
+            small={isSmall}
+          />
+          <TextR serif style={s.timeColon}>:</TextR>
+          <AlarmTimeWheel
+            data={MINUTES}
+            value={minute}
+            label={translate("Minute")}
+            onDelta={onMinuteDelta}
+            onMoving={onMinuteMoving}
+            small={isSmall}
+          />
         </View>
 
         {/* AM / PM Selector */}
@@ -403,7 +366,18 @@ function TaskEditor({
   );
 
   const [error, setError] = useState("");
+  const [hourMoving, setHourMoving] = useState(false);
+  const [minuteMoving, setMinuteMoving] = useState(false);
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isSmallEditor = width < 360;
+
+  const shiftHour = (delta: number) => {
+    setHour((prev) => (((prev % 12) + delta) % 12 + 12) % 12 || 12);
+  };
+  const shiftMinute = (delta: number) => {
+    setMinute((prev) => ((prev + delta) % 60 + 60) % 60);
+  };
 
   const handlePresetSelect = (h: number, m: number, med: "AM" | "PM") => {
     setHour(h);
@@ -472,15 +446,25 @@ function TaskEditor({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={s.modalBackdrop} behavior="padding">
+      <GestureHandlerRootView style={{ flex: 1 }}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[
+          s.modalBackdrop,
+          { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
+        ]}
+      >
         <View
           accessibilityViewIsModal
           style={[
             s.editor,
+            isSmallEditor && s.editorCompact,
             { paddingBottom: Math.max(insets.bottom, 20), maxHeight: "90%" },
           ]}
         >
           <ScrollView
+            style={s.editorScroll}
+            scrollEnabled={!hourMoving && !minuteMoving}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={s.editorScrollContent}
@@ -547,14 +531,16 @@ function TaskEditor({
               />
             </View>
 
-            {/* Seamless Interactive Time Selector (No manual typing) */}
+            {/* Smooth Scrollable Wheel Time Selector */}
             {!anytime ? (
               <TimeSelector
                 hour={hour}
                 minute={minute}
                 meridiem={meridiem}
-                onHourChange={setHour}
-                onMinuteChange={setMinute}
+                onHourDelta={shiftHour}
+                onMinuteDelta={shiftMinute}
+                onHourMoving={setHourMoving}
+                onMinuteMoving={setMinuteMoving}
                 onMeridiemChange={setMeridiem}
                 onPresetSelect={handlePresetSelect}
               />
@@ -615,6 +601,7 @@ function TaskEditor({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -641,9 +628,13 @@ export default function Today() {
   }, [focused, active, store.ready, intentionId, addIntention, tasks, router]);
   const dockHeight = useDockHeight();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const isSmall = width < 360;
-  const isTablet = width >= 768;
+  const { width, fontScale } = useWindowDimensions();
+  const safeWidth = Math.max(0, width - insets.left - insets.right);
+  const gutter = safeWidth < 360 ? 14 : safeWidth < 600 ? 20 : 28;
+  const contentWidth = Math.min(safeWidth, 720) - gutter * 2;
+  const isSmall = contentWidth < 320;
+  const stackLabels = contentWidth / Math.max(fontScale, 1) < 250;
+  const mascotSize = stackLabels ? 64 : isSmall ? 84 : contentWidth >= 540 ? 112 : 104;
   const { listRef, onScroll, scrollBy } = useListTourBridge();
   useScreenTour("today", { enabled: store.ready && !editor });
 
@@ -717,6 +708,7 @@ export default function Today() {
     <View style={s.headerWrap}>
       <Header
         back
+        responsive
         eyebrow={translate("Today")}
         showActions={false}
         rightAction={<TourHelpButton screenId="today" />}
@@ -734,13 +726,13 @@ export default function Today() {
             })}
           </TextR>
           <View style={s.dailyPill}>
-            <Leaf size={11} color={C.primary} />
+            <Leaf size={11} color={C.primary} style={s.noShrink} />
             <TextR style={s.dailyText}>{translate("DAILY INTENTIONS")}</TextR>
           </View>
         </View>
         <AruMascot
           clip="tasks_pointing"
-          size={isSmall ? 88 : isTablet ? 116 : 104}
+          size={mascotSize}
           glow="day"
           animated={focused && active && !reduceMotion}
         />
@@ -759,7 +751,7 @@ export default function Today() {
         </TextR>
       </TourTarget>
 
-      <JaapHomeCard compact />
+      <JaapHomeCard compact={isSmall || stackLabels} />
 
       {store.loadError ? (
         <View style={s.notice}>
@@ -798,7 +790,7 @@ export default function Today() {
       ) : (
         <>
           <TourTarget id="today.rhythm" style={s.progressCard}>
-            <View style={s.progressTop}>
+            <View style={[s.progressTop, stackLabels && s.stackedLabels]}>
               <TextR style={s.progressTitle}>{translate("Daily rhythm")}</TextR>
               <TextR accessibilityLiveRegion="polite" style={s.progressCount}>
                 {tasks.length
@@ -853,7 +845,7 @@ export default function Today() {
   const bottomPadding = Math.max(dockHeight + insets.bottom + 36, 140);
 
   return (
-    <SafeAreaView style={s.screen} edges={["top"]}>
+    <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
       <DawnMeshBackdrop />
       <TourScrollProvider scrollBy={scrollBy}>
         <SectionList
@@ -869,13 +861,10 @@ export default function Today() {
           windowSize={7}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: isSmall ? 14 : isTablet ? 32 : 20,
-            paddingBottom: bottomPadding,
-            maxWidth: 640,
-            alignSelf: "center",
-            width: "100%",
-          }}
+          contentContainerStyle={[
+            s.listContent,
+            { paddingHorizontal: gutter, paddingBottom: bottomPadding },
+          ]}
           ListHeaderComponent={header}
           renderSectionHeader={({ section }) =>
             section.completed ? (
@@ -895,21 +884,20 @@ export default function Today() {
                   <ChevronDown
                     size={18}
                     color={C.primary}
-                    style={
-                      expanded
-                        ? { transform: [{ rotate: "180deg" }] }
-                        : undefined
-                    }
+                    style={[
+                      s.noShrink,
+                      expanded ? { transform: [{ rotate: "180deg" }] } : undefined,
+                    ]}
                   />
                 </Pressable>
               ) : null
             ) : (
-              <View style={s.sectionHeader}>
+              <View style={[s.sectionHeader, s.pendingHeader, stackLabels && s.stackedLabels]}>
                 <TextR style={s.sectionTitle}>
                   {translateText(section.title)}
                 </TextR>
                 <View style={s.sectionHeaderRight}>
-                  <TextR style={s.help}>
+                  <TextR style={s.pendingCountText}>
                     {translate("pendingCount", { count: tasks.length - done })}
                   </TextR>
                   <Pressable
@@ -921,7 +909,7 @@ export default function Today() {
                       pressed && s.pressed,
                     ]}
                   >
-                    <Plus size={13} color={C.primary} strokeWidth={2.8} />
+                    <Plus size={13} color={C.primary} strokeWidth={2.8} style={s.noShrink} />
                     <TextR style={s.headerAddText}>{translate("Add")}</TextR>
                   </Pressable>
                 </View>
@@ -932,7 +920,7 @@ export default function Today() {
             !section.completed && tasks.length > 0 && done === tasks.length ? (
               <View style={s.celebrationCard}>
                 <View style={s.celebrationIcon}>
-                  <Sparkles size={18} color={C.greenDark} strokeWidth={2.2} />
+                  <CheckCircle2 size={18} color={C.greenDark} strokeWidth={2.2} />
                 </View>
                 <View style={s.celebrationCopy}>
                   <TextR style={s.celebrationTitle}>
@@ -970,7 +958,7 @@ export default function Today() {
                         pressed && s.pressed,
                       ]}
                     >
-                      <Plus size={13} color={C.primary} strokeWidth={2.6} />
+                      <Plus size={13} color={C.primary} strokeWidth={2.6} style={s.noShrink} />
                       <TextR style={s.starterChipText}>
                         {translateText(starter.title)}
                       </TextR>
@@ -994,11 +982,11 @@ export default function Today() {
                       pressed && s.pressed,
                     ]}
                   >
-                    <Plus size={20} color="white" strokeWidth={2.5} />
+                    <Plus size={20} color="white" strokeWidth={2.5} style={s.noShrink} />
                     <TextR
                       style={[s.primaryText, isSmall && s.primaryTextSmall]}
                     >
-                      {translate("Add mindful task")}{" "}
+                      {translate("Add mindful task")}
                     </TextR>
                   </Pressable>
                 </TourTarget>
@@ -1016,6 +1004,8 @@ export default function Today() {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.surface },
+  noShrink: { flexShrink: 0 },
+  listContent: { width: "100%", maxWidth: 720, alignSelf: "center" },
   headerWrap: {
     width: "100%",
   },
@@ -1023,13 +1013,14 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     marginBottom: 14,
   },
-  heroCopy: { flex: 1, minWidth: 0, paddingRight: 8 },
-  title: { color: C.ink, fontSize: 28, fontWeight: "800", letterSpacing: -0.6 },
-  titleSmall: { fontSize: 24 },
-  subtitle: { color: C.inkSoft, fontSize: 14, marginTop: 4, fontWeight: "500" },
-  subtitleSmall: { fontSize: 12.5 },
+  heroCopy: { flex: 1, minWidth: 0 },
+  title: { color: C.ink, fontSize: 28, lineHeight: 35, fontWeight: "800", letterSpacing: -0.6 },
+  titleSmall: { fontSize: 24, lineHeight: 31 },
+  subtitle: { color: C.inkSoft, fontSize: 14, lineHeight: 20, marginTop: 4, fontWeight: "500" },
+  subtitleSmall: { fontSize: 12.5, lineHeight: 18 },
   dailyPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -1040,11 +1031,14 @@ const s = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 10,
     marginTop: 10,
+    maxWidth: "100%",
     borderWidth: 1,
     borderColor: "rgba(235,120,60,0.15)",
   },
   dailyText: {
-    fontSize: 9,
+    flexShrink: 1,
+    fontSize: 10,
+    lineHeight: 15,
     letterSpacing: 1.1,
     color: C.primary,
     fontWeight: "900",
@@ -1069,13 +1063,14 @@ const s = StyleSheet.create({
   teachingText: {
     color: C.ink,
     fontSize: 17,
-    lineHeight: 25,
+    lineHeight: 26,
     letterSpacing: -0.2,
   },
-  teachingTextSmall: { fontSize: 15, lineHeight: 22 },
+  teachingTextSmall: { fontSize: 15, lineHeight: 23 },
   source: {
     color: C.primary,
-    fontSize: 9.5,
+    fontSize: 10,
+    lineHeight: 15,
     fontWeight: "800",
     letterSpacing: 0.8,
     marginTop: 8,
@@ -1103,8 +1098,9 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  progressTitle: { color: C.ink, fontSize: 16, fontWeight: "800" },
-  progressCount: { color: C.primary, fontSize: 12.5, fontWeight: "800" },
+  progressTitle: { flexShrink: 1, color: C.ink, fontSize: 16, lineHeight: 22, fontWeight: "800" },
+  progressCount: { flexShrink: 1, color: C.primary, fontSize: 12.5, lineHeight: 18, fontWeight: "800" },
+  stackedLabels: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
   track: {
     height: 7,
     borderRadius: 4,
@@ -1119,9 +1115,11 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     minHeight: 48,
+    paddingVertical: 6,
     gap: 8,
   },
-  sectionTitle: { fontSize: 13, color: C.inkSoft, fontWeight: "800" },
+  pendingHeader: { flexWrap: "wrap" },
+  sectionTitle: { flexShrink: 1, minWidth: 0, fontSize: 13.5, lineHeight: 19, color: C.inkSoft, fontWeight: "800" },
   taskCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -1166,7 +1164,7 @@ const s = StyleSheet.create({
     color: C.ink,
     fontSize: 14.5,
     fontWeight: "700",
-    lineHeight: 20,
+    lineHeight: 21,
   },
   taskDone: { textDecorationLine: "line-through", color: C.muted },
   meta: {
@@ -1176,36 +1174,43 @@ const s = StyleSheet.create({
     gap: 6,
     marginTop: 5,
   },
-  metaText: { color: C.muted, fontSize: 11.5, fontWeight: "500" },
+  metaText: { color: C.muted, fontSize: 11.5, lineHeight: 17, fontWeight: "500" },
   categoryTag: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
     gap: 4,
     backgroundColor: "#EAF3E7",
     borderRadius: 8,
     paddingHorizontal: 7,
-    paddingVertical: 2.5,
+    paddingVertical: 3,
   },
   categoryText: {
     color: C.greenDark,
     fontSize: 10.5,
+    lineHeight: 15,
     fontWeight: "700",
+    flexShrink: 1,
   },
   recurrenceTag: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
     gap: 3,
     backgroundColor: "rgba(0,0,0,0.04)",
     borderRadius: 8,
     paddingHorizontal: 6,
-    paddingVertical: 2.5,
+    paddingVertical: 3,
   },
   recurrenceText: {
     color: C.muted,
     fontSize: 10.5,
+    lineHeight: 15,
     fontWeight: "600",
+    flexShrink: 1,
   },
   editButton: {
+    flexShrink: 0,
     paddingHorizontal: 12,
     paddingVertical: 14,
     alignItems: "center",
@@ -1254,14 +1259,17 @@ const s = StyleSheet.create({
     paddingVertical: 11,
   },
   primaryText: {
+    flexShrink: 1,
     color: "white",
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: "900",
     textAlign: "center",
     letterSpacing: 0.2,
   },
   primaryTextSmall: {
     fontSize: 14,
+    lineHeight: 20,
   },
   pressed: { opacity: 0.8, transform: [{ scale: 0.985 }] },
   help: { color: C.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
@@ -1271,8 +1279,8 @@ const s = StyleSheet.create({
     backgroundColor: "#FFF2E5",
     marginVertical: 8,
   },
-  error: { color: "#A53419", fontSize: 13, lineHeight: 19 },
-  link: { color: C.primary, fontSize: 14, fontWeight: "700" },
+  error: { color: "#A53419", fontSize: 13, lineHeight: 20 },
+  link: { color: C.primary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   textButton: {
     minHeight: 44,
     alignItems: "center",
@@ -1299,18 +1307,24 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: -4 },
     elevation: 8,
   },
+  editorCompact: {
+    paddingHorizontal: 16,
+  },
+  editorScroll: { flexGrow: 0, flexShrink: 1 },
   editorScrollContent: {
     paddingBottom: 16,
   },
   editorTitle: {
     color: C.ink,
     fontSize: 22,
+    lineHeight: 29,
     fontWeight: "800",
     marginBottom: 14,
   },
   label: {
     color: C.inkSoft,
     fontSize: 13,
+    lineHeight: 19,
     fontWeight: "700",
     marginTop: 12,
     marginBottom: 8,
@@ -1318,6 +1332,7 @@ const s = StyleSheet.create({
   input: {
     color: C.ink,
     fontSize: 16,
+    lineHeight: 22,
     minHeight: 50,
     borderWidth: 1,
     borderColor: "#DFC8B7",
@@ -1329,15 +1344,24 @@ const s = StyleSheet.create({
   choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   choice: {
     minHeight: 44,
+    maxWidth: "100%",
     justifyContent: "center",
     paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 22,
     backgroundColor: "#F5E9DD",
     borderWidth: 1,
     borderColor: "#ECD5C2",
   },
   choiceSelected: { backgroundColor: C.saffron, borderColor: C.saffron },
-  choiceText: { color: C.inkSoft, fontSize: 13, fontWeight: "700" },
+  choiceText: {
+    color: C.inkSoft,
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "700",
+    flexShrink: 1,
+    textAlign: "center",
+  },
   choiceTextSelected: { color: "white" },
   timePickerCard: {
     backgroundColor: "#FFFCF8",
@@ -1350,13 +1374,22 @@ const s = StyleSheet.create({
   },
   timePickerRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 10,
+  },
+  timeDigits: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    maxWidth: "100%",
   },
   timeStepCol: {
     alignItems: "center",
-    width: 60,
+    flexShrink: 1,
+    minWidth: 0,
   },
   timeChevron: {
     height: 28,
@@ -1365,8 +1398,10 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   timeDisplayBox: {
-    width: 58,
-    height: 48,
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
     borderRadius: 12,
     backgroundColor: "#FFF5EC",
     borderWidth: 1,
@@ -1389,7 +1424,8 @@ const s = StyleSheet.create({
     marginHorizontal: 2,
   },
   modalMeridiemTrack: {
-    marginLeft: 10,
+    flexDirection: "row",
+    maxWidth: "100%",
     padding: 3,
     borderRadius: 18,
     backgroundColor: "#F7E9DD",
@@ -1397,7 +1433,10 @@ const s = StyleSheet.create({
     borderColor: "#ECD5C2",
   },
   modalMeridiemBtn: {
-    paddingHorizontal: 12,
+    flexShrink: 1,
+    minWidth: 42,
+    minHeight: 38,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 14,
     alignItems: "center",
@@ -1412,6 +1451,7 @@ const s = StyleSheet.create({
   },
   modalMeridiemTxt: {
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: "800",
     color: C.muted,
   },
@@ -1428,8 +1468,9 @@ const s = StyleSheet.create({
     borderTopColor: "#ECD5C2",
   },
   presetChip: {
+    maxWidth: "100%",
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 14,
     backgroundColor: "#F8EFE7",
     borderWidth: 1,
@@ -1440,9 +1481,11 @@ const s = StyleSheet.create({
     borderColor: C.saffron,
   },
   presetText: {
-    fontSize: 11,
+    fontSize: 11.5,
+    lineHeight: 16,
     fontWeight: "700",
     color: C.inkSoft,
+    flexShrink: 1,
   },
   presetTextActive: {
     color: C.primary,
@@ -1459,8 +1502,16 @@ const s = StyleSheet.create({
   },
   sectionHeaderRight: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    flexShrink: 1,
+    maxWidth: "100%",
     alignItems: "center",
     gap: 10,
+  },
+  pendingCountText: {
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 17,
   },
   headerAddPill: {
     flexDirection: "row",
@@ -1470,11 +1521,13 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(229, 107, 39, 0.25)",
     borderRadius: 999,
-    paddingHorizontal: 10,
+    minHeight: 34,
+    paddingHorizontal: 11,
     paddingVertical: 5,
   },
   headerAddText: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     color: C.primary,
   },
@@ -1497,12 +1550,13 @@ const s = StyleSheet.create({
   emptyTitle: {
     color: C.ink,
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: "800",
   },
   emptySub: {
     color: C.muted,
     fontSize: 12.5,
-    lineHeight: 18,
+    lineHeight: 19,
     marginTop: 4,
   },
   starterWrap: {
@@ -1514,6 +1568,8 @@ const s = StyleSheet.create({
   starterChip: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
+    minHeight: 44,
     gap: 6,
     backgroundColor: "#FFF3E8",
     borderWidth: 1,
@@ -1523,8 +1579,10 @@ const s = StyleSheet.create({
     paddingVertical: 8,
   },
   starterChipText: {
+    flexShrink: 1,
     color: C.ink,
     fontSize: 12.5,
+    lineHeight: 18,
     fontWeight: "700",
   },
   celebrationCard: {
@@ -1541,6 +1599,7 @@ const s = StyleSheet.create({
   celebrationIcon: {
     width: 36,
     height: 36,
+    flexShrink: 0,
     borderRadius: 18,
     backgroundColor: "rgba(92, 157, 104, 0.16)",
     alignItems: "center",
@@ -1553,11 +1612,13 @@ const s = StyleSheet.create({
   celebrationTitle: {
     color: C.greenDark,
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "800",
   },
   celebrationSub: {
     color: C.muted,
     fontSize: 12,
+    lineHeight: 18,
     marginTop: 2,
   },
 });

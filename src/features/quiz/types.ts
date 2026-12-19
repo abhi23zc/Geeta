@@ -18,10 +18,11 @@ export type QuizSession = {
   phase: 'handover' | 'question' | 'feedback' | 'results'; players: string[];
   acknowledged: string[]; startedAt: string;
 };
-export type RoundSummary = { id: string; mode: Mode; topic: string; difficulty: Difficulty | 'any'; score: number; total: number; date: string; playerScores: number[]; players: string[] };
+export type RoundSummary = { id: string; mode: Mode; topic: string; difficulty: Difficulty | 'any'; score: number; total: number; date: string; completedAt?: string; playerScores: number[]; players: string[] };
 export type QuizProgress = {
   pendingRewards?: { id: string; kind: 'quiz'; completedAt: string }[];
   version: 1; settings: { language: Language; textSize: 'standard' | 'large' | 'extra'; haptics: boolean };
+  previousRevisions?: Record<string, QuestionProgress>;
   questions: Record<string, QuestionProgress>; saved: string[];
   lessons: Record<string, { complete: boolean; best: number }>;
   active: QuizSession | null; history: RoundSummary[];

@@ -55,6 +55,7 @@ const templates: [RegExp, (...args: string[]) => string][] = [
   [/^Your question (\d+) of 5$/, n => `Aapka question ${n}/5`],
   [/^Question (\d+) of (\d+)$/, (a,b) => `Question ${a}/${b}`],
   [/^(\d+) questions available for this round\. No timer\.$/, n => `Is round ke liye ${n} questions available hain. Koi timer nahi.`],
+  [/^(\d+) questions ready for this round\. 60s per question\.$/, n => `Is round ke liye ${n} questions ready hain. Har question 60s.`],
 ];
 export function quizHinglishCopy(en: string): string {
   if (Object.hasOwn(quizHinglish, en)) return quizHinglish[en];

@@ -1,6 +1,8 @@
 package expo.modules.morningalarm
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 object AlarmStore {
   private const val PREFS = "morning_ritual_alarm"
@@ -13,7 +15,33 @@ object AlarmStore {
     context.createDeviceProtectedStorageContext()
       .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  fun get(context: Context): AlarmConfig? {
+  fun all(context: Context): List<AlarmConfig> {
+    val raw = prefs(context).getString("alarms", null)
+    if (raw == null) return listOfNotNull(legacy(context))
+    val entries = JSONArray(raw)
+    return (0 until entries.length()).map { index ->
+      val entry = entries.getJSONObject(index)
+      val days = entry.getJSONArray("weekdays")
+      AlarmConfig(
+        id = entry.getString("id"),
+        hour = entry.getInt("hour"),
+        minute = entry.getInt("minute"),
+        weekdays = (0 until days.length()).map(days::getString).toSet(),
+        enabled = entry.getBoolean("enabled"),
+        toneKind = entry.getString("toneKind"),
+        toneKey = entry.optString("toneKey").ifEmpty { null },
+        gradualVolume = entry.getBoolean("gradualVolume"),
+        vibration = entry.getBoolean("vibration"),
+        revision = entry.getLong("revision"),
+      )
+    }
+  }
+
+  fun get(context: Context, id: String = AlarmConfig.ID) = all(context).find { it.id == id }
+  fun activeId(context: Context) = prefs(context).getString("activeAlarmId", AlarmConfig.ID) ?: AlarmConfig.ID
+  fun active(context: Context) = get(context, activeId(context))
+
+  private fun legacy(context: Context): AlarmConfig? {
     val p = prefs(context)
     if (!p.getBoolean(KEY_CONFIGURED, false)) return null
     return AlarmConfig(
@@ -29,23 +57,32 @@ object AlarmStore {
     )
   }
 
+  private fun write(context: Context, alarms: List<AlarmConfig>) {
+    val entries = JSONArray()
+    alarms.forEach { alarm ->
+      entries.put(JSONObject()
+        .put("id", alarm.id).put("hour", alarm.hour).put("minute", alarm.minute)
+        .put("weekdays", JSONArray(alarm.weekdays.toList())).put("enabled", alarm.enabled)
+        .put("toneKind", alarm.toneKind).put("toneKey", alarm.toneKey ?: "")
+        .put("gradualVolume", alarm.gradualVolume).put("vibration", alarm.vibration)
+        .put("revision", alarm.revision))
+    }
+    check(prefs(context).edit().putString("alarms", entries.toString()).commit()) { "Could not save alarm settings" }
+  }
+
   fun put(context: Context, config: AlarmConfig): AlarmConfig {
-    AlarmSnooze.cancel(context)
-    val next = config.copy(revision = (get(context)?.revision ?: 0L) + 1L)
-    prefs(context).edit()
-      .putBoolean(KEY_CONFIGURED, true)
-      .putInt("hour", next.hour)
-      .putInt("minute", next.minute)
-      .putStringSet("weekdays", next.weekdays)
-      .putBoolean("enabled", next.enabled)
-      .putString("tone_kind", next.toneKind)
-      .putString("tone_key", next.toneKey)
-      .putBoolean("gradual_volume", next.gradualVolume)
-      .putBoolean("vibration", next.vibration)
-      .remove("snooze_minutes")
-      .putLong("revision", next.revision)
-      .commit().also { check(it) { "Could not save alarm settings" } }
+    val alarms = all(context)
+    val next = config.copy(revision = (alarms.find { it.id == config.id }?.revision ?: 0L) + 1L)
+    write(context, alarms.filterNot { it.id == next.id } + next)
+    AlarmSnooze.cancel(context, next.id)
+    AlarmQueue.remove(context, next.id)
     return next
+  }
+
+  fun remove(context: Context, id: String) {
+    write(context, all(context).filterNot { it.id == id })
+    AlarmSnooze.cancel(context, id)
+    AlarmQueue.remove(context, id)
   }
 
   fun setEnabled(context: Context, enabled: Boolean): AlarmConfig? {
@@ -53,8 +90,9 @@ object AlarmStore {
     return put(context, current.copy(enabled = enabled))
   }
 
-  fun setRinging(context: Context, ringing: Boolean, triggeredAt: Long = 0L, scheduledAt: Long = 0L) {
+  fun setRinging(context: Context, ringing: Boolean, triggeredAt: Long = 0L, scheduledAt: Long = 0L, id: String = activeId(context)) {
     prefs(context).edit()
+      .putString("activeAlarmId", id)
       .putBoolean(KEY_RINGING, ringing)
       .putLong(KEY_TRIGGERED_AT, if (ringing) triggeredAt else 0L)
       .putLong(KEY_SCHEDULED_AT, if (ringing) scheduledAt else 0L)

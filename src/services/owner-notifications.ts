@@ -59,9 +59,7 @@ async function api(path: string, body: unknown) {
 export async function configureOwnerChannels() {
   if (Platform.OS !== 'android') return;
   await Promise.all([
-    // SDK 57 treats an explicit sound string as a bundled custom file. Omit it
-    // to use Android's default notification sound; null remains silent below.
-    Notifications.setNotificationChannelAsync(OWNER_CHANNEL, { name: 'Owner announcements', importance: Notifications.AndroidImportance.DEFAULT }),
+    Notifications.setNotificationChannelAsync(OWNER_CHANNEL, { name: 'Owner announcements', importance: Notifications.AndroidImportance.DEFAULT, sound: 'task_flute.mp3' }),
     Notifications.setNotificationChannelAsync(OWNER_SILENT_CHANNEL, { name: 'Owner announcements (silent)', importance: Notifications.AndroidImportance.DEFAULT, sound: null, enableVibrate: false }),
   ]);
 }

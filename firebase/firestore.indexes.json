@@ -44,6 +44,26 @@
       "collectionGroup": "accountProgress",
       "fieldPath": "snapshot",
       "indexes": []
+    },
+    {
+      "collectionGroup": "quizAccounts",
+      "fieldPath": "data",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "quizMastery",
+      "fieldPath": "items",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "quizDraftParts",
+      "fieldPath": "text",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "quizDelivery",
+      "fieldPath": "seed",
+      "indexes": []
     }
   ]
 }

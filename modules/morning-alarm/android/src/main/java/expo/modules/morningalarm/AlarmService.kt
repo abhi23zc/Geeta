@@ -44,37 +44,38 @@ class AlarmService : Service() {
     activeService = this
   }
 
-  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
+    synchronized(AlarmScheduler) { handleStart(intent) }
+
+  private fun handleStart(intent: Intent?): Int {
     AlarmLog.initialize(this)
     if (intent?.action == ACTION_STOP) {
       val expected = intent.getLongExtra(AlarmScheduler.EXTRA_SCHEDULED_AT, -1L)
-      if (!AlarmPolicy.acceptsStop(expected, occurrenceAt)) {
+      val expectedSession = intent.getStringExtra(AlarmPresentation.EXTRA_SESSION_ID)
+      if (!AlarmPolicy.acceptsStop(expected, occurrenceAt) || (expectedSession != null && expectedSession != sessionId)) {
         if (occurrenceAt == 0L) stopSelf()
         return if (occurrenceAt == 0L) START_NOT_STICKY else START_STICKY
       }
       stopAlarm(intent.getStringExtra(EXTRA_REASON) ?: "stopped")
       return START_NOT_STICKY
     }
+    val alarmId = intent?.getStringExtra(AlarmScheduler.EXTRA_ID) ?: AlarmStore.activeId(this)
+    val queued = if (intent == null) AlarmQueue.recover(this, alarmId, AlarmStore.scheduledAt(this))
+      else if (intent.getBooleanExtra("test", false)) null
+      else AlarmQueue.next(this)
     if (intent != null) {
       val test = intent.getBooleanExtra("test", false)
       val at = intent.getLongExtra(AlarmScheduler.EXTRA_SCHEDULED_AT, -1L)
-      val state = AlarmPresentation.state(this)
-      val config = AlarmStore.get(this)
-      val stale = !test && (config?.enabled != true || intent.getLongExtra(AlarmScheduler.EXTRA_REVISION, -1L) != config.revision)
-      val ended = state["sessionId"] == "$at:$test" && state["terminationReason"] != null
-      val alreadyDismissed = state["sessionId"] == "$at:$test" && (state["stage"] != "wake" || !AlarmStore.isRinging(this))
-      val snooze = intent.getBooleanExtra("snooze", false) && AlarmSnooze.accepts(this, at, config?.revision ?: -1)
-      if (stale || (!snooze && (ended || alreadyDismissed))) {
-        AlarmLog.event("service_start_rejected", "stale=$stale ended=$ended dismissed=$alreadyDismissed")
-        if (occurrenceAt == 0L) stopSelf()
-        return if (occurrenceAt == 0L) START_NOT_STICKY else START_STICKY
+      val revision = intent.getLongExtra(AlarmScheduler.EXTRA_REVISION, -1L)
+      val valid = test || (queued?.id == alarmId && queued.at == at && queued.revision == revision)
+      if (!valid || AlarmQueue.busy(this)) {
+        if (!AlarmStore.isRinging(this)) {
+          AlarmQueue.arm(this)
+          stopSelf()
+          return START_NOT_STICKY
+        }
+        return START_STICKY
       }
-    }
-
-    if (occurrenceAt > 0L && AlarmStore.isRinging(this)) {
-      if (AlarmStore.isTest(this) && intent != null && !intent.getBooleanExtra("test", false)) {
-        stopAlarm("test-preempted", finishService = false)
-      } else return START_STICKY
     }
     if (intent == null && !AlarmStore.isRinging(this)) {
       AlarmLog.event("service_restart_rejected", "no active alarm")
@@ -82,7 +83,7 @@ class AlarmService : Service() {
       return START_NOT_STICKY
     }
     val test = intent?.getBooleanExtra("test", false) ?: AlarmStore.isTest(this)
-    val config = (if (test) AlarmConfig(hour = 0, minute = 0, weekdays = emptySet(), enabled = true, gradualVolume = false, vibration = true, revision = 0) else AlarmStore.get(this)?.takeIf { it.enabled }) ?: run {
+    val config = (if (test) AlarmConfig(hour = 0, minute = 0, weekdays = emptySet(), enabled = true, gradualVolume = false, vibration = true, revision = 0) else AlarmStore.get(this, alarmId)?.takeIf { it.enabled }) ?: run {
       stopSelf()
       return START_NOT_STICKY
     }
@@ -93,17 +94,16 @@ class AlarmService : Service() {
     occurrenceAt = scheduledAt
     gradual = config.gradualVolume
     AlarmStore.setTest(this, test)
-    AlarmStore.setRinging(this, true, startedAt, scheduledAt)
-    if (intent?.getBooleanExtra("snooze", false) == true) AlarmSnooze.delivered(this)
+    AlarmStore.setRinging(this, true, startedAt, scheduledAt, if (test) AlarmConfig.ID else alarmId)
     // Reward storage must never prevent alarm delivery.
-    runCatching { RitualRewards.begin(this, scheduledAt, test) }
+    runCatching { RitualRewards.begin(this, scheduledAt, test, AlarmStore.activeId(this)) }
       .onFailure { AlarmLog.event("reward_receipt_failed", it.javaClass.simpleName) }
     runCatching { AlarmPresentation.begin(this, scheduledAt, test) }
       .onFailure { AlarmLog.event("session_save_failed", it.javaClass.simpleName) }
     sessionId = AlarmPresentation.state(this)["sessionId"] as? String
     AlarmLog.event("service_start", "scheduledAt=$scheduledAt")
     deliveryGeneration++
-    minimalNotification = deliveryPrefs().getLong("retriedAt", -1L) == scheduledAt
+    minimalNotification = deliveryPrefs().getString("retriedSession", null) == sessionId
     acquireWakeLock()
     // Access may change between receiver delivery and foreground promotion.
     val promoted = runCatching {
@@ -117,6 +117,10 @@ class AlarmService : Service() {
       AlarmPresentation.end(this)
       stopAlarm("foreground-promotion-failed")
       return START_NOT_STICKY
+    }
+    if (queued != null) {
+      if (queued.snooze) AlarmSnooze.delivered(this, alarmId)
+      AlarmQueue.remove(this, alarmId)
     }
     // Notification is intentionally posted first: if Android rejects this
     // direct background launch, its full-screen PendingIntent remains the safe path.
@@ -148,7 +152,7 @@ class AlarmService : Service() {
   private fun startSound(config: AlarmConfig) {
     MusicService.takeOwnership("alarm")
     val local = if (AlarmPolicy.useDownloadedTone(config.toneKind)) runCatching { ContentFiles.resolve(this, ContentFiles.key(config.toneKey)) }.getOrNull() else null
-    val cycleTrack = if (AlarmPolicy.useDownloadedTone(config.toneKind)) runCatching { AlarmCycles.session(this, ContentFiles.key(config.toneKey), occurrenceAt) }.getOrNull() else null
+    val cycleTrack = if (AlarmPolicy.useDownloadedTone(config.toneKind)) runCatching { AlarmCycles.session(this, ContentFiles.key(config.toneKey), occurrenceAt, config.id) }.getOrNull() else null
     val cycleFile = runCatching { AlarmCycles.resolveSession(this, cycleTrack) }.getOrNull()
     val choices = listOfNotNull(
       cycleFile?.let { android.net.Uri.fromFile(it) to "cycle" },
@@ -252,7 +256,7 @@ class AlarmService : Service() {
       if (action != "monitor") {
         if (action == "retry") {
           minimalNotification = true
-          deliveryPrefs().edit().putLong("retriedAt", at).apply()
+          deliveryPrefs().edit().putString("retriedSession", sessionId).apply()
           val posted = runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(initialDelivery = false)) }
             .onFailure { AlarmLog.event("notification_retry_failed", "occurrence=$at ${it.javaClass.simpleName}") }.isSuccess
           if (!posted) { deliveryFailed(at); return@postDelayed }
@@ -280,7 +284,7 @@ class AlarmService : Service() {
     cancelVibration()
     wakeLock?.takeIf { it.isHeld }?.release()
     wakeLock = null
-    if (reason != "snoozed") runCatching { AlarmCycles.releaseSession(this, occurrenceAt) }
+    if (reason != "snoozed") runCatching { AlarmCycles.releaseSession(this, occurrenceAt, AlarmStore.activeId(this)) }
     AlarmStore.setRinging(this, false)
     AlarmStore.setTest(this, false)
     if (reason == "notification-delivery-failed" || reason == "timeout" || reason == "foreground-promotion-failed" || reason == "service-destroyed") {
@@ -290,6 +294,7 @@ class AlarmService : Service() {
     AlarmEvents.emit("alarmStopped", mapOf("reason" to reason, "sessionId" to sessionId))
     stopForeground(STOP_FOREGROUND_REMOVE)
     if (finishService) stopSelf()
+    AlarmQueue.arm(this)
   }
 
   private fun volumeProgress(): Float {
@@ -331,15 +336,16 @@ class AlarmService : Service() {
         .setAction(ACTION_START)
         .putExtra(AlarmScheduler.EXTRA_SCHEDULED_AT, scheduledAt)
 
-    fun stopIntent(context: Context, reason: String, occurrence: Long = AlarmStore.scheduledAt(context)) =
+    fun stopIntent(context: Context, reason: String, occurrence: Long = AlarmStore.scheduledAt(context), session: String? = null) =
       Intent(context, AlarmService::class.java)
         .setAction(ACTION_STOP)
         .putExtra(EXTRA_REASON, reason)
+        .putExtra(AlarmPresentation.EXTRA_SESSION_ID, session)
         .putExtra(AlarmScheduler.EXTRA_SCHEDULED_AT, occurrence)
 
     fun stateMap(context: Context): Map<String, Any?> {
       val triggeredAt = AlarmStore.triggeredAt(context)
-      val progress = if (!AlarmStore.isRinging(context)) 0.0 else if (AlarmStore.isTest(context) || AlarmStore.get(context)?.gradualVolume == false) 1.0 else
+      val progress = if (!AlarmStore.isRinging(context)) 0.0 else if (AlarmStore.isTest(context) || AlarmStore.active(context)?.gradualVolume == false) 1.0 else
         ((System.currentTimeMillis() - triggeredAt).toDouble() / GRADUAL_MS).coerceIn(0.0, 1.0)
       return mapOf(
         "snoozeAvailable" to AlarmSnooze.available(context),

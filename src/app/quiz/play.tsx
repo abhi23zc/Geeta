@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { DailyGoalCard } from '@/features/progress/daily-goal-card';
 import {
   AccessibilityInfo,
+  AppState,
   Pressable,
   StyleSheet,
   View,
@@ -13,10 +14,12 @@ import {
   usePreventRemove,
 } from 'expo-router/react-navigation';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import {
   Bookmark,
   CheckCircle2,
+  Clock,
   FileText,
   HelpCircle,
   RotateCcw,
@@ -30,8 +33,10 @@ import { track } from '@/analytics/events';
 import { offerStoreReview } from '@/features/reviews/coordinator';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
 import {
+  QUIZ_QUESTION_SECONDS,
   bestKey,
   continueSession,
+  expireQuestion,
   scoreSession,
   restartActiveSession,
   submitAnswer,
@@ -49,7 +54,7 @@ import {
   useCopy,
 } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
+import { TourTarget, useScreenTour, useScreenTourContext } from '@/features/screen-tour';
 
 export default function Play() {
   const { bank, progress, busy, commit } = useQuiz();
@@ -58,9 +63,22 @@ export default function Play() {
   const t = useCopy();
 
   const [selection, setSelection] = useState<{ key: string; id: string } | null>(null);
+  const [soundMuted, setSoundMuted] = useState(false);
+  const tickPlayer = useAudioPlayer(require('../../../assets/sounds/quiz-tick.wav'));
+  const tockPlayer = useAudioPlayer(require('../../../assets/sounds/quiz-tock.wav'));
+  const timeoutPlayer = useAudioPlayer(require('../../../assets/sounds/quiz-timeout.wav'));
   const focused = useIsFocused();
   const reduced = useReducedMotion();
   const alarm = useAlarmPresentation();
+  const tour = useScreenTourContext();
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', next => {
+      setAppActive(next === 'active');
+    });
+    return () => sub.remove();
+  }, []);
 
   const session = progress?.active;
   const visibleResults = useRef<string | null>(null);
@@ -88,6 +106,67 @@ export default function Play() {
 
   const questionKey = `${session?.id}:${q?.id}`;
   const selected = selection?.key === questionKey ? selection.id : null;
+  const [timer, setTimer] = useState<{ key: string; seconds: number }>({
+    key: questionKey,
+    seconds: QUIZ_QUESTION_SECONDS,
+  });
+  const secondsLeft = timer.key === questionKey ? timer.seconds : QUIZ_QUESTION_SECONDS;
+  const expiredKeyRef = useRef<string | null>(null);
+
+  const timerRunning =
+    !!session &&
+    !!q &&
+    session.phase === 'question' &&
+    focused &&
+    appActive &&
+    !alarm.active &&
+    !busy &&
+    !tour.activeTour;
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = setInterval(() => {
+      setTimer(prev => {
+        const current = prev.key === questionKey ? prev.seconds : QUIZ_QUESTION_SECONDS;
+        return { key: questionKey, seconds: current > 0 ? current - 1 : 0 };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [questionKey, timerRunning]);
+
+  useEffect(() => {
+    if (!timerRunning || secondsLeft <= 0 || secondsLeft >= QUIZ_QUESTION_SECONDS) return;
+    if (!soundMuted) {
+      const player = secondsLeft % 2 === 1 ? tickPlayer : tockPlayer;
+      player.volume = secondsLeft <= 10 ? 0.65 : 0.32;
+      void player.seekTo(0).then(() => player.play()).catch(() => undefined);
+    }
+    if (secondsLeft <= 5 && progress?.settings.haptics) {
+      void Haptics.selectionAsync().catch(() => undefined);
+    }
+  }, [progress?.settings.haptics, secondsLeft, soundMuted, tickPlayer, timerRunning, tockPlayer]);
+
+  useEffect(() => {
+    if (!timerRunning || secondsLeft > 0 || !session || !q) return;
+    if (expiredKeyRef.current === questionKey) return;
+    expiredKeyRef.current = questionKey;
+    if (!soundMuted) {
+      timeoutPlayer.volume = 0.85;
+      void timeoutPlayer.seekTo(0).then(() => timeoutPlayer.play()).catch(() => undefined);
+    }
+    void commit(p => expireQuestion(p)).then(committed => {
+      if (committed) {
+        AccessibilityInfo.announceForAccessibility(
+          t('Time is up. Explanation follows.', 'समय समाप्त। आगे व्याख्या है।')
+        );
+        if (progress?.settings.haptics) {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+        }
+      } else {
+        expiredKeyRef.current = null;
+      }
+    });
+  }, [commit, progress?.settings.haptics, q, questionKey, secondsLeft, session, t, timerRunning]);
 
   const leave = useCallback(
     (done: () => void) => {
@@ -281,7 +360,7 @@ export default function Play() {
             </View>
             {session.players.map((player, i) => (
               <View key={i} style={s.playerScoreRow}>
-                <Copy style={{ fontWeight: '700' }}>{player}</Copy>
+                <Copy style={{ fontWeight: '700', flex: 1, minWidth: 0 }}>{player}</Copy>
                 <View style={s.playerScorePill}>
                   <Copy style={{ color: C.primary, fontWeight: '800' }}>
                     {summary?.playerScores[i] ?? 0} / 5
@@ -329,9 +408,9 @@ export default function Play() {
           </Copy>
           {missed.length === 0 ? (
             <Panel emerald>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <CheckCircle2 size={16} color={C.greenDark} />
-                <Copy style={{ color: C.greenDark, fontWeight: '700' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <CheckCircle2 size={16} color={C.greenDark} style={{ flexShrink: 0 }} />
+                <Copy style={{ color: C.greenDark, fontWeight: '700', flex: 1, minWidth: 0 }}>
                   {t('Outstanding! You answered every question correctly.', 'अद्भुत! आपने हर प्रश्न का सही उत्तर दिया।')}
                 </Copy>
               </View>
@@ -348,8 +427,8 @@ export default function Play() {
                 </Copy>
                 {question.source && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
-                    <FileText size={12} color={C.muted} />
-                    <Copy small style={{ color: C.muted, fontStyle: 'italic' }}>
+                    <FileText size={12} color={C.muted} style={{ flexShrink: 0 }} />
+                    <Copy small style={{ color: C.muted, fontStyle: 'italic', flex: 1, minWidth: 0 }}>
                       {question.source[lang]}
                     </Copy>
                   </View>
@@ -422,6 +501,7 @@ export default function Play() {
           <Button
             primary
             disabled={busy}
+            style={{ alignSelf: 'stretch' }}
             label={t('I am ready! →', 'मैं तैयार हूं! →')}
             onPress={() => {
               void commit(p =>
@@ -438,6 +518,7 @@ export default function Play() {
 
   // ─── 3. ACTIVE QUESTION & FEEDBACK PHASE ───────────────────────────────────
   const answered = session.phase === 'feedback';
+  const timedOut = answered && session.answers[q.id] === '__timeout__';
   const correct = session.answers[q.id] === q.correct;
   const isSaved = progress?.saved.includes(q.id);
   const currentPlayerName =
@@ -461,6 +542,10 @@ export default function Play() {
       <QuizProgressBar
         current={session.index + 1}
         total={session.questions.length}
+        secondsLeft={!answered ? secondsLeft : undefined}
+        totalSeconds={QUIZ_QUESTION_SECONDS}
+        soundMuted={soundMuted}
+        onToggleSound={() => setSoundMuted(m => !m)}
       />
 
       {/* 3D Question Card */}
@@ -552,17 +637,23 @@ export default function Play() {
               <View
                 style={[
                   s.feedbackIconWrap,
-                  { backgroundColor: correct ? '#34A853' : C.saffron },
+                  { backgroundColor: correct ? '#34A853' : timedOut ? '#D97706' : C.saffron },
                 ]}
               >
                 {correct ? (
                   <CheckCircle2 size={20} color="#FFFFFF" />
+                ) : timedOut ? (
+                  <Clock size={20} color="#FFFFFF" />
                 ) : (
                   <HelpCircle size={20} color="#FFFFFF" />
                 )}
               </View>
-              <Copy title style={{ fontSize: 18, color: correct ? '#1B5E20' : C.primary }}>
-                {correct ? t('Correct Discovery! ✓', 'बिल्कुल सही! ✓') : t('Let us discover why', 'आइए समझें')}
+              <Copy title style={{ fontSize: 18, color: correct ? '#1B5E20' : C.primary, flex: 1, minWidth: 0 }}>
+                {correct
+                  ? t('Correct Discovery! ✓', 'बिल्कुल सही! ✓')
+                  : timedOut
+                  ? t('Time’s up!', 'समय समाप्त!')
+                  : t('Let us discover why', 'आइए समझें')}
               </Copy>
             </View>
 
@@ -572,13 +663,13 @@ export default function Play() {
           </Panel>
 
           {/* Save Wisdom & Continue Controls */}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={s.feedbackActionsRow}>
             <Button
               variant="outline"
               disabled={busy}
               icon={<Bookmark size={18} color={isSaved ? C.primary : C.muted} />}
               label={isSaved ? t('Saved ✓', 'सहेजा गया ✓') : t('Save wisdom', 'सहेजें')}
-              style={{ flex: 1 }}
+              style={s.saveWisdomBtn}
               onPress={saveQuestion}
             />
             <Button
@@ -589,7 +680,7 @@ export default function Play() {
                   ? t('See results →', 'परिणाम देखें →')
                   : t('Next question →', 'अगला प्रश्न →')
               }
-              style={{ flex: 1.4 }}
+              style={s.nextQuestionBtn}
               onPress={() => {
                 if (!bank) return;
                 const completesRound = session.index + 1 === session.questions.length;
@@ -618,7 +709,7 @@ export default function Play() {
 
 const s = StyleSheet.create({
   resetButton: {
-    minHeight: 48, minWidth: 48, paddingHorizontal: 8,
+    minHeight: 38, minWidth: 40, paddingHorizontal: 10, paddingVertical: 6,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
     borderRadius: 16, borderWidth: 1, borderColor: 'rgba(225, 205, 190, 0.8)',
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -641,14 +732,18 @@ const s = StyleSheet.create({
   },
   questionHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   questionNumberBadge: {
     backgroundColor: 'rgba(255, 237, 215, 0.9)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   questionNumberText: {
     fontSize: 11,
@@ -699,6 +794,20 @@ const s = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  feedbackActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  saveWisdomBtn: {
+    flexGrow: 1,
+    flexBasis: 135,
+  },
+  nextQuestionBtn: {
+    flexGrow: 1.4,
+    flexBasis: 175,
   },
   celebrationCard: {
     backgroundColor: 'rgba(255, 250, 242, 0.98)',
@@ -757,6 +866,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(235, 200, 150, 0.4)',
@@ -766,6 +876,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 10,
+    flexShrink: 0,
   },
   missedCard: {
     gap: 6,

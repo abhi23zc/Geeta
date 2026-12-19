@@ -44,8 +44,8 @@ export default function Journey() {
       <View style={s.statsHeader}>
         <View style={s.statsHeaderInfo}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Compass size={18} color={C.primary} />
-            <Copy title style={{ fontSize: 16 }}>
+            <Compass size={18} color={C.primary} style={{ flexShrink: 0 }} />
+            <Copy title style={{ fontSize: 16, flex: 1, minWidth: 0 }}>
               {completedCount} / {totalLessons} {t('Lessons Completed', 'पाठ पूरे किए')}
             </Copy>
           </View>
@@ -126,7 +126,7 @@ export default function Journey() {
                   )}
                 </View>
 
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <View style={s.lessonTopicTag}>
                     <Copy small style={s.lessonTopicTagText}>
                       {topicName}
@@ -240,6 +240,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(240, 225, 210, 0.8)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   lessonIconCircleCompleted: {
     backgroundColor: '#34A853',
@@ -249,6 +250,7 @@ const s = StyleSheet.create({
   },
   lessonTopicTag: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
   },
@@ -256,6 +258,7 @@ const s = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: C.muted,
+    flexShrink: 1,
   },
   nextTag: {
     flexDirection: 'row',
@@ -279,6 +282,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    flexShrink: 0,
     backgroundColor: 'rgba(255, 240, 200, 0.9)',
     paddingHorizontal: 8,
     paddingVertical: 4,

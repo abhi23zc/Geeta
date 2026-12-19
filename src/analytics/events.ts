@@ -52,11 +52,16 @@ type Events = {
   jaap_session_control: Episode & { action: 'paused' | 'resumed' | 'discarded' };
   jaap_session_completed: Episode & { active_minutes: number; chant_count: number };
   jaap_preference_changed: { preference: 'mala' | 'mantra' | 'target' | 'reminder' };
+  quiz_content_delivery: { result: 'downloaded' | 'fallback' };
+  quiz_account_sync_failed: Record<string, never>;
   quiz_started: Visit & { question_count: number; quiz_mode: string };
   quiz_answer_submitted: Visit & { is_correct: boolean; question_difficulty: string; question_index: number; quiz_mode: string };
   quiz_completed: Visit & { correct_answer_count: number; question_count: number; quiz_mode: string };
   quiz_round_action: Visit & { action: 'resumed' | 'discarded'; quiz_mode: string };
   quiz_option_changed: { option: 'mode' | 'topic' | 'difficulty' | 'count' | 'history_filter'; value: string | number };
+  horoscope_sign_selected: { sign: string; via: 'grid' | 'pin' };
+  horoscope_period_changed: { sign: string; period: 'daily' | 'weekly' | 'monthly' };
+  horoscope_shared: { sign: string; period: 'daily' | 'weekly' | 'monthly' };
   subscription_action: { action: 'paywall' | 'purchase' | 'restore' | 'manage' | 'refresh'; outcome: Outcome | 'requested' };
 } & Record<`shloka_audio_${AudioAction}` | `music_audio_${AudioAction}`, Audio>
   & Record<`one_minute_pause_${PauseAction}`, Episode>;

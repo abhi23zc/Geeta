@@ -90,6 +90,6 @@ test('history route is virtualized and read-only with an explicit Quiz Home back
   assert.match(ui, /bank && progress \? \(\s*children/);
   assert.match(ui, /label=\{t\('Retry'/);
   const provider = await readFile(new URL('../src/features/quiz/provider.tsx', import.meta.url), 'utf8');
-  assert.match(provider, /AsyncStorage\.removeItem\(QUIZ_STORAGE_KEY\)/);
+  assert.match(provider, /await mutate\(async state => \(\{ \.\.\.state, progress: \{ \.\.\.emptyProgress\(\)/);
   assert.doesNotMatch(provider, /AsyncStorage\.(?:clear|multiRemove)\(/);
 });

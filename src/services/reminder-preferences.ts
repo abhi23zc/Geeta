@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 
-export const REMINDER_CATEGORIES = ['gita', 'quiz', 'evening', 'saved', 'returnToPractice', 'widgets'] as const;
+export const REMINDER_CATEGORIES = ['gita', 'quiz', 'horoscope', 'evening', 'saved', 'returnToPractice', 'widgets'] as const;
 export type ReminderCategory = typeof REMINDER_CATEGORIES[number];
 export type ReminderPreferences = Record<ReminderCategory, boolean>;
 
 const KEY = 'geeta:reminder-preferences-v1';
 const defaults: ReminderPreferences = {
-  gita: true, quiz: true, evening: true, saved: true, returnToPractice: true, widgets: true,
+  gita: true, quiz: true, horoscope: true, evening: true, saved: true, returnToPractice: true, widgets: true,
 };
 const listeners = new Set<() => void>();
 let current: ReminderPreferences | undefined;

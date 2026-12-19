@@ -12,9 +12,10 @@ interface MilestoneRoadmapProps {
 }
 
 export function MilestoneRoadmap({ progress }: MilestoneRoadmapProps) {
-  const { t, formatNumber } = useLanguage();
-  const { width } = useWindowDimensions();
+  const { t, formatNumber, language } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
   const isSmall = width < 375;
+  const stackCards = width < 360 || fontScale > 1.15 || (width < 385 && language === 'hi');
   const currentStreak = progress.tree.level;
   const milestones = progress.tree.bonuses ?? [];
 
@@ -35,9 +36,16 @@ export function MilestoneRoadmap({ progress }: MilestoneRoadmapProps) {
         </TextR>
       </View>
 
-      <View style={[s.milestoneGrid, isSmall && { gap: 8 }]}>
+      <View style={[s.milestoneGrid, isSmall && { gap: 8 }, stackCards && s.milestoneGridStacked]}>
         {/* ── 7-Day Tapasya Milestone ─────────────────────────────────────── */}
-        <View style={[s.milestoneCard3D, isSmall && { padding: 11 }, m7Unlocked && s.milestoneCardUnlocked3D]}>
+        <View
+          style={[
+            s.milestoneCard3D,
+            isSmall && { padding: 11 },
+            stackCards && s.milestoneCardStacked,
+            m7Unlocked && s.milestoneCardUnlocked3D,
+          ]}
+        >
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <Svg width="100%" height="100%">
               <Defs>
@@ -84,7 +92,14 @@ export function MilestoneRoadmap({ progress }: MilestoneRoadmapProps) {
         </View>
 
         {/* ── 30-Day Mahatapasya Milestone ─────────────────────────────────── */}
-        <View style={[s.milestoneCard3D, m30Unlocked && s.milestoneCardUnlocked3D]}>
+        <View
+          style={[
+            s.milestoneCard3D,
+            isSmall && { padding: 11 },
+            stackCards && s.milestoneCardStacked,
+            m30Unlocked && s.milestoneCardUnlocked3D,
+          ]}
+        >
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <Svg width="100%" height="100%">
               <Defs>
@@ -153,18 +168,26 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'rgba(244, 185, 66, 0.4)',
+    flexShrink: 0,
   },
   sectionTitle: {
     fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: '800',
     color: C.ink,
+    flex: 1,
+    minWidth: 0,
   },
   milestoneGrid: {
     flexDirection: 'row',
     gap: 12,
   },
+  milestoneGridStacked: {
+    flexDirection: 'column',
+  },
   milestoneCard3D: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: '#FFFDF8',
     borderRadius: 20,
     padding: 14,
@@ -183,6 +206,10 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
+  milestoneCardStacked: {
+    flex: undefined,
+    width: '100%',
+  },
   milestoneCardUnlocked3D: {
     borderColor: 'rgba(244, 185, 66, 0.65)',
     borderTopColor: '#FFFFFF',
@@ -194,12 +221,15 @@ const s = StyleSheet.create({
   },
   cardTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
   },
   medallionWrap3D: {
     width: 34,
     height: 34,
+    flexShrink: 0,
     borderRadius: 17,
     backgroundColor: '#FFF0DE',
     alignItems: 'center',
@@ -222,6 +252,8 @@ const s = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(244, 185, 66, 0.5)',
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   bonusPillUnlocked: {
     backgroundColor: 'rgba(254, 194, 74, 0.35)',
@@ -229,6 +261,7 @@ const s = StyleSheet.create({
   },
   bonusPillText: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: '800',
     color: '#8C5E0D',
   },
@@ -237,11 +270,13 @@ const s = StyleSheet.create({
   },
   milestoneName: {
     fontSize: 15.5,
+    lineHeight: 21,
     fontWeight: '800',
     color: '#2A1808',
   },
   milestoneStatus: {
     fontSize: 12.5,
+    lineHeight: 18,
     color: '#7A583E',
     fontWeight: '600',
   },

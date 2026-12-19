@@ -9,7 +9,6 @@ import { dayKey } from '@/features/progress/model';
 import { useJaap } from './provider';
 import { activeSession, selectedMantra } from './model';
 import { MalaPreview } from './mala';
-import { j } from './ui';
 
 export function JaapHomeCard({
   compact = false,
@@ -32,6 +31,7 @@ export function JaapHomeCard({
       onPress={() => router.push('/jaap')}
       style={({ pressed }) => [
         s.card,
+        compact && s.cardCompact,
         style,
         {
           transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -42,8 +42,8 @@ export function JaapHomeCard({
       <View style={s.topHighlight} />
 
       {/* Mala Preview Medallion Container */}
-      <View style={s.medallion}>
-        <MalaPreview material={jaap.state.preferences.material} size={68} />
+      <View style={[s.medallion, compact && s.medallionCompact]}>
+        <MalaPreview material={jaap.state.preferences.material} size={compact ? 48 : 68} />
       </View>
 
       {/* Info Column */}
@@ -60,7 +60,7 @@ export function JaapHomeCard({
           )}
         </View>
 
-        <TextR serif style={s.mantraText} numberOfLines={1}>
+        <TextR serif style={s.mantraText} numberOfLines={2}>
           {selectedMantra(jaap.state).text}
         </TextR>
 
@@ -103,6 +103,7 @@ const s = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+  cardCompact: { paddingHorizontal: 12, gap: 8 },
   topHighlight: {
     position: 'absolute',
     top: 0,
@@ -132,17 +133,22 @@ const s = StyleSheet.create({
     borderTopColor: '#FFFFFF',
     borderBottomColor: 'rgba(215, 150, 100, 0.2)',
     borderBottomWidth: 2,
+    flexShrink: 0,
   },
+  medallionCompact: { width: 48, height: 48, borderRadius: 24 },
   infoCol: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   tagRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
   },
   eyebrow: {
+    flexShrink: 1,
     fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 1.8,
@@ -152,6 +158,7 @@ const s = StyleSheet.create({
   streakPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     gap: 4,
     backgroundColor: 'rgba(229, 107, 39, 0.09)',
     paddingHorizontal: 7,
@@ -159,17 +166,20 @@ const s = StyleSheet.create({
     borderRadius: 999,
   },
   streakText: {
+    flexShrink: 1,
     fontSize: 10,
     fontWeight: '700',
     color: C.primary,
   },
   mantraText: {
     fontSize: 20,
+    lineHeight: 27,
     fontWeight: '700',
     color: C.ink,
   },
   subText: {
     fontSize: 12,
+    lineHeight: 17,
     color: C.muted,
   },
   chevronBtn: {
@@ -189,5 +199,6 @@ const s = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+    flexShrink: 0,
   },
 });

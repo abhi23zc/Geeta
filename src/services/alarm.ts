@@ -24,7 +24,7 @@ export const ALARM_DAYS: readonly { id: AlarmDayId; label: string; weekday: numb
 ];
 
 export type NativeAlarmConfig = {
-  id: "morning-ritual";
+  id: string;
   hour: number;
   minute: number;
   weekdays: AlarmDayId[];
@@ -81,7 +81,13 @@ export type AlarmPlaybackState = {
  * Android currently allows an exact occurrence and alarm notifications.
  * Full-screen access and manufacturer confirmations are advisory.
  */
+export type AlarmRow = NativeAlarmConfig & {
+  scheduleStatus?: 'scheduled' | 'disabled' | 'needs-access' | 'failed' | 'unknown';
+  scheduledAt?: number;
+};
+
 export type AlarmHomeSnapshot = {
+  alarms?: AlarmRow[];
   snoozedUntil?: number;
   available: boolean;
   config: NativeAlarmConfig | null;
@@ -127,7 +133,11 @@ declare class MorningAlarmNativeModule extends NativeModule<AlarmEvents> {
   installAlarmCycle?(json: string): Promise<string>;
   getAlarmMusicStatus?(key: string, at: number): Promise<string>;
   getInstalledAlarmTone(): Promise<{ key: string | null; revision: string | null }>;
-  schedule(config: NativeAlarmConfig): Promise<{ scheduled: boolean; scheduledAt?: number }>;
+  schedule(config: NativeAlarmConfig): Promise<{ scheduled: boolean; scheduledAt?: number; scheduleStatus?: AlarmRow['scheduleStatus']; scheduleError?: string }>;
+  newAlarmId?(): string;
+  listAlarms?(): Promise<AlarmRow[]>;
+  setAlarmEnabled?(id: string, enabled: boolean): Promise<AlarmRow>;
+  deleteAlarm?(id: string): Promise<void>;
   cancel(): Promise<void>;
   startMyDay?(id: string): Promise<{ stage: 'breathe' | 'gita'; scheduledAt: number | null }>;
   snoozeAlarm?(id: string): Promise<number>;
@@ -157,6 +167,15 @@ const NativeAlarm = Platform.OS === "android"
   ? requireOptionalNativeModule<MorningAlarmNativeModule>("MorningAlarm")
   : null;
 
+export const supportsMultipleAlarms = !!NativeAlarm?.listAlarms;
+export function newAlarmId() { return NativeAlarm?.newAlarmId?.(); }
+export async function listAlarms() { return NativeAlarm?.listAlarms?.(); }
+export async function setManagedAlarmEnabled(id: string, enabled: boolean) {
+  if (enabled) await requestAlarmPermission();
+  await NativeAlarm?.setAlarmEnabled?.(id, enabled);
+}
+export async function deleteManagedAlarm(id: string) { await NativeAlarm?.deleteAlarm?.(id); }
+
 export const isNativeAlarmAvailable = NativeAlarm != null;
 export function addAlarmSnoozeRequestedListener(listener: (event: { sessionId: string }) => void) {
   return NativeAlarm?.addListener('alarmSnoozeRequested', listener);
@@ -180,7 +199,7 @@ export async function setNativeAppLanguage(language: 'en' | 'hi' | 'hinglish') {
 export type AlarmRitualStage = 'wake' | 'breathe' | 'gita';
 export type RitualPresentationIdentity = { sessionId: string; stage: AlarmRitualStage; hostGeneration: number; coverGeneration: number };
 export type AlarmStartupState = AlarmPresentationState & { validRitualIntent: boolean; language: 'en' | 'hi' | 'hinglish'; userUnlocked: boolean };
-export type AlarmPresentationState = { status: 'loading' | 'ready' | 'recovery' | 'inactive'; hostGeneration: number; coverGeneration: number; active: boolean; locked: boolean; breathingSkipped?: boolean; stage: AlarmRitualStage | null; loading: boolean; sessionId?: string | null; terminationReason?: string | null };
+export type AlarmPresentationState = { status: 'loading' | 'ready' | 'recovery' | 'inactive'; hostGeneration: number; coverGeneration: number; active: boolean; locked: boolean; breathingSkipped?: boolean; stage: AlarmRitualStage | null; loading: boolean; sessionId?: string | null; occurrenceAt?: number; terminationReason?: string | null };
 export function getAlarmPresentationState(): AlarmPresentationState {
   return NativeAlarm?.getPresentationState?.() ?? { active: false, locked: false, stage: null, loading: false, status: 'inactive', hostGeneration: 0, coverGeneration: 0 };
 }
@@ -299,30 +318,37 @@ export async function scheduleRecurringAlarm({
   days,
   gradualVolume,
   vibration,
+  id,
+  enabled = true,
+  toneKind = "downloaded",
 }: {
   time: string;
   tone: string;
   days: AlarmDayId[];
   gradualVolume?: boolean;
   vibration?: boolean;
+  id?: string;
+  enabled?: boolean;
+  toneKind?: NativeAlarmConfig["tone"]["kind"];
 }) {
   if (!NativeAlarm) {
     throw new Error("Native alarms require an Android development or release build; they are not available in Expo Go.");
   }
   if (!days.length) throw new Error("Choose at least one day for the alarm.");
-  await requestAlarmPermission();
+  if (enabled) await requestAlarmPermission();
   const { hour, minute } = parseTime(time);
-  const existing = await NativeAlarm.getConfig();
+  const existing = id ? null : await NativeAlarm.getConfig();
   const result = await NativeAlarm.schedule({
-    id: "morning-ritual",
+    id: id ?? "morning-ritual",
     hour,
     minute,
     weekdays: days,
-    enabled: true,
-    tone: { kind: "downloaded", key: toneKey(tone) },
+    enabled,
+    tone: { kind: toneKind, key: toneKey(tone) },
     gradualVolume: gradualVolume ?? existing?.gradualVolume ?? true,
     vibration: vibration ?? existing?.vibration ?? true,
   });
+  if (supportsMultipleAlarms) return { ...result, capabilities: await getAlarmCapabilityStatus() };
   const snapshot = await getAlarmHomeSnapshot();
   return { ...result, scheduled: snapshot.scheduled, scheduledAt: snapshot.scheduledAt, scheduleStatus: snapshot.scheduleStatus, scheduleError: snapshot.scheduleError, capabilities: snapshot.capabilities };
 }

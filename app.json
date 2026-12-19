@@ -60,7 +60,8 @@
         "expo-notifications",
         {
           "color": "#E56B27",
-          "defaultChannel": "owner-announcements-v1"
+          "defaultChannel": "owner-announcements-v3",
+          "sounds": ["./assets/sounds/task_flute.mp3", "./assets/sounds/task_flute_ios.caf"]
         }
       ],
       [

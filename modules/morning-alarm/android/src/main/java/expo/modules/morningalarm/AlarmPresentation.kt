@@ -58,19 +58,22 @@ object AlarmPresentation {
   fun state(context: Context): Map<String, Any?> {
     if (Looper.myLooper() == Looper.getMainLooper()) {
       published = mapOf("active" to (stage(context) != null), "stage" to stage(context), "loading" to (stage(context) != null && presentation.status != "ready"),
-        "sessionId" to prefs(context).getString("sessionId", null), "breathingSkipped" to prefs(context).getBoolean("breathingSkipped", false), "terminationReason" to prefs(context).getString("terminationReason", null),
+        "sessionId" to prefs(context).getString("sessionId", null), "occurrenceAt" to prefs(context).getLong("occurrenceAt", 0L).toDouble(), "breathingSkipped" to prefs(context).getBoolean("breathingSkipped", false), "terminationReason" to prefs(context).getString("terminationReason", null),
         "status" to (if (stage(context) != null && presentation.status == "inactive") "loading" else presentation.status), "hostGeneration" to presentation.hostGeneration, "coverGeneration" to presentation.coverGeneration)
     }
     return published + mapOf("locked" to locked(context))
   }
   fun startupState(context: Context): Map<String, Any?> = state(context) + mapOf(
     "validRitualIntent" to (enteredRitual && userUnlocked(context)), "language" to AlarmStrings.language(context), "userUnlocked" to userUnlocked(context))
+  fun occurrenceId(alarmId: String, at: Long, test: Boolean) =
+    if (alarmId == AlarmConfig.ID) "$at:$test" else "$alarmId:$at:$test"
+
   fun begin(context: Context, occurrence: Long, test: Boolean) {
     main()
-    val id = "$occurrence:$test"
+    val id = occurrenceId(AlarmStore.activeId(context), occurrence, test)
     val p = prefs(context)
     if (p.getString("sessionId", null) != id || stage(context) == null) {
-      check(p.edit().putString("sessionId", id).putString("stage", "wake").putBoolean("awake", true)
+      check(p.edit().putString("sessionId", id).putString("stage", "wake").putLong("occurrenceAt", occurrence).putBoolean("awake", true)
         .remove("terminationReason").remove("breathingSkipped").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita").commit()) { "Could not save ritual session" }
     }
     if (presentation.sessionId != id || presentation.status == "inactive") {
@@ -338,7 +341,7 @@ object AlarmPresentation {
   fun end(context: Context, reason: String = "exit", expectedId: String? = null) {
     main()
     if (expectedId != null && prefs(context).getString("sessionId", null) != expectedId) return
-    check(prefs(context).edit().remove("stage").remove("awake").remove("breathingSkipped").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita")
+    check(prefs(context).edit().remove("stage").remove("occurrenceAt").remove("awake").remove("breathingSkipped").remove("wakeTransition").remove("checkpoint:breathe").remove("checkpoint:gita")
       .putString("terminationReason", reason).commit()) { "Could not end ritual session" }
     val clear = Runnable {
       host?.get()?.let { windowPolicy(it, false) }
@@ -347,6 +350,7 @@ object AlarmPresentation {
       AlarmEvents.emit("alarmPresentationChanged", state(context))
     }
     clear.run()
+    AlarmQueue.arm(context)
   }
   fun setAwake(activity: Activity, awake: Boolean) {
     main()

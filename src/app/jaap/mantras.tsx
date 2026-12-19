@@ -114,7 +114,7 @@ export default function MantraScreen() {
           <View style={s.plusCircle}>
             <Plus size={16} color={C.saffron} strokeWidth={2.5} />
           </View>
-          <TextR style={j.label}>{t('Your own mantra')}</TextR>
+          <TextR style={[j.label, { flex: 1, minWidth: 0 }]}>{t('Your own mantra')}</TextR>
         </View>
 
         <TextInput
@@ -219,15 +219,20 @@ const s = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   badgeText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: '800',
     letterSpacing: 1.6,
     color: C.muted,
     textTransform: 'uppercase',
+    flex: 1,
+    minWidth: 0,
   },
   badgeTextSelected: {
     color: C.saffron,
@@ -239,6 +244,7 @@ const s = StyleSheet.create({
     backgroundColor: C.saffron,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   mantraText: {
     fontSize: 22,
@@ -288,5 +294,6 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(229, 107, 39, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
 });

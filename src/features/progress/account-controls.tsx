@@ -1,9 +1,8 @@
 import { Alert, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { CloudCheck, CloudOff, LogOut, RefreshCw, ShieldCheck } from 'lucide-react-native';
+import { LogOut, RefreshCw, ShieldCheck } from 'lucide-react-native';
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
-import { OnboardingButton } from '@/features/onboarding/button';
 import { useLanguage } from '@/i18n/provider';
 import { useProgress } from './provider';
 
@@ -14,7 +13,7 @@ const statusLabels = {
   error: 'Could not sync progress. Tap to retry.',
 } as const;
 
-function GoogleGIcon({ size = 16 }: { size?: number }) {
+export function GoogleGIcon({ size = 16 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -37,7 +36,7 @@ function GoogleGIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-export function ProgressAccountControls({ onboarding = false }: { onboarding?: boolean }) {
+export function ProgressAccountControls({ onboarding = false, disabled = false }: { onboarding?: boolean; disabled?: boolean }) {
   const { t, text } = useLanguage();
   const { account, signIn, signOut, retrySync } = useProgress();
   if (Platform.OS !== 'android' || (onboarding && account.user)) return null;
@@ -45,15 +44,27 @@ export function ProgressAccountControls({ onboarding = false }: { onboarding?: b
   if (onboarding) {
     return (
       <View style={styles.container}>
-        <OnboardingButton secondary label={t('Continue with Google')} disabled={account.busy} onPress={() => { void signIn(); }} />
+        <Pressable
+          accessibilityRole="button"
+          disabled={disabled || account.busy}
+          onPress={() => { void signIn(); }}
+          style={({ pressed }) => [
+            styles.googleOnboardingBtn,
+            (disabled || account.busy) && { opacity: 0.6 },
+            pressed && styles.actionBtnPressed,
+          ]}
+        >
+          <GoogleGIcon size={20} />
+          <TextR style={styles.googleOnboardingBtnText}>
+            {t(account.busy ? 'Signing in…' : 'Continue with Google')}
+          </TextR>
+        </Pressable>
         {account.error && <TextR accessibilityRole="alert" style={styles.errorText}>{text(account.error)}</TextR>}
       </View>
     );
   }
 
-  const isSynced = account.status === 'synced';
   const isError = account.status === 'error';
-  const StatusIcon = isError || account.status === 'offline' ? CloudOff : isSynced ? CloudCheck : RefreshCw;
   const initial = (account.user?.displayName || account.user?.email || 'A').trim().charAt(0).toUpperCase();
 
   return (
@@ -84,12 +95,12 @@ export function ProgressAccountControls({ onboarding = false }: { onboarding?: b
                 </TextR>
               ) : null}
               {account.status && (
-                <View style={[styles.statusPill, isSynced && styles.statusPillSynced, isError && styles.statusPillError]}>
-                  <StatusIcon size={12} color={isSynced ? C.greenDark : isError ? '#B93829' : C.saffron} strokeWidth={2.3} />
-                  <TextR accessibilityLiveRegion="polite" style={[styles.statusText, isSynced && styles.statusTextSynced, isError && styles.statusTextError]}>
-                    {t(statusLabels[account.status])}
-                  </TextR>
-                </View>
+                <TextR
+                  accessibilityLiveRegion="polite"
+                  style={[styles.statusText, isError && styles.statusTextError]}
+                >
+                  {t(statusLabels[account.status])}
+                </TextR>
               )}
             </View>
           </View>
@@ -155,6 +166,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     position: 'relative',
+    flexShrink: 0,
   },
   avatarImage: {
     width: 48,
@@ -200,28 +212,17 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  accountInfo: { flex: 1, gap: 4 },
-  displayName: { fontSize: 15.5, fontWeight: '700', color: C.ink },
-  emailSub: { fontSize: 13, color: C.muted },
-  statusPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: '#FFEBDC',
-  },
-  statusPillSynced: { backgroundColor: '#E5F5E9' },
-  statusPillError: { backgroundColor: '#FDE8E5' },
-  statusText: { fontSize: 12, fontWeight: '700', color: C.saffron },
-  statusTextSynced: { color: C.greenDark },
-  statusTextError: { color: '#B93829' },
-  actionsRow: { flexDirection: 'row', gap: 10 },
+  accountInfo: { flex: 1, minWidth: 0, gap: 4 },
+  displayName: { fontSize: 15.5, lineHeight: 21, fontWeight: '700', color: C.ink },
+  emailSub: { fontSize: 13, lineHeight: 18, color: C.muted },
+  statusText: { fontSize: 13, lineHeight: 18, fontWeight: '500', color: C.muted },
+  statusTextError: { color: C.primary },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   actionBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 120,
     minHeight: 42,
     borderRadius: 14,
     flexDirection: 'row',
@@ -229,6 +230,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
     paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   signOutBtn: {
     backgroundColor: '#FFF3E8',
@@ -255,11 +257,43 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   googleBtnText: {
     fontSize: 14.5,
+    lineHeight: 20,
     fontWeight: '700',
     color: C.ink,
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  googleOnboardingBtn: {
+    minHeight: 54,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E8D5C5',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#D8BFA9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    shadowColor: '#5C2B0B',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  googleOnboardingBtnText: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '700',
+    color: C.ink,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   actionBtnPressed: {
     transform: [{ translateY: 1 }, { scale: 0.985 }],

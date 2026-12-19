@@ -15,7 +15,7 @@ function load(path, dependencies, DateClass = Date) {
   return exports;
 }
 
-const preferences = { gita: true, quiz: true, evening: true, saved: true, returnToPractice: true, widgets: true };
+const preferences = { gita: true, quiz: true, horoscope: true, evening: true, saved: true, returnToPractice: true, widgets: true };
 
 test('task reminders migrate to an audible channel and schedule through the alarm quiet period', async () => {
   const events = [], scheduled = [], channels = new Map();
@@ -48,15 +48,15 @@ test('task reminders migrate to an audible channel and schedule through the alar
     { id: 'done', title: 'Completed', recurrence: 'once', timeMinutes: 870, reminderEnabled: true, done: true },
     { id: 'disabled', title: 'Disabled', recurrence: 'once', timeMinutes: 870, reminderEnabled: false, done: false },
   ] });
-  assert.equal(service.TASK_CHANNEL, 'personal-tasks-v2');
+  assert.equal(service.TASK_CHANNEL, 'personal-tasks-v5');
   const channel = channels.get(service.TASK_CHANNEL);
   assert.equal(channel.name, 'कामों के रिमाइंडर');
   assert.equal(channel.importance, 4);
   assert.equal(channel.enableVibrate, true);
-  assert.ok(channel.vibrationPattern.some(duration => duration > 0));
+  assert.deepEqual(Array.from(channel.vibrationPattern), [0, 2000]);
   assert.equal(channel.lockscreenVisibility, 0);
   assert.equal(channel.bypassDnd, false);
-  assert.equal(Object.hasOwn(channel, 'sound'), false); // Native default, not a custom filename.
+  assert.equal(channel.sound, 'task_flute.mp3');
   assert.ok(events.indexOf('channel') < events.indexOf('schedule'));
   assert.ok(events.indexOf('cancel:old-task') < events.indexOf('schedule'));
   const tasks = scheduled.filter(request => request.content.data.kind === 'task-reminder');
@@ -66,16 +66,18 @@ test('task reminders migrate to an audible channel and schedule through the alar
   for (const request of tasks) {
     assert.equal(request.content.body, 'आपके काम का समय हो गया है।');
     assert.equal(request.trigger.channelId, service.TASK_CHANNEL);
-    assert.equal(request.content.sound, 'default');
+    assert.equal(request.content.sound, 'task_flute.mp3');
     assert.equal(request.content.data.url, '/today');
   }
   assert.equal(scheduled.some(request => request.content.data.url === '/quiz'), false);
-  assert.equal(channels.get(service.QUIZ_CHANNEL).sound, null);
+  for (const id of [service.JAAP_CHANNEL, service.PRACTICE_CHANNEL, service.QUIZ_CHANNEL, service.HOROSCOPE_CHANNEL, service.PROGRESS_CHANNEL]) {
+    assert.equal(channels.get(id).sound, 'task_flute.mp3');
+  }
   assert.equal(storage.has('geeta:notification-ids-v1'), false);
   assert.equal(new Set(scheduled.map(request => request.identifier)).size, scheduled.length);
 });
 
-test('foreground tasks alert without changing owner opt-out or silent practice behavior', async () => {
+test('foreground reminders and announcements play sound while respecting owner opt-out', async () => {
   let handler, enabled = true;
   load('../src/state/notification-provider.tsx', {
     'react-native': { Platform: { OS: 'android' } },
@@ -88,10 +90,10 @@ test('foreground tasks alert without changing owner opt-out or silent practice b
   assert.equal(task.shouldPlaySound, true);
   assert.equal(task.shouldShowBanner, true);
   assert.equal(task.shouldShowList, true);
-  assert.equal((await present({ url: '/gita' })).shouldPlaySound, false);
+  assert.equal((await present({ url: '/gita' })).shouldPlaySound, true);
   const owner = { kind: 'owner-announcement', version: 1, campaignId: 'c', deliveryId: 'u', destination: 'today', sound: true };
   assert.equal((await present(owner)).shouldPlaySound, true);
-  assert.equal((await present({ ...owner, sound: false })).shouldPlaySound, false);
+  assert.equal((await present({ ...owner, sound: false })).shouldPlaySound, true);
   enabled = false;
   assert.equal((await present(owner)).shouldShowBanner, false);
   assert.equal((await present({ kind: 'task-reminder', url: '/today' })).shouldPlaySound, true);
@@ -185,6 +187,22 @@ test('quiet window checks the selected alarm weekday across midnight', async () 
   assert.ok(pending.has('aarambh-reminder:gita:2026-10-11'));
 });
 
+
+test('each scheduled alarm suppresses its own reminder window', async () => {
+  const { service, pending } = createScheduler({ hour: 0, minute: 0 });
+  const snapshot = { ...reminderSnapshot, tasks: [], scheduledAlarms: [
+    { time: '08:00', days: ['sun'] },
+    { time: '15:00', days: ['mon'] },
+  ] };
+  await service.syncEngagementNotifications(snapshot);
+  assert.ok(!pending.has('aarambh-reminder:gita:2026-10-11'));
+  assert.ok(pending.has('aarambh-reminder:quiz:2026-10-11'));
+  assert.ok(pending.has('aarambh-reminder:gita:2026-10-12'));
+  assert.ok(!pending.has('aarambh-reminder:quiz:2026-10-12'));
+  await service.syncEngagementNotifications({ ...snapshot, scheduledAlarms: snapshot.scheduledAlarms.slice(1) });
+  assert.ok(pending.has('aarambh-reminder:gita:2026-10-11'));
+  assert.ok(!pending.has('aarambh-reminder:quiz:2026-10-12'));
+});
 
 test('a background sync does not move return-to-practice dates', async () => {
   const { service, pending, storage } = createScheduler();

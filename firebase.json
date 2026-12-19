@@ -25,6 +25,13 @@
     ],
     "rewrites": [
       {
+        "source": "/api/quiz/**",
+        "function": {
+          "functionId": "quizApi",
+          "region": "asia-south1"
+        }
+      },
+      {
         "source": "/account-deletion",
         "function": {
           "functionId": "accountDeletion",
@@ -63,6 +70,13 @@
         "source": "/api/notifications/**",
         "function": {
           "functionId": "notificationApi",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/api/horoscope",
+        "function": {
+          "functionId": "horoscopeApi",
           "region": "asia-south1"
         }
       },

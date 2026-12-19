@@ -390,6 +390,7 @@ function MascotStage({
 }) {
   const { t: translate } = useLanguage();
   const motion = useDecorativeMotion() && animated;
+  const { fontScale } = useWindowDimensions();
   const auraGlow = useSharedValue(0.55);
 
   useEffect(() => {
@@ -414,7 +415,7 @@ function MascotStage({
   }));
 
   const mascotSize = isSmall ? 155 : isCompact ? 175 : isTablet ? 280 : 210;
-  const daisHeight = isSmall ? 160 : isCompact ? 180 : isTablet ? 285 : 215;
+  const daisHeight = isSmall ? 160 : isCompact || fontScale >= 1.25 ? 180 : isTablet ? 285 : 215;
 
   return (
     <View
@@ -481,15 +482,15 @@ function MascotStage({
           exiting={FadeOut.duration(200)}
           style={[
             s.blessingBubble,
-            isSmall && { paddingHorizontal: 10, paddingVertical: 4.5 },
+            isSmall && { paddingHorizontal: 10, paddingVertical: 5 },
           ]}
         >
-          <Flower2 size={isSmall ? 12 : 14} color="#D97706" />
+          <Flower2 size={isSmall ? 12 : 14} color="#D97706" style={s.noShrink} />
           <TextR
             style={[
               s.blessingText,
-              isSmall && { fontSize: 10 },
-              isTablet && { fontSize: 13 },
+              isSmall && { fontSize: 10.5, lineHeight: 15 },
+              isTablet && { fontSize: 13, lineHeight: 18 },
             ]}
           >
             {blessingMessage}
@@ -519,12 +520,12 @@ function WordMeaningsTray({
     <View style={s.padarthaContainer}>
       <View style={s.padarthaHeaderRow}>
         <View style={s.padarthaBadge}>
-          <Flower2 size={isSmall ? 10 : 12} color="#9A3C08" />
-          <TextR style={[s.padarthaKicker, isSmall && { fontSize: 9.5 }]}>
+          <Flower2 size={isSmall ? 10 : 12} color="#9A3C08" style={s.noShrink} />
+          <TextR style={[s.padarthaKicker, isSmall && { fontSize: 9.5, lineHeight: 15 }]}>
             {translate("PADARTHA · SACRED ROOTS")}
           </TextR>
         </View>
-        <TextR style={[s.padarthaSubtext, isSmall && { fontSize: 9.5 }]}>
+        <TextR style={[s.padarthaSubtext, isSmall && { fontSize: 10, lineHeight: 15 }]}>
           {translate("Tap to reveal depth")}
         </TextR>
       </View>
@@ -543,18 +544,18 @@ function WordMeaningsTray({
               onPress={() => onSelectWord(item)}
               style={({ pressed }) => [
                 s.padarthaChip,
-                isSmall && { paddingHorizontal: 8, paddingVertical: 5 },
+                isSmall && { paddingHorizontal: 9, paddingVertical: 6 },
                 isSelected && s.padarthaChipActive,
                 pressed && { opacity: 0.82, transform: [{ scale: 0.96 }] },
               ]}
             >
               <TextR
                 serif
-                numberOfLines={1}
+                numberOfLines={2}
                 style={[
                   s.padarthaChipSanskrit,
-                  isSmall && { fontSize: 13.5 },
-                  isTablet && { fontSize: 17 },
+                  isSmall && { fontSize: 13.5, lineHeight: 19 },
+                  isTablet && { fontSize: 17, lineHeight: 24 },
                   isSelected && s.padarthaChipSanskritActive,
                 ]}
               >
@@ -564,8 +565,8 @@ function WordMeaningsTray({
                 numberOfLines={2}
                 style={[
                   s.padarthaChipMeaning,
-                  isSmall && { fontSize: 10 },
-                  isTablet && { fontSize: 13 },
+                  isSmall && { fontSize: 10.5, lineHeight: 15 },
+                  isTablet && { fontSize: 13, lineHeight: 19 },
                   isSelected && s.padarthaChipMeaningActive,
                 ]}
               >
@@ -584,14 +585,14 @@ function WordMeaningsTray({
           <View style={s.padarthaDetailGlow} />
           <TextR
             serif
-            style={[s.padarthaDetailWord, isSmall && { fontSize: 14.5 }]}
+            style={[s.padarthaDetailWord, isSmall && { fontSize: 14.5, lineHeight: 20 }]}
           >
             {selectedWord.sanskrit}
           </TextR>
-          <TextR style={[s.padarthaDetailMeaning, isSmall && { fontSize: 12 }]}>
+          <TextR style={[s.padarthaDetailMeaning, isSmall && { fontSize: 12, lineHeight: 18 }]}>
             “{selectedWord.meaning}”
           </TextR>
-          <TextR style={[s.padarthaDetailHint, isSmall && { fontSize: 10 }]}>
+          <TextR style={[s.padarthaDetailHint, isSmall && { fontSize: 10.5, lineHeight: 16 }]}>
             {translate("Reflect on how this applies to your actions today.")}
           </TextR>
         </Animated.View>
@@ -665,11 +666,14 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
   });
   const { progress: dailyProgress, refresh: refreshRewards } = useProgress();
   const completingReward = useRef(false);
-  const { alarmTime } = useRitual();
-  const { width, height } = useWindowDimensions();
+  const { alarmTime: legacyAlarmTime } = useRitual();
+  const occurrenceAt = alarmPresentation.sessionId === sessionId ? alarmPresentation.occurrenceAt : undefined;
+  const alarmTime = occurrenceAt ? new Date(occurrenceAt).toTimeString().slice(0, 5) : legacyAlarmTime;
+  const { width, height, fontScale } = useWindowDimensions();
   const isSmall = width < 375;
   const isTablet = width >= 768;
   const isCompact = height < 780;
+  const wrapHeader = width < 340 || fontScale >= 1.25;
   const reduceMotion = useReducedMotion();
 
   const content = useContent();
@@ -1234,6 +1238,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
       {checkpointError ? (
         <Pressable
           accessibilityRole="button"
+          style={s.noticeBanner}
           onPress={() => {
             void persist()
               .then(() => setCheckpointError(""))
@@ -1244,7 +1249,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
               );
           }}
         >
-          <TextR accessibilityRole="alert">
+          <TextR accessibilityRole="alert" style={s.noticeBannerText}>
             {translateText(checkpointError)}
           </TextR>
         </Pressable>
@@ -1255,9 +1260,9 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
           onPress={() => {
             void refreshRewards().then((ok) => setPointsPending(!ok));
           }}
-          style={{ padding: 12 }}
+          style={s.noticeBanner}
         >
-          <TextR accessibilityRole="alert">
+          <TextR accessibilityRole="alert" style={s.noticeBannerText}>
             {translate("Practice completed; points pending. Tap to retry.")}
           </TextR>
         </Pressable>
@@ -1267,15 +1272,16 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
           <View
             style={[
               s.topAlarmPill,
-              isSmall && { paddingHorizontal: 9, paddingVertical: 4 },
+              isSmall && { paddingHorizontal: 10, paddingVertical: 5 },
             ]}
           >
             <Sunrise
               size={isSmall ? 11 : 13}
               color="#8A5D18"
               strokeWidth={2.3}
+              style={s.noShrink}
             />
-            <TextR style={[s.topAlarmText, isSmall && { fontSize: 9.5 }]}>
+            <TextR style={[s.topAlarmText, isSmall && { fontSize: 10, lineHeight: 15 }]}>
               {translate("MORNING ALARM RITUAL ·")} {formatAlarmTime(alarmTime)}
             </TextR>
           </View>
@@ -1284,15 +1290,18 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
 
       {/* ─── 1. Sacred Header with Diya Streak Altar ────────────────────────── */}
       {fallback && !fromWidget ? (
-        <TextR>
-          {translate("Offline practice — today’s download is unavailable.")}
-        </TextR>
+        <View style={s.offlineBanner}>
+          <TextR style={s.offlineBannerText}>
+            {translate("Offline practice — today’s download is unavailable.")}
+          </TextR>
+        </View>
       ) : null}
-      <View style={s.headerRow}>
+      <View style={[s.headerRow, wrapHeader && s.headerRowWrapped]}>
         <TactileRoundButton
           onPress={exitToHome}
           accessibilityLabel={translate("Back to Home")}
           size={headerBtnSize}
+          style={s.noShrink}
         >
           <ChevronLeft size={headerIconSize} color={C.ink} />
         </TactileRoundButton>
@@ -1301,19 +1310,20 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
         <View
           style={[
             s.chapterPill,
-            isSmall && { paddingHorizontal: 7, paddingVertical: 5, gap: 4 },
+            wrapHeader && s.chapterPillWrapped,
+            isSmall && { paddingHorizontal: 8, paddingVertical: 5, gap: 4 },
           ]}
         >
           <View style={s.chapterDotGlow}>
             <View style={s.chapterDot} />
           </View>
           <TextR
-            numberOfLines={1}
+            numberOfLines={2}
             ellipsizeMode="tail"
             style={[
               s.chapterText,
-              isSmall && { fontSize: 9 },
-              isTablet && { fontSize: 13 },
+              isSmall && { fontSize: 10, lineHeight: 14 },
+              isTablet && { fontSize: 13, lineHeight: 18 },
             ]}
           >
             {referenceLabel}
@@ -1322,13 +1332,13 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
             <View
               style={[
                 s.streakBadge,
-                isSmall && { paddingHorizontal: 4, paddingVertical: 1 },
+                isSmall && { paddingHorizontal: 5, paddingVertical: 1.5 },
               ]}
             >
               <Flame size={isSmall ? 9 : 11} color="#D97706" fill="#F59E0B" />
               <TextR
                 numberOfLines={1}
-                style={[s.streakBadgeText, isSmall && { fontSize: 8.5 }]}
+                style={[s.streakBadgeText, isSmall && { fontSize: 9, lineHeight: 13 }]}
               >
                 {currentStreak}d
               </TextR>
@@ -1351,6 +1361,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                 : translate("Bookmark verse"),
             )}
             size={headerBtnSize}
+            style={s.noShrink}
           >
             <Bookmark
               size={isSmall ? 15 : 17}
@@ -1363,6 +1374,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
             onPress={shareVerse}
             accessibilityLabel={translate("Share verse")}
             size={headerBtnSize}
+            style={s.noShrink}
           >
             <Share2 size={isSmall ? 14 : 16} color={C.ink} />
           </TactileRoundButton>
@@ -1384,7 +1396,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                 pressed && s.pressed,
               ]}
             >
-              <Bookmark size={12.5} color={C.saffron} />
+              <Bookmark size={12.5} color={C.saffron} style={s.noShrink} />
               <TextR style={s.savedTeachingsText}>
                 {translate("Saved teachings →")}
               </TextR>
@@ -1412,7 +1424,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
 
           {!fromWidget && !narration ? (
             <View style={s.textOnlyNotice}>
-              <Flower2 size={16} color={C.saffron} />
+              <Flower2 size={16} color={C.saffron} style={s.noShrink} />
               <View style={s.textOnlyCopy}>
                 <TextR style={s.textOnlyTitle}>
                   {translate("Today’s reading")}
@@ -1481,8 +1493,8 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
             </>
           ) : null}
           {!fromWidget && readingAvailable ? (
-            <View>
-              <TextR>
+            <View style={s.readingConfirmBox}>
+              <TextR style={s.readingHintText}>
                 {translateText(
                   playback.reason ||
                     (narration
@@ -1499,10 +1511,11 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                 onPress={() => setReadingConfirmed((value) => !value)}
                 style={[
                   s.recoveryButton,
+                  s.readingConfirmButton,
                   readingConfirmed && { borderColor: C.greenDark },
                 ]}
               >
-                <TextR style={s.recoveryButtonText}>
+                <TextR style={[s.recoveryButtonText, s.readingConfirmText]}>
                   {readingConfirmed ? "✓ " : "☐ "}
                   {translate("I have read and reflected on this teaching.")}
                 </TextR>
@@ -1542,7 +1555,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   onPress={() => selectTab("shloka")}
                   style={[
                     s.cardTab,
-                    isSmall && { paddingHorizontal: 11, paddingVertical: 5 },
+                    isSmall && { paddingHorizontal: 10, paddingVertical: 6 },
                     isTablet && { paddingHorizontal: 22, paddingVertical: 8 },
                     viewTab === "shloka" && s.cardTabActive,
                   ]}
@@ -1550,8 +1563,8 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   <TextR
                     style={[
                       s.cardTabText,
-                      isSmall && { fontSize: 12 },
-                      isTablet && { fontSize: 16 },
+                      isSmall && { fontSize: 12, lineHeight: 17 },
+                      isTablet && { fontSize: 16, lineHeight: 22 },
                       viewTab === "shloka" && s.cardTabTextActive,
                     ]}
                   >
@@ -1568,7 +1581,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   onPress={() => selectTab("meaning")}
                   style={[
                     s.cardTab,
-                    isSmall && { paddingHorizontal: 11, paddingVertical: 5 },
+                    isSmall && { paddingHorizontal: 10, paddingVertical: 6 },
                     isTablet && { paddingHorizontal: 22, paddingVertical: 8 },
                     viewTab === "meaning" && s.cardTabActive,
                   ]}
@@ -1576,8 +1589,8 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   <TextR
                     style={[
                       s.cardTabText,
-                      isSmall && { fontSize: 12 },
-                      isTablet && { fontSize: 16 },
+                      isSmall && { fontSize: 12, lineHeight: 17 },
+                      isTablet && { fontSize: 16, lineHeight: 22 },
                       viewTab === "meaning" && s.cardTabTextActive,
                     ]}
                   >
@@ -1592,7 +1605,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   onPress={() => selectTab("padartha")}
                   style={[
                     s.cardTab,
-                    isSmall && { paddingHorizontal: 11, paddingVertical: 5 },
+                    isSmall && { paddingHorizontal: 10, paddingVertical: 6 },
                     isTablet && { paddingHorizontal: 22, paddingVertical: 8 },
                     viewTab === "padartha" && s.cardTabActive,
                   ]}
@@ -1600,8 +1613,8 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   <TextR
                     style={[
                       s.cardTabText,
-                      isSmall && { fontSize: 12 },
-                      isTablet && { fontSize: 16 },
+                      isSmall && { fontSize: 12, lineHeight: 17 },
+                      isTablet && { fontSize: 16, lineHeight: 22 },
                       viewTab === "padartha" && s.cardTabTextActive,
                     ]}
                   >
@@ -1757,12 +1770,13 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
               size={isSmall ? 18 : isTablet ? 23 : 20}
               color={C.white}
               strokeWidth={2.4}
+              style={s.noShrink}
             />
             <TextR
               style={[
                 s.completeButtonText,
-                isSmall && { fontSize: 13.5 },
-                isTablet && { fontSize: 17 },
+                isSmall && { fontSize: 13.5, lineHeight: 19 },
+                isTablet && { fontSize: 17, lineHeight: 23 },
               ]}
             >
               {translate(
@@ -1774,7 +1788,7 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   : readingAvailable
                     ? "Confirm reading to complete"
                     : "Finish narration to complete",
-              )}{" "}
+              )}
             </TextR>
             </Pressable>
           </TourTarget>}
@@ -1813,12 +1827,13 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
               size={isSmall ? 18 : isTablet ? 23 : 20}
               color={C.white}
               strokeWidth={2.4}
+              style={s.noShrink}
             />
             <TextR
               style={[
                 s.completeButtonText,
-                isSmall && { fontSize: 13.5 },
-                isTablet && { fontSize: 17 },
+                isSmall && { fontSize: 13.5, lineHeight: 19 },
+                isTablet && { fontSize: 17, lineHeight: 23 },
               ]}
             >
               {translate("Go to homepage")}
@@ -1912,18 +1927,18 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
                   <TextR
                     style={[
                       s.takeawayKicker,
-                      isSmall && { fontSize: 8.5 },
-                      isTablet && { fontSize: 11 },
+                      isSmall && { fontSize: 9, lineHeight: 14 },
+                      isTablet && { fontSize: 11, lineHeight: 16 },
                     ]}
                   >
-                    {translate("TODAY’S SANKALPA · ACTION")}{" "}
+                    {translate("TODAY’S SANKALPA · ACTION")}
                   </TextR>
                 </View>
                 <TextR
                   style={[
                     s.takeawayText,
-                    isSmall && { fontSize: 12.5, lineHeight: 18 },
-                    isTablet && { fontSize: 16, lineHeight: 23 },
+                    isSmall && { fontSize: 12.5, lineHeight: 19 },
+                    isTablet && { fontSize: 16, lineHeight: 24 },
                   ]}
                 >
                   {verse.takeaway}
@@ -1998,15 +2013,16 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
               <RotateCcw
                 size={isSmall ? 13 : isTablet ? 16 : 14.5}
                 color={C.saffron}
+                style={s.noShrink}
               />
               <TextR
                 style={[
                   s.relistenText,
-                  isSmall && { fontSize: 12.5 },
-                  isTablet && { fontSize: 15 },
+                  isSmall && { fontSize: 12.5, lineHeight: 18 },
+                  isTablet && { fontSize: 15, lineHeight: 21 },
                 ]}
               >
-                {translate(isPlaying ? "Pause" : "Replay")}{" "}
+                {translate(isPlaying ? "Pause" : "Replay")}
               </TextR>
             </Pressable>
           ) : null}
@@ -2018,6 +2034,57 @@ function GitaContent({ today, widgetPractice }: { today: string; widgetPractice?
 
 // ─── Stylesheet ───────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
+  noShrink: {
+    flexShrink: 0,
+  },
+  noticeBanner: {
+    marginVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "#FBE3DF",
+  },
+  noticeBannerText: {
+    color: "#9C2F20",
+    fontSize: 12.5,
+    lineHeight: 19,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  offlineBanner: {
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "rgba(254, 240, 226, 0.9)",
+  },
+  offlineBannerText: {
+    color: "#8A5D18",
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  readingConfirmBox: {
+    gap: 8,
+    marginVertical: 6,
+  },
+  readingHintText: {
+    color: C.muted,
+    fontSize: 12.5,
+    lineHeight: 19,
+    textAlign: "center",
+  },
+  readingConfirmButton: {
+    borderRadius: 18,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  readingConfirmText: {
+    textAlign: "center",
+    lineHeight: 19,
+    flexShrink: 1,
+  },
   recoveryActions: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -2027,8 +2094,9 @@ const s = StyleSheet.create({
   },
   recoveryButton: {
     minHeight: 48,
+    maxWidth: "100%",
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: "rgba(255, 248, 240, 0.95)",
     borderWidth: 1,
@@ -2046,9 +2114,11 @@ const s = StyleSheet.create({
     flexShrink: 1,
   },
   recoveryButtonText: {
-    fontSize: 12,
+    fontSize: 12.5,
+    lineHeight: 18,
     fontWeight: "700",
     color: "#6D3212",
+    textAlign: "center",
   },
   screenContent: {
     paddingBottom: 24,
@@ -2076,6 +2146,7 @@ const s = StyleSheet.create({
   topAlarmPill: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 5,
@@ -2092,8 +2163,11 @@ const s = StyleSheet.create({
   topAlarmText: {
     color: "#8A5D18",
     fontSize: 10.5,
+    lineHeight: 16,
     fontWeight: "800",
     letterSpacing: 1.3,
+    flexShrink: 1,
+    textAlign: "center",
   },
 
   // ─── Header ────────────────────────────────────────────────────────────────
@@ -2105,6 +2179,7 @@ const s = StyleSheet.create({
   savedTeachingsPill: {
     flexDirection: "row",
     alignItems: "center",
+    maxWidth: "100%",
     gap: 5,
     paddingHorizontal: 11,
     paddingVertical: 5,
@@ -2115,8 +2190,10 @@ const s = StyleSheet.create({
   },
   savedTeachingsText: {
     fontSize: 11.5,
+    lineHeight: 17,
     fontWeight: "700",
     color: C.saffron,
+    flexShrink: 1,
   },
   headerRow: {
     flexDirection: "row",
@@ -2125,6 +2202,10 @@ const s = StyleSheet.create({
     marginBottom: 6,
     paddingHorizontal: 0,
     gap: 6,
+  },
+  headerRowWrapped: {
+    flexWrap: "wrap",
+    rowGap: 8,
   },
   chapterPill: {
     flex: 1,
@@ -2137,7 +2218,7 @@ const s = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: 20,
     backgroundColor: "rgba(255, 248, 240, 0.95)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
@@ -2149,6 +2230,9 @@ const s = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
+  },
+  chapterPillWrapped: {
+    minWidth: 130,
   },
   chapterDotGlow: {
     width: 10,
@@ -2168,9 +2252,11 @@ const s = StyleSheet.create({
   chapterText: {
     flexShrink: 1,
     color: "#9A3C08",
-    fontSize: 10.5,
+    fontSize: 11,
+    lineHeight: 15,
     fontWeight: "800",
     letterSpacing: 0.4,
+    textAlign: "center",
   },
   streakBadge: {
     flexShrink: 0,
@@ -2253,12 +2339,14 @@ const s = StyleSheet.create({
   blessingBubble: {
     position: "absolute",
     bottom: -6,
+    maxWidth: "94%",
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 13,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: 20,
     backgroundColor: "rgba(255, 253, 248, 0.98)",
     borderWidth: 1.2,
     borderColor: "rgba(244, 185, 66, 0.7)",
@@ -2271,9 +2359,12 @@ const s = StyleSheet.create({
   },
   blessingText: {
     fontSize: 11,
+    lineHeight: 16,
     fontWeight: "800",
     color: "#8C4A10",
     letterSpacing: 0.2,
+    flexShrink: 1,
+    textAlign: "center",
   },
 
   // ─── Mode Pill ─────────────────────────────────────────────────────────────
@@ -2312,12 +2403,12 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(229, 107, 39, 0.2)",
   },
-  textOnlyCopy: { flex: 1 },
-  textOnlyTitle: { color: C.ink, fontSize: 14, fontWeight: "800" },
+  textOnlyCopy: { flex: 1, minWidth: 0 },
+  textOnlyTitle: { color: C.ink, fontSize: 14, lineHeight: 20, fontWeight: "800" },
   textOnlyText: {
     color: C.muted,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 18,
     marginTop: 2,
   },
 
@@ -2348,18 +2439,24 @@ const s = StyleSheet.create({
   // ─── Card Tab Switcher ─────────────────────────────────────────────────────
   cardTabRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
     alignSelf: "center",
+    maxWidth: "100%",
+    gap: 4,
     backgroundColor: "rgba(254, 236, 220, 0.75)",
-    borderRadius: 999,
-    padding: 3.5,
+    borderRadius: 22,
+    padding: 4,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.9)",
   },
   cardTab: {
-    paddingHorizontal: 16,
-    paddingVertical: 6.5,
-    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
+    flexShrink: 1,
+    maxWidth: "100%",
   },
   cardTabActive: {
     backgroundColor: C.saffron,
@@ -2371,8 +2468,10 @@ const s = StyleSheet.create({
   },
   cardTabText: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: "700",
     color: "#7D5845",
+    textAlign: "center",
   },
   cardTabTextActive: {
     color: C.white,
@@ -2522,8 +2621,11 @@ const s = StyleSheet.create({
   },
   padarthaHeaderRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    rowGap: 4,
+    columnGap: 8,
     marginBottom: 8,
     paddingHorizontal: 2,
   },
@@ -2531,17 +2633,23 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
+    flexShrink: 1,
+    minWidth: 0,
   },
   padarthaKicker: {
     fontSize: 10.5,
+    lineHeight: 16,
     fontWeight: "800",
     color: "#9A3C08",
     letterSpacing: 1.1,
+    flexShrink: 1,
   },
   padarthaSubtext: {
     fontSize: 10.5,
+    lineHeight: 16,
     fontWeight: "600",
     color: C.muted,
+    flexShrink: 1,
   },
   padarthaChipsRow: {
     flexDirection: "row",
@@ -2568,6 +2676,7 @@ const s = StyleSheet.create({
     elevation: 2,
     alignItems: "center",
     minWidth: 64,
+    maxWidth: "100%",
   },
   padarthaChipActive: {
     backgroundColor: "#FFEDE0",
@@ -2576,8 +2685,10 @@ const s = StyleSheet.create({
   },
   padarthaChipSanskrit: {
     fontSize: 15,
+    lineHeight: 21,
     fontWeight: "700",
     color: "#351000",
+    textAlign: "center",
   },
   padarthaChipSanskritActive: {
     color: C.saffron,
@@ -2585,6 +2696,7 @@ const s = StyleSheet.create({
   },
   padarthaChipMeaning: {
     fontSize: 11.5,
+    lineHeight: 17,
     color: C.muted,
     marginTop: 2,
     fontWeight: "600",
@@ -2615,17 +2727,22 @@ const s = StyleSheet.create({
   },
   padarthaDetailWord: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: "700",
     color: "#351000",
+    textAlign: "center",
   },
   padarthaDetailMeaning: {
     fontSize: 13,
+    lineHeight: 19,
     color: "#8C4A10",
     fontWeight: "700",
     marginTop: 2,
+    textAlign: "center",
   },
   padarthaDetailHint: {
     fontSize: 11,
+    lineHeight: 17,
     color: "#8A6D5D",
     marginTop: 4,
     fontStyle: "italic",
@@ -2711,6 +2828,7 @@ const s = StyleSheet.create({
   takeawayIconWrap: {
     width: 32,
     height: 32,
+    flexShrink: 0,
     borderRadius: 10,
     backgroundColor: "rgba(254, 240, 226, 0.95)",
     borderWidth: 1,
@@ -2720,6 +2838,7 @@ const s = StyleSheet.create({
   },
   takeawayContent: {
     flex: 1,
+    minWidth: 0,
   },
   takeawayKickerRow: {
     flexDirection: "row",
@@ -2728,14 +2847,16 @@ const s = StyleSheet.create({
   },
   takeawayKicker: {
     fontSize: 9.5,
+    lineHeight: 15,
     fontWeight: "800",
     color: "#C2410C",
     letterSpacing: 1.2,
+    flexShrink: 1,
   },
   takeawayText: {
     color: "#431407",
     fontSize: 13.5,
-    lineHeight: 19.5,
+    lineHeight: 21,
     fontWeight: "700",
   },
 
@@ -2750,6 +2871,7 @@ const s = StyleSheet.create({
     textAlign: "center",
     color: C.muted,
     fontSize: 12,
+    lineHeight: 18,
     marginVertical: 4,
   },
 
@@ -2759,6 +2881,7 @@ const s = StyleSheet.create({
     marginTop: 4,
     marginBottom: 4,
     paddingHorizontal: 18,
+    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -2783,11 +2906,13 @@ const s = StyleSheet.create({
     textAlign: "center",
     color: C.white,
     fontSize: 14.5,
+    lineHeight: 21,
     fontWeight: "800",
   },
 
   relistenBtn: {
     minHeight: 46,
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -2805,7 +2930,9 @@ const s = StyleSheet.create({
   relistenText: {
     color: C.saffron,
     fontSize: 13,
+    lineHeight: 19,
     fontWeight: "800",
+    flexShrink: 1,
   },
   pressed: {
     opacity: 0.86,

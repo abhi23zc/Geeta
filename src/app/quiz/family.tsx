@@ -28,7 +28,7 @@ export default function Family() {
         <View style={s.introIconWrap}>
           <Users size={28} color={C.primary} />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Copy title style={{ fontSize: 17 }}>
             {t('Kutumbha Gyan Arena', 'पारिवारिक ज्ञान साधना')}
           </Copy>
@@ -51,13 +51,13 @@ export default function Family() {
             label={t('Together • 10 Qs', 'मिलकर • 10 प्रश्न')}
             selected={mode === 'together'}
             onPress={() => { track('quiz_option_changed', { option: 'mode', value: 'together' }); setMode('together'); }}
-            style={{ flex: 1 }}
+            style={s.modeButton}
           />
           <Button
             label={t('Take Turns • 5 Qs Each', 'बारी-बारी • 5 प्रश्न')}
             selected={mode === 'turns'}
             onPress={() => { track('quiz_option_changed', { option: 'mode', value: 'turns' }); setMode('turns'); }}
-            style={{ flex: 1 }}
+            style={s.modeButton}
           />
         </View>
       </TourTarget>
@@ -76,7 +76,7 @@ export default function Family() {
                 label={t(`${n} Players`, `${n} खिलाड़ी`)}
                 selected={count === n}
                 onPress={() => { track('quiz_option_changed', { option: 'count', value: n }); setCount(n); }}
-                style={{ flex: 1 }}
+                style={s.playerCountBtn}
               />
             ))}
           </View>
@@ -111,7 +111,7 @@ export default function Family() {
           </View>
 
           <View style={s.balanceInfoPill}>
-            <Flower2 size={14} color={C.goldDark} />
+            <Flower2 size={14} color={C.goldDark} style={{ flexShrink: 0 }} />
             <Copy small style={{ color: C.inkSoft, flex: 1 }}>
               {t(
                 'Fair play: Each player receives balanced 3 easy and 2 medium questions.',
@@ -151,6 +151,7 @@ const s = StyleSheet.create({
     backgroundColor: '#FFE9C7',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   sectionTitle: {
     fontSize: 12,
@@ -161,11 +162,21 @@ const s = StyleSheet.create({
   },
   modeButtonsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
+  },
+  modeButton: {
+    flexGrow: 1,
+    flexBasis: 145,
   },
   playerCountRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+  },
+  playerCountBtn: {
+    flexGrow: 1,
+    flexBasis: 96,
   },
   inputRow: {
     flexDirection: 'row',
@@ -178,9 +189,11 @@ const s = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   playerInput: {
     flex: 1,
+    minWidth: 0,
   },
   balanceInfoPill: {
     flexDirection: 'row',

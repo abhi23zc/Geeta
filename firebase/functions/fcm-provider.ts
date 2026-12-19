@@ -1,5 +1,5 @@
 import { getApp } from 'firebase-admin/app';
-import { OWNER_CHANNEL, OWNER_SILENT_CHANNEL, messageFor, type Campaign, type NotificationLanguage } from '../../shared/notifications';
+import { OWNER_CHANNEL, messageFor, type Campaign, type NotificationLanguage } from '../../shared/notifications';
 
 /** REST messages deliberately use a single HTTP attempt: SDK transport retries on
  * socket timeouts could submit the same visible alert more than once. */
@@ -13,13 +13,13 @@ export type FcmMessage = {
 export type PushResult = { success: true; messageId: string } | { success: false; code: string; diagnostic?: string; retryAfterMs?: number };
 export type PushProvider = { send(messages: FcmMessage[]): Promise<PushResult[]> };
 export function buildFcmMessage(c: Campaign, recipient: { uid: string; token: string; language: NotificationLanguage }, now = Date.now()): FcmMessage {
-  const payload = { kind: 'owner-announcement', version: 1, campaignId: c.id, deliveryId: recipient.uid, destination: c.destination, sound: c.sound };
+  const payload = { kind: 'owner-announcement', version: 1, campaignId: c.id, deliveryId: recipient.uid, destination: c.destination, sound: true };
   const message: FcmMessage = {
     token: recipient.token,
     notification: messageFor(c, recipient.language),
     // SDK 57 Android exposes JSON data.body as notification.request.content.data.
-    data: { body: JSON.stringify(payload), sound: c.sound ? 'default' : 'none' },
-    android: { priority: 'HIGH', ttl: `${Math.max(0, Math.floor((c.expiresAt - now) / 1000))}s`, restricted_package_name: 'com.zrf.aarambh', notification: { channel_id: c.sound ? OWNER_CHANNEL : OWNER_SILENT_CHANNEL, default_sound: c.sound, ...(c.sound ? { sound: 'default' } : {}), tag: `${c.id}-${recipient.uid}` } },
+    data: { body: JSON.stringify(payload), sound: 'task_flute' },
+    android: { priority: 'HIGH', ttl: `${Math.max(0, Math.floor((c.expiresAt - now) / 1000))}s`, restricted_package_name: 'com.zrf.aarambh', notification: { channel_id: OWNER_CHANNEL, default_sound: false, sound: 'task_flute', tag: `${c.id}-${recipient.uid}` } },
     expiresAt: c.expiresAt,
   };
   if (Buffer.byteLength(JSON.stringify({ notification: message.notification, data: message.data, android: message.android })) > 4096) throw new Error('Notification payload exceeds FCM 4096-byte limit');

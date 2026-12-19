@@ -451,6 +451,7 @@ export function TextR({ children, style, serif = false, ...rest }: any) {
         language === "hi" && {
           fontFamily: undefined,
           includeFontPadding: true,
+          letterSpacing: 0,
         },
       ]}
     >
@@ -572,6 +573,7 @@ export function Header({
             }}
             style={({ pressed }) => [
               styles.backBtn,
+              responsive && styles.responsiveBackBtn,
               night && styles.backBtnNight,
               pressed && styles.backBtnPressed,
             ]}
@@ -583,8 +585,14 @@ export function Header({
         ) : (
           <Image source={MORNING_RITUAL_LOGO} style={styles.logoMarkOnly} />
         )}
-        <View style={{ flexShrink: 1 }}>
-          <TextR serif style={[styles.brandTitle, { color }]}>
+        <View style={responsive ? styles.responsiveBrandCopy : { flex: 1, flexShrink: 1 }}>
+          <TextR
+            serif
+            numberOfLines={responsive ? undefined : 1}
+            adjustsFontSizeToFit={!responsive}
+            minimumFontScale={0.82}
+            style={[styles.brandTitle, { color }]}
+          >
             {title ?? translateText("Morning Ritual")}
           </TextR>
           {eyebrow ? (
@@ -606,7 +614,7 @@ export function Header({
                   }}
                 />
               )}
-              <TextR style={[styles.eyebrow, { color: eyebrowColor }]}>
+              <TextR style={[styles.eyebrow, responsive && styles.responsiveEyebrow, { color: eyebrowColor }]}>
                 {eyebrow}
               </TextR>
             </View>
@@ -691,18 +699,21 @@ function AnimatedTabItem({
           <View style={[styles.heroOrb, active && styles.heroOrbActive]}>
             <IconComp size={23} color="#FFFFFF" />
           </View>
-          <TextR
-            style={[
-              styles.tabLabel,
-              styles.heroTabLabel,
-              {
-                color: active ? (night ? "#F4B942" : C.saffron) : (night ? "#A6B0D5" : "#8C5839"),
-                fontWeight: active ? "800" : "700",
-              },
-            ]}
-          >
-            {translateText(tab.label)}
-          </TextR>
+            <TextR
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+              style={[
+                styles.tabLabel,
+                styles.heroTabLabel,
+                {
+                  color: active ? (night ? "#F4B942" : C.saffron) : (night ? "#A6B0D5" : "#8C5839"),
+                  fontWeight: active ? "800" : "700",
+                },
+              ]}
+            >
+              {translateText(tab.label)}
+            </TextR>
           {active && (
             <View
               style={[styles.activeDot, night && { backgroundColor: "#F4B942" }]}
@@ -728,6 +739,9 @@ function AnimatedTabItem({
       <Animated.View style={[{ alignItems: "center" }, animatedStyle]}>
         <IconComp size={22} color={active ? activeColor : inactiveColor} />
         <TextR
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.78}
           style={[
             styles.tabLabel,
             {
@@ -913,6 +927,16 @@ export const styles = StyleSheet.create({
   responsiveHeaderActions: {
     flexShrink: 0,
   },
+  responsiveBackBtn: {
+    flexShrink: 0,
+  },
+  responsiveBrandCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  responsiveEyebrow: {
+    flexShrink: 1,
+  },
   brand: {
     flexDirection: "row",
     alignItems: "center",
@@ -980,13 +1004,15 @@ export const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: "700",
     letterSpacing: -0.3,
-    lineHeight: 25,
+    lineHeight: 28,
     color: C.ink,
+    flexShrink: 1,
   },
   eyebrow: {
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1.5,
+    lineHeight: 17,
     textTransform: "uppercase",
     marginTop: 1,
   },
@@ -1109,8 +1135,11 @@ export const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: "700",
     marginTop: 3,
+    textAlign: "center",
+    maxWidth: "100%",
   },
   activeDot: {
     width: 5,
@@ -1156,6 +1185,7 @@ export const styles = StyleSheet.create({
   },
   heroTabLabel: {
     fontSize: 11,
+    lineHeight: 15,
     marginTop: 2,
   },
 });

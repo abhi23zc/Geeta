@@ -6,13 +6,16 @@ import { Platform } from 'react-native';
 import type { AlarmDayId } from './alarm';
 import type { ReminderPreferences } from './reminder-preferences';
 import { nativeTaskReminders, setNativeTaskReminders } from './native-task-reminders';
+import { getZodiacSignMeta, type ZodiacSignId } from '@/features/horoscope/model';
 
-export const JAAP_CHANNEL = 'jaap-reminders-v1';
-export const PRACTICE_CHANNEL = 'daily-practice-v1';
-export const QUIZ_CHANNEL = 'daily-quiz-v1';
+export const JAAP_CHANNEL = 'jaap-reminders-v3';
+export const PRACTICE_CHANNEL = 'daily-practice-v3';
+export const QUIZ_CHANNEL = 'daily-quiz-v3';
+export const HOROSCOPE_CHANNEL = 'daily-horoscope-v3';
 // A new ID migrates installations whose original task channel was silent.
-export const TASK_CHANNEL = 'personal-tasks-v2';
-export const PROGRESS_CHANNEL = 'progress-reminders-v1';
+export const TASK_CHANNEL = 'personal-tasks-v5';
+const TASK_SOUND = Platform.OS === 'ios' ? 'task_flute_ios.caf' : 'task_flute.mp3';
+export const PROGRESS_CHANNEL = 'progress-reminders-v3';
 const IDS_KEY = 'geeta:notification-ids-v1';
 const LAST_OPEN_KEY = 'geeta:last-opened-v1';
 const PREFIX = 'aarambh-reminder:';
@@ -34,10 +37,12 @@ export type NotificationSnapshot = {
   quizCompleted: boolean;
   hasSavedTeaching: boolean;
   tasks: ReminderTask[];
+  scheduledAlarms?: { time: string; days: readonly AlarmDayId[] }[];
   alarmEnabled: boolean;
   alarmTime: string;
   alarmDays?: readonly AlarmDayId[];
   language?: AppLanguage;
+  horoscopeSign?: ZodiacSignId | null;
   preferences: ReminderPreferences;
   active: boolean;
   jaap?: { enabled: boolean; minutes: number; completed: boolean; language: AppLanguage };
@@ -65,31 +70,30 @@ function dateFromKey(key: string) {
 }
 
 function inAlarmQuietWindow(date: Date, snapshot: NotificationSnapshot) {
-  if (!snapshot.alarmEnabled) return false;
-  const [hour, minute] = snapshot.alarmTime.split(':').map(Number);
-  return [-1, 0, 1].some(offset => {
+  const alarms = snapshot.scheduledAlarms ?? (snapshot.alarmEnabled ? [{ time: snapshot.alarmTime, days: snapshot.alarmDays }] : []);
+  return alarms.some(schedule => [-1, 0, 1].some(offset => {
+    const [hour, minute] = schedule.time.split(':').map(Number);
     const alarm = dateAt(date, offset, hour * 60 + minute);
-    if (snapshot.alarmDays && !snapshot.alarmDays.includes(DAYS[alarm.getDay()])) return false;
+    if (schedule.days && !schedule.days.includes(DAYS[alarm.getDay()])) return false;
     const difference = date.getTime() - alarm.getTime();
     return difference >= -60 * 60_000 && difference <= 90 * 60_000;
-  });
+  }));
 }
 function notification(title: string, body: string, url: string, channelId: string) {
   const task = channelId === TASK_CHANNEL;
   const jaap = channelId === JAAP_CHANNEL;
-  return { title, body, data: { url, ...(task ? { kind: 'task-reminder' } : {}), ...(jaap ? { kind: 'jaap-reminder' } : {}) }, ...(task ? { sound: 'default' as const, priority: Notifications.AndroidNotificationPriority.HIGH } : {}), ...(Platform.OS === 'android' ? { channelId } : {}) };
+  return { title, body, sound: TASK_SOUND, data: { url, ...(task ? { kind: 'task-reminder' } : {}), ...(jaap ? { kind: 'jaap-reminder' } : {}) }, ...(task ? { priority: Notifications.AndroidNotificationPriority.HIGH } : {}), ...(Platform.OS === 'android' ? { channelId } : {}) };
 }
 
 export async function configureEngagementNotifications(language = getTranslationLanguage()) {
   if (Platform.OS !== 'android') return;
   await Promise.all([
-    Notifications.setNotificationChannelAsync(JAAP_CHANNEL, { name: translate('Jaap reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
-    Notifications.setNotificationChannelAsync(PRACTICE_CHANNEL, { name: translate('Daily practice reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
-    Notifications.setNotificationChannelAsync(QUIZ_CHANNEL, { name: translate('Quiz reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: null }),
-    // Omitting sound selects Android's default. SDK 57 treats the string
-    // "default" as a custom channel sound filename.
-    Notifications.setNotificationChannelAsync(TASK_CHANNEL, { name: translate('Task reminders', undefined, language), importance: Notifications.AndroidImportance.HIGH, enableVibrate: true, vibrationPattern: [0, 250, 150, 250], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE, bypassDnd: false }),
-    Notifications.setNotificationChannelAsync(PROGRESS_CHANNEL, { name: translate('Progress reminders', undefined, language), importance: Notifications.AndroidImportance.LOW, sound: null }),
+    Notifications.setNotificationChannelAsync(JAAP_CHANNEL, { name: translate('Jaap reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: TASK_SOUND }),
+    Notifications.setNotificationChannelAsync(PRACTICE_CHANNEL, { name: translate('Daily practice reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: TASK_SOUND }),
+    Notifications.setNotificationChannelAsync(QUIZ_CHANNEL, { name: translate('Quiz reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: TASK_SOUND }),
+    Notifications.setNotificationChannelAsync(HOROSCOPE_CHANNEL, { name: translate('Daily Rashifal', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: TASK_SOUND }),
+    Notifications.setNotificationChannelAsync(TASK_CHANNEL, { name: translate('Task reminders', undefined, language), importance: Notifications.AndroidImportance.HIGH, sound: TASK_SOUND, enableVibrate: true, vibrationPattern: [0, 2000], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE, bypassDnd: false }),
+    Notifications.setNotificationChannelAsync(PROGRESS_CHANNEL, { name: translate('Progress reminders', undefined, language), importance: Notifications.AndroidImportance.DEFAULT, sound: TASK_SOUND }),
   ]);
 }
 
@@ -210,10 +214,21 @@ async function syncNow(snapshot: NotificationSnapshot) {
             translate('Your mala is ready whenever you are.', undefined, jaap.language), '/jaap', JAAP_CHANNEL), true);
         }
       }
+      const horoscopeAt = dateAt(now, day, 6 * 60);
       const practiceAt = dateAt(now, day, 8 * 60);
       const quizAt = dateAt(now, day, 15 * 60);
       const eveningAt = dateAt(now, day, 20 * 60 + 45);
       const practiceComplete = day === 0 && snapshot.practiceCompleted;
+      if (preferences.horoscope && !inAlarmQuietWindow(horoscopeAt, snapshot)) {
+        const signMeta = snapshot.horoscopeSign ? getZodiacSignMeta(snapshot.horoscopeSign) : null;
+        const horoscopeTitle = signMeta
+          ? translate("Today's {sign} Rashifal", { sign: signMeta.shortName[language] }, language)
+          : t("Today's Rashifal");
+        const horoscopeBody = signMeta
+          ? t('Your daily guidance is ready. Tap to read.')
+          : t('Choose your Rashi to read your daily guidance.');
+        add('horoscope', horoscopeAt, notification(horoscopeTitle, horoscopeBody, '/horoscope', HOROSCOPE_CHANNEL));
+      }
       if (preferences.gita && !practiceComplete && !inAlarmQuietWindow(practiceAt, snapshot)) {
         add('gita', practiceAt, notification(t("Today's Gita is ready"), t('Take a moment to read or listen.'), '/gita', PRACTICE_CHANNEL));
       }

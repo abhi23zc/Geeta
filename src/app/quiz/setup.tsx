@@ -26,7 +26,7 @@ export default function QuizSetup() {
   useScreenTour('quiz-setup', { enabled: !!bank && !!progress });
   const lang = progress?.settings.language ?? 'hi';
   const useFourColDifficulty = width >= 540 && textScale <= 1.1;
-  const stackRoundLength = width < 340 && textScale > 1.15;
+  const stackRoundLength = (width < 360 && textScale > 1.1) || textScale >= 1.3;
 
   const [topic, setTopic] = useState('all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'any'>('any');
@@ -56,8 +56,8 @@ export default function QuizSetup() {
       {revision && (
         <Panel gold style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <RotateCcw size={18} color={C.primary} />
-            <Copy title style={{ fontSize: 16 }}>
+            <RotateCcw size={18} color={C.primary} style={{ flexShrink: 0 }} />
+            <Copy title style={{ fontSize: 16, flex: 1, minWidth: 0 }}>
               {t('What would you like to revisit?', 'क्या दोहराना चाहेंगे?')}
             </Copy>
           </View>
@@ -112,7 +112,7 @@ export default function QuizSetup() {
                 topic === tp.id && s.chipSelected,
               ]}
             >
-              <Copy small style={[s.chipText, topic === tp.id && s.chipTextSelected]}>
+              <Copy small style={[s.chipText, topic === tp.id && s.chipTextSelected, { flexShrink: 1 }]}>
                 {tp.title[lang]}
               </Copy>
             </Pressable>
@@ -171,8 +171,8 @@ export default function QuizSetup() {
           <Flower2 size={14} color={C.primary} style={{ flexShrink: 0 }} />
           <Copy small style={{ color: C.inkSoft, flex: 1 }}>
             {t(
-              `${Math.min(count, eligible)} questions ready for this round. No time limit.`,
-              `इस अभ्यास के लिए ${Math.min(count, eligible)} प्रश्न तैयार हैं। कोई समय सीमा नहीं है।`
+              `${Math.min(count, eligible)} questions ready for this round. 60s per question.`,
+              `इस अभ्यास के लिए ${Math.min(count, eligible)} प्रश्न तैयार हैं। प्रति प्रश्न 60 सेकंड।`
             )}
           </Copy>
         </View>

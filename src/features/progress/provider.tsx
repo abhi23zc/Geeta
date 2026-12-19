@@ -14,14 +14,14 @@ import type { CompletionReceipt, DailyProgress, PointsEntry } from './model';
 import { getJaapReceipts, acknowledgeJaapReceipts } from '@/features/jaap/receipts';
 import { progressTransaction } from './transactions';
 import { createGrowthPresentation, type GrowthEvent } from './tree/model';
-import { parseProgress as parseQuizProgress, QUIZ_STORAGE_KEY } from '../quiz/storage';
+import { quizRewardInbox } from '../quiz/account';
 
 type SyncStatus = 'syncing' | 'synced' | 'offline' | 'error';
 type AccountState = { user: User | null; busy: boolean; error: string | null; status: SyncStatus | null };
 const receiptsKey = `${PROGRESS_KEY}:recent-receipts`;
 const receiptKey = (receipt: CompletionReceipt) => JSON.stringify([receipt.id, receipt.completedAt]);
 
-type ProgressContext = { account: AccountState; signIn: () => Promise<boolean>; signOut: () => void; retrySync: () => void; pendingGrowth: GrowthEvent | null; claimGrowth: (id: string) => Promise<GrowthEvent | null>; progress: DailyProgress | null; ready: boolean; error: string | null; today: string; clockWarning: boolean; alarmAvailable: boolean; notice: PointsEntry[]; dismissNotice: () => void; refresh: () => Promise<boolean> };
+type ProgressContext = { account: AccountState; accountReady: boolean; signIn: () => Promise<boolean>; signOut: () => void; retrySync: () => void; pendingGrowth: GrowthEvent | null; claimGrowth: (id: string) => Promise<GrowthEvent | null>; progress: DailyProgress | null; ready: boolean; error: string | null; today: string; clockWarning: boolean; alarmAvailable: boolean; notice: PointsEntry[]; dismissNotice: () => void; refresh: () => Promise<boolean> };
 const Context = createContext<ProgressContext | null>(null);
 export function ProgressProvider({ children }: React.PropsWithChildren) {
   const [progress, setProgress] = useState<DailyProgress | null>(null), [error, setError] = useState<string | null>(null);
@@ -98,12 +98,22 @@ export function ProgressProvider({ children }: React.PropsWithChildren) {
       let p = current.current ?? parseDailyProgress(raw ?? null, now, zone);
       const original = p;
       // Replay source outboxes before closing past days. A source read failure must not cause a penalty.
-      const [quizRaw, nativeRaw, pendingJaap, appliedRaw] = await Promise.all([AsyncStorage.getItem(QUIZ_STORAGE_KEY), getPendingRewardReceipts(), getJaapReceipts(), AsyncStorage.getItem(receiptsKey)]);
-      const pendingQuiz = parseQuizProgress(quizRaw).pendingRewards ?? [];
+      const [pendingQuiz, nativeRaw, pendingJaap, appliedRaw] = await Promise.all([quizRewardInbox(user.current?.uid), getPendingRewardReceipts(), getJaapReceipts(), AsyncStorage.getItem(receiptsKey)]);
       const pendingNative: unknown = JSON.parse(nativeRaw);
       if (!Array.isArray(pendingQuiz) || !pendingQuiz.every(r => validReceipt(r) && r.kind === 'quiz') || !Array.isArray(pendingNative) || !pendingNative.every(r => validReceipt(r) && r.kind === 'ritual')) throw new Error('Completion receipts could not be read. Your data has not been reset.');
       const applied = new Set<string>(appliedRaw ? JSON.parse(appliedRaw) : []);
-      const receipts: CompletionReceipt[] = [...pendingQuiz, ...pendingNative, ...pendingJaap].filter(receipt => !applied.has(receiptKey(receipt)));
+      const guestSeparate = !user.current && key.current !== PROGRESS_KEY;
+      const unseenQuiz = pendingQuiz.filter(receipt => !applied.has(receiptKey(receipt)));
+      // The last account can stay visible after sign-out, while new guest rewards belong to the guest ledger.
+      if (guestSeparate && unseenQuiz.length) {
+        const guestRaw = await AsyncStorage.getItem(PROGRESS_KEY);
+        const earliest = Math.min(...unseenQuiz.map(receipt => Date.parse(receipt.completedAt)));
+        const guest = guestRaw ? parseDailyProgress(guestRaw, now, zone) : emptyDailyProgress(new Date(earliest), zone);
+        const local = guest.version === 4 ? prepareTimezone(guest, zone, now) : migrateDailyProgress(guest, unseenQuiz, now, zone);
+        await AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify(applyReceipts(local, unseenQuiz, now)));
+      }
+      const receipts: CompletionReceipt[] = [...(guestSeparate ? [] : unseenQuiz), ...pendingNative, ...pendingJaap]
+        .filter(receipt => !applied.has(receiptKey(receipt)));
       // If the first shared save failed, new-feature source receipts still establish the start.
       // Existing quiz histories never enter this inbox, so this does not backfill old activity.
       if (raw === null && receipts.length) {
@@ -129,9 +139,10 @@ export function ProgressProvider({ children }: React.PropsWithChildren) {
         });
         if (!migrating && added.length) setNotice(added);
       }
-      if (date < prepared.lastObserved || receipts.some(r => Date.parse(r.completedAt) > now.getTime())) return false;
-      if (receipts.length) {
-        for (const receipt of receipts) applied.add(receiptKey(receipt));
+      if (date < prepared.lastObserved || [...receipts, ...(guestSeparate ? unseenQuiz : [])]
+        .some(r => Date.parse(r.completedAt) > now.getTime())) return false;
+      if (receipts.length || (guestSeparate && unseenQuiz.length)) {
+        for (const receipt of [...receipts, ...(guestSeparate ? unseenQuiz : [])]) applied.add(receiptKey(receipt));
         await AsyncStorage.setItem(receiptsKey, JSON.stringify([...applied].slice(-1024)));
       }
       await acknowledgeRewardReceipts(pendingNative.map(r => r.id));
@@ -235,6 +246,6 @@ export function ProgressProvider({ children }: React.PropsWithChildren) {
     if (mounted.current) setPendingGrowth(value => value?.id === id ? null : value);
     return event;
   }, []);
-  return <Context.Provider value={{ account, signIn: () => changeAccount(true), signOut: () => { void changeAccount(false); }, retrySync: () => sync(true), pendingGrowth, claimGrowth, progress, ready: !!progress, error, today, clockWarning, alarmAvailable: isRewardAlarmAvailable, notice, dismissNotice: () => setNotice([]), refresh }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ account, accountReady: loadedAccount.current, signIn: () => changeAccount(true), signOut: () => { void changeAccount(false); }, retrySync: () => sync(true), pendingGrowth, claimGrowth, progress, ready: !!progress, error, today, clockWarning, alarmAvailable: isRewardAlarmAvailable, notice, dismissNotice: () => setNotice([]), refresh }}>{children}</Context.Provider>;
 }
 export function useProgress() { const value = useContext(Context); if (!value) throw new Error('ProgressProvider missing'); return value; }

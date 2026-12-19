@@ -22,7 +22,7 @@ import {
   Trophy
 } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, {
   Defs,
   LinearGradient,
@@ -35,7 +35,9 @@ export default function ProgressScreen() {
   const growthFocus = useRef<View>(null);
   useGrowthFocusTarget(growthFocus);
   const router = useRouter();
-  const { t, formatNumber } = useLanguage();
+  const { t, formatNumber, language } = useLanguage();
+  const { width, fontScale } = useWindowDimensions();
+  const wrapMetrics = width < 380 || fontScale > 1.15 || language === "hi";
 
   const { progress: p, today } = useProgress();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -79,8 +81,8 @@ export default function ProgressScreen() {
             <TextR style={s.backButtonText}>{t("Home")}</TextR>
           </Pressable>
 
-          <View ref={growthFocus} accessible accessibilityRole="header">
-            <TextR style={s.screenTitle}>
+          <View ref={growthFocus} style={s.screenTitleWrap} accessible accessibilityRole="header">
+            <TextR numberOfLines={2} style={s.screenTitle}>
               {t("Progress")} · {t("Daily goal")}
             </TextR>
           </View>
@@ -159,8 +161,8 @@ export default function ProgressScreen() {
 
           <View style={s.heroContent}>
             {/* 3 Metrics 3D Relief Container */}
-            <View style={s.metricsRow3D}>
-              <View style={s.metricItem3D}>
+            <View style={[s.metricsRow3D, wrapMetrics && s.metricsRowWrapped]}>
+              <View style={[s.metricItem3D, wrapMetrics && s.metricItemWrapped]}>
                 <View
                   style={[s.metricIconCircle, { backgroundColor: "#FFEAD9" }]}
                 >
@@ -174,9 +176,9 @@ export default function ProgressScreen() {
                 <TextR style={s.metricLabel}>{t("Current streak")}</TextR>
               </View>
 
-              <View style={s.metricDivider} />
+              {!wrapMetrics && <View style={s.metricDivider} />}
 
-              <View style={s.metricItem3D}>
+              <View style={[s.metricItem3D, wrapMetrics && s.metricItemWrapped]}>
                 <View
                   style={[s.metricIconCircle, { backgroundColor: "#FEF3C7" }]}
                 >
@@ -186,9 +188,9 @@ export default function ProgressScreen() {
                 <TextR style={s.metricLabel}>{t("Best streak")}</TextR>
               </View>
 
-              <View style={s.metricDivider} />
+              {!wrapMetrics && <View style={s.metricDivider} />}
 
-              <View style={s.metricItem3D}>
+              <View style={[s.metricItem3D, wrapMetrics && s.metricItemWrapped]}>
                 <View
                   style={[s.metricIconCircle, { backgroundColor: "#FDE68A" }]}
                 >
@@ -308,12 +310,15 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     marginBottom: 6,
     paddingHorizontal: 2,
   },
   backButton: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
+    alignSelf: "flex-start",
     gap: 6,
     paddingVertical: 7,
     paddingHorizontal: 13,
@@ -327,14 +332,23 @@ const s = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "700",
     color: C.ink,
   },
+  screenTitleWrap: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+  },
   screenTitle: {
     fontSize: 17,
+    lineHeight: 23,
     fontWeight: "800",
     color: C.ink,
     letterSpacing: -0.2,
+    textAlign: "center",
+    flexShrink: 1,
   },
   heroCard3D: {
     backgroundColor: "#FFFDF9",
@@ -358,20 +372,27 @@ const s = StyleSheet.create({
   },
   balanceRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     width: "100%",
   },
   balanceLeftGroup: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    flex: 1,
+    minWidth: 150,
   },
   balanceText: {
     gap: 1,
+    minWidth: 0,
+    flexShrink: 1,
   },
   heroSubtitle: {
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: "800",
     letterSpacing: 1.2,
     textTransform: "uppercase",
@@ -379,13 +400,15 @@ const s = StyleSheet.create({
   },
   heroBalance: {
     fontSize: 30,
-    lineHeight: 36,
+    lineHeight: 38,
     fontWeight: "800",
     color: "#3E2000",
   },
   statusBadgeRight: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 1,
+    maxWidth: "100%",
     gap: 6,
     backgroundColor: "#FEF3C7",
     paddingHorizontal: 12,
@@ -403,8 +426,10 @@ const s = StyleSheet.create({
   },
   statusBadgeRightText: {
     fontSize: 12,
+    lineHeight: 17,
     fontWeight: "800",
     color: "#92400E",
+    flexShrink: 1,
   },
   heroContent: {
     alignItems: "center",
@@ -426,10 +451,21 @@ const s = StyleSheet.create({
     borderRightColor: "rgba(217, 119, 6, 0.12)",
     borderBottomWidth: 2,
   },
+  metricsRowWrapped: {
+    flexWrap: "wrap",
+    rowGap: 12,
+    columnGap: 8,
+    paddingHorizontal: 10,
+  },
   metricItem3D: {
     alignItems: "center",
     gap: 4,
     flex: 1,
+    minWidth: 0,
+  },
+  metricItemWrapped: {
+    minWidth: "44%",
+    flexGrow: 1,
   },
   metricIconCircle: {
     width: 28,
@@ -445,6 +481,7 @@ const s = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 11.5,
+    lineHeight: 16,
     color: "#7A583E",
     fontWeight: "700",
     textAlign: "center",
@@ -470,11 +507,14 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
   },
   rulesTitleGroup: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    flex: 1,
+    minWidth: 0,
   },
   rulesIconWrap: {
     width: 26,
@@ -483,11 +523,14 @@ const s = StyleSheet.create({
     backgroundColor: "#FFE8D1",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   rulesTitle: {
     fontSize: 14.5,
+    lineHeight: 20,
     fontWeight: "800",
     color: C.ink,
+    flexShrink: 1,
   },
   rulesBody: {
     gap: 8,
@@ -497,11 +540,12 @@ const s = StyleSheet.create({
   },
   ruleBullet: {
     fontSize: 12.5,
-    lineHeight: 19,
+    lineHeight: 20,
     color: C.muted,
   },
   timezoneNote: {
     fontSize: 11.5,
+    lineHeight: 17,
     color: C.saffron,
     fontWeight: "700",
     marginTop: 4,

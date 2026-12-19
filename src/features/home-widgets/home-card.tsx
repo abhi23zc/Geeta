@@ -97,11 +97,11 @@ export function HomeWidgetsCard({ style }: { style?: StyleProp<ViewStyle> }) {
           </View>
         </View>
 
-        <TextR serif style={s.title} numberOfLines={1}>
+        <TextR serif style={s.title} numberOfLines={2}>
           {copy.title}
         </TextR>
 
-        <TextR style={s.subtitle} numberOfLines={1}>
+        <TextR style={s.subtitle} numberOfLines={2}>
           {copy.subtitle}
         </TextR>
       </View>
@@ -137,9 +137,11 @@ const s = StyleSheet.create({
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
     gap: 3,
   },
   tagRow: {
@@ -150,9 +152,11 @@ const s = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10.5,
+    lineHeight: 15,
     fontWeight: '800',
     letterSpacing: 1,
     color: C.saffron,
+    flexShrink: 1,
   },
   badge: {
     flexDirection: 'row',
@@ -162,27 +166,31 @@ const s = StyleSheet.create({
     paddingVertical: 2.5,
     borderRadius: 999,
     backgroundColor: '#FFEBDC',
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   badgeActive: {
     backgroundColor: '#E5F5E9',
   },
   badgeText: {
     fontSize: 10.5,
+    lineHeight: 14,
     fontWeight: '800',
     color: C.primary,
+    flexShrink: 1,
   },
   badgeTextActive: {
     color: C.greenDark,
   },
   title: {
     fontSize: 17,
-    lineHeight: 22,
+    lineHeight: 23,
     fontWeight: '700',
     color: C.ink,
   },
   subtitle: {
     fontSize: 13.5,
-    lineHeight: 18,
+    lineHeight: 19,
     color: C.muted,
   },
   chevronBtn: {
@@ -194,5 +202,6 @@ const s = StyleSheet.create({
     borderColor: '#F3D6BE',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
 });

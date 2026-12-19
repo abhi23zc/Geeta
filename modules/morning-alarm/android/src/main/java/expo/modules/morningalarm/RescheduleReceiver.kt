@@ -9,10 +9,15 @@ class RescheduleReceiver : BroadcastReceiver() {
     AlarmLog.initialize(context)
     AlarmLog.event("reschedule_receiver", intent.action ?: "unknown")
     synchronized(AlarmScheduler) {
-    runCatching { AlarmSnooze.restore(context) }.onFailure { AlarmLog.event("snooze_restore_failed", it.javaClass.simpleName) }
-    val config = AlarmStore.get(context) ?: return
-    runCatching { AlarmScheduler.scheduleNext(context, config, force = true) }
-      .onFailure { AlarmLog.event("reschedule_failed", it.javaClass.simpleName) }
+      if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+        AlarmStore.setRinging(context, false)
+        AlarmStore.setTest(context, false)
+        if (AlarmPresentation.state(context)["active"] == true) AlarmPresentation.end(context, "device-restarted")
+      }
+      runCatching { AlarmSnooze.restore(context, force = true) }.onFailure { AlarmLog.event("snooze_restore_failed", it.javaClass.simpleName) }
+      for (config in AlarmStore.all(context)) runCatching { AlarmScheduler.scheduleNext(context, config, force = true) }
+        .onFailure { AlarmLog.event("reschedule_failed", it.javaClass.simpleName) }
+      AlarmQueue.arm(context)
     }
   }
 }

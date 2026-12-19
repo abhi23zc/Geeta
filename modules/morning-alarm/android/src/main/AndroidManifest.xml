@@ -97,6 +97,19 @@
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/growth_widget_provider" />
     </receiver>
     <receiver
+      android:name="expo.modules.morningalarm.DailyHoroscopeWidget"
+      android:exported="false"
+      android:label="@string/horoscope_widget_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/horoscope_widget_provider" />
+    </receiver>
+    <receiver
       android:name="expo.modules.morningalarm.DailyShlokaWidget"
       android:exported="false"
       android:label="@string/daily_shloka_title">

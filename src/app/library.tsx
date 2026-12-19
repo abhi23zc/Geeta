@@ -23,6 +23,7 @@ import {
   ScrollView,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -76,6 +77,8 @@ function BundledLibraryLayout() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const dockHeight = useDockHeight();
+  const { width } = useWindowDimensions();
+  const playlistCardWidth = Math.min(184, Math.max(156, Math.round(width * 0.46)));
 
   const {
     tracks: SACRED_TRACKS,
@@ -212,6 +215,7 @@ function BundledLibraryLayout() {
       {/* Header with Back and Tactile Refresh icon button */}
       <Header
         back
+        responsive
         eyebrow={translateText("SACRED AUDIO & CHANTS")}
         title={translateText("Sacred Library")}
         showActions={false}
@@ -541,7 +545,7 @@ function BundledLibraryLayout() {
                           onPress={() =>
                             router.push(`/playlist/${pl.id}` as any)
                           }
-                          style={styles.playlistCard}
+                          style={[styles.playlistCard, { width: playlistCardWidth }]}
                           accessibilityRole="button"
                           accessibilityLabel={`${pl.title}, ${pl.trackIds.length} tracks`}
                         >
@@ -739,7 +743,7 @@ function BundledLibraryLayout() {
                       styles.trackItemTitle,
                       isCurrent && { color: C.primary, fontWeight: "800" },
                     ]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {item.title}
                   </TextR>

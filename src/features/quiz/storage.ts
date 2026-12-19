@@ -21,11 +21,12 @@ export function parseProgress(raw: string | null): QuizProgress {
   if (!object(p.bests) || !Object.values(p.bests).every(v => natural(v) && (v as number) <= 10)) throw new Error('Invalid personal bests.');
   if (!['soloRounds', 'familyRounds', 'answered', 'correct'].every(k => natural(totals[k]))) throw new Error('Invalid quiz totals.');
   if ((totals.correct as number) > (totals.answered as number)) throw new Error('Invalid quiz totals.');
-  for (const q of Object.values(p.questions)) if (!object(q) || typeof q.revision !== 'string' || !natural(q.seen) || !natural(q.wrong) || (q.wrong as number) > (q.seen as number) || !natural(q.stage) || (q.stage as number) > 3 || !date(q.lastSeen) || !date(q.due) || !(q.lastRecall === null || date(q.lastRecall)) || q.mastered !== ((q.stage as number) >= 3)) throw new Error('Invalid question progress.');
+  if (p.previousRevisions !== undefined && !object(p.previousRevisions)) throw new Error('Invalid quiz revisions.');
+  for (const q of [...Object.values(p.questions), ...Object.values(p.previousRevisions ?? {})]) if (!object(q) || typeof q.revision !== 'string' || !natural(q.seen) || !natural(q.wrong) || (q.wrong as number) > (q.seen as number) || !natural(q.stage) || (q.stage as number) > 3 || !date(q.lastSeen) || !date(q.due) || !(q.lastRecall === null || date(q.lastRecall)) || q.mastered !== ((q.stage as number) >= 3)) throw new Error('Invalid question progress.');
   for (const l of Object.values(p.lessons)) if (!object(l) || typeof l.complete !== 'boolean' || !natural(l.best) || (l.best as number) > 5) throw new Error('Invalid lesson progress.');
   const historyIds = new Set();
   for (const h of p.history) {
-    if (!object(h) || typeof h.id !== 'string' || historyIds.has(h.id) || !mode(h.mode) || typeof h.topic !== 'string' || !difficulty(h.difficulty) || !natural(h.score) || !natural(h.total) || (h.total as number) < 1 || (h.total as number) > 20 || (h.score as number) > (h.total as number) || !date(h.date) || !strings(h.players) || (h.unlockedCards !== undefined && !strings(h.unlockedCards)) || !Array.isArray(h.playerScores) || !h.playerScores.every(v => natural(v) && (v as number) <= 5) || h.playerScores.length !== h.players.length) throw new Error('Invalid saved result.');
+    if (!object(h) || typeof h.id !== 'string' || historyIds.has(h.id) || !mode(h.mode) || typeof h.topic !== 'string' || !difficulty(h.difficulty) || !natural(h.score) || !natural(h.total) || (h.total as number) < 1 || (h.total as number) > 20 || (h.score as number) > (h.total as number) || !date(h.date) || (h.completedAt !== undefined && (typeof h.completedAt !== 'string' || !Number.isFinite(Date.parse(h.completedAt)))) || !strings(h.players) || (h.unlockedCards !== undefined && !strings(h.unlockedCards)) || !Array.isArray(h.playerScores) || !h.playerScores.every(v => natural(v) && (v as number) <= 5) || h.playerScores.length !== h.players.length) throw new Error('Invalid saved result.');
     delete h.unlockedCards;
     if (h.mode === 'turns' && (h.players.length < 2 || h.players.length > 4 || h.total !== h.players.length * 5 || h.playerScores.reduce((sum, v) => sum + (v as number), 0) !== h.score)) throw new Error('Invalid family scores.');
     historyIds.add(h.id);
@@ -43,7 +44,7 @@ export function parseProgress(raw: string | null): QuizProgress {
         if (text.hinglish === undefined) { text.hinglish = text.en; q.translationUnavailable = true; }
         else if (typeof text.hinglish !== 'string' || !text.hinglish.trim()) throw new Error('Invalid frozen Hinglish text.');
       }
-      if (answers[q.id] !== undefined && !q.options.some(o => o.id === answers[q.id as string])) throw new Error('Invalid saved answer.');
+      if (answers[q.id] !== undefined && answers[q.id] !== '__timeout__' && !q.options.some(o => o.id === answers[q.id as string])) throw new Error('Invalid saved answer.');
     }
     if (s.mode === 'turns' && (s.players.length < 2 || s.players.length > 4 || s.questions.length !== s.players.length * 5)) throw new Error('Invalid family round.');
     if (s.mode !== 'turns' && (s.players.length !== 0 || s.phase === 'handover')) throw new Error('Unexpected family turn.');

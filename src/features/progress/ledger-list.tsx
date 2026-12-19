@@ -130,11 +130,15 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'rgba(229, 107, 39, 0.25)',
+    flexShrink: 0,
   },
   title: {
     fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: '800',
     color: C.ink,
+    flex: 1,
+    minWidth: 0,
   },
   emptyCard3D: {
     backgroundColor: 'rgba(255, 252, 248, 0.9)',
@@ -184,6 +188,7 @@ const s = StyleSheet.create({
     borderTopColor: '#FFFFFF',
     borderBottomColor: 'rgba(140, 64, 16, 0.18)',
     borderBottomWidth: 2,
+    flexShrink: 0,
   },
   iconWrapMilestone: {
     backgroundColor: '#FFF0CF',
@@ -195,14 +200,17 @@ const s = StyleSheet.create({
   },
   entryInfo: {
     flex: 1,
+    minWidth: 0,
   },
   entryTitle: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '800',
     color: C.ink,
   },
   entryDate: {
     fontSize: 11.5,
+    lineHeight: 17,
     color: C.muted,
     marginTop: 2,
   },
@@ -212,6 +220,7 @@ const s = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderTopColor: '#FFFFFF',
+    flexShrink: 0,
   },
   amountBadgePositive: {
     backgroundColor: '#D8F4E2',

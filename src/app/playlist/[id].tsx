@@ -1,4 +1,5 @@
 import { MusicArtwork } from '@/components/music/music-artwork';
+import { Image } from 'expo-image';
 import { useLanguage } from '@/i18n/provider';
 import React, { useMemo } from 'react';
 import {
@@ -144,10 +145,10 @@ export default function PlaylistDetailScreen() {
           ListHeaderComponent={
             <View style={styles.headerContainer}>
               {/* Top Back Row */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <View style={styles.topBackRow}>
                 <Pressable
                   onPress={() => router.back()}
-                  style={[styles.backBtn, { marginBottom: 0 }]}
+                  style={[styles.backBtn, styles.backBtnInline]}
                   accessibilityRole="button"
                   accessibilityLabel={translateText("Back to library")}
                   hitSlop={12}
@@ -160,27 +161,38 @@ export default function PlaylistDetailScreen() {
                 <TourHelpButton screenId="playlist" />
               </View>
 
-            {/* Playlist Hero Artwork Card */}
-            <View style={styles.bannerWrap}>
-              <MusicArtwork
-                uri={playlist.coverImage ? String(playlist.coverImage) : undefined}
-                category={
-                  playlist.id.includes('flute')
-                    ? 'flute'
-                    : playlist.id.includes('pranayama')
-                    ? 'pranayama'
-                    : playlist.id.includes('mantra')
-                    ? 'mantra'
-                    : playlist.id.includes('gita')
-                    ? 'gita'
-                    : 'soundscape'
-                }
-                style={styles.bannerImg}
-                iconSize={56}
-              />
-              <View style={styles.bannerOverlayGrad} />
+            {/* Ambient Blurred Hero Header */}
+            <View style={styles.heroAmbientWrap}>
+              {!!playlist.coverImage && (
+                <Image
+                  source={{ uri: String(playlist.coverImage) }}
+                  style={styles.heroAmbientBg}
+                  contentFit="cover"
+                  blurRadius={50}
+                  cachePolicy="memory-disk"
+                />
+              )}
+              <View style={styles.heroAmbientScrim} pointerEvents="none" />
+              <View style={styles.heroCoverShadow}>
+                <MusicArtwork
+                  uri={playlist.coverImage ? String(playlist.coverImage) : undefined}
+                  category={
+                    playlist.id.includes('flute')
+                      ? 'flute'
+                      : playlist.id.includes('pranayama')
+                      ? 'pranayama'
+                      : playlist.id.includes('mantra')
+                      ? 'mantra'
+                      : playlist.id.includes('gita')
+                      ? 'gita'
+                      : 'soundscape'
+                  }
+                  style={styles.heroCoverImg}
+                  iconSize={56}
+                />
+              </View>
               <View style={styles.bannerBadgePill}>
-                <Flame size={11} color={C.gold} fill={C.gold} />
+                <Flame size={10} color={C.gold} fill={C.gold} />
                 <TextR style={styles.bannerBadgeText}>
                   {playlist.isCurated
                     ? translateText("CURATED SACRED RITUAL")
@@ -204,8 +216,7 @@ export default function PlaylistDetailScreen() {
               <View style={styles.statsRow}>
                 <Clock size={12} color={C.primary} />
                 <TextR style={styles.statsText}>
-                  {playlistTracks.filter(t => t.availability === 'available').length} {translateText('available')} · {playlistTracks.filter(t => t.availability !== 'available').length} {translateText('Coming soon')} ·{' '}
-                  {translateText('Listening duration')}:{' '}
+                  {playlistTracks.filter(t => t.availability === 'available').length} {translateText('available')} ·{' '}
                   {totalDurationMs ? formatTrackDuration(totalDurationMs) : '—'}
                 </TextR>
               </View>
@@ -300,7 +311,7 @@ export default function PlaylistDetailScreen() {
                 {/* Thumbnail */}
                 <View style={styles.thumbWrap}>
                   <MusicArtwork
-                    uri={item.artworkUrl}
+                    uri={item.artworkThumbnail ?? item.artworkUrl}
                     category={item.categoryTheme ?? item.category}
                     style={styles.thumb}
                     iconSize={18}
@@ -373,6 +384,13 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     marginBottom: 8,
   },
+  topBackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+  },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -381,98 +399,125 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     alignSelf: 'flex-start',
   },
+  backBtnInline: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
+  },
   backBtnText: {
     fontSize: 14,
+    lineHeight: 20,
     color: C.ink,
     fontWeight: '700',
+    flexShrink: 1,
   },
-  bannerWrap: {
+  heroAmbientWrap: {
     width: '100%',
-    height: 190,
+    paddingVertical: 22,
+    paddingHorizontal: 16,
     borderRadius: 24,
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(215, 150, 100, 0.25)',
-    borderBottomWidth: 2,
-    shadowColor: '#8C4010',
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-    backgroundColor: '#FFF2E0',
+    backgroundColor: '#2E160A',
+    gap: 12,
   },
-  bannerImg: {
+  heroAmbientBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  heroAmbientScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(28, 14, 7, 0.50)',
+  },
+  heroCoverShadow: {
+    width: 176,
+    height: 176,
+    borderRadius: 18,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+    backgroundColor: '#3E1F10',
+  },
+  heroCoverImg: {
     width: '100%',
     height: '100%',
   },
-  bannerOverlayGrad: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 12, 10, 0.25)',
-  },
   bannerBadgePill: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(30, 20, 15, 0.72)',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 999,
-    borderWidth: 0.8,
-    borderColor: 'rgba(244, 185, 66, 0.4)',
   },
   bannerBadgeText: {
-    color: '#FFF9F5',
-    fontSize: 10.5,
+    color: '#FFE8CA',
+    fontSize: 10,
+    lineHeight: 14,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   metaWrap: {
-    marginTop: 16,
-    gap: 6,
+    marginTop: 14,
+    alignItems: 'center',
+    gap: 4,
   },
   titleText: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
     color: C.ink,
-    lineHeight: 30,
+    lineHeight: 28,
+    textAlign: 'center',
   },
   descText: {
-    fontSize: 13.5,
+    fontSize: 13,
     color: C.muted,
-    lineHeight: 19,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: 5,
+    marginTop: 2,
   },
   statsText: {
     fontSize: 12,
+    lineHeight: 16,
     color: C.primary,
     fontWeight: '700',
   },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 12,
     marginTop: 18,
     marginBottom: 16,
   },
   playAllBtn: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 140,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     backgroundColor: C.saffron,
     paddingVertical: 13,
+    paddingHorizontal: 16,
     borderRadius: 999,
     shadowColor: C.saffron,
     shadowOpacity: 0.35,
@@ -484,17 +529,21 @@ const styles = StyleSheet.create({
   },
   playAllText: {
     fontSize: 14.5,
+    lineHeight: 20,
     fontWeight: '800',
     color: '#FFFFFF',
+    flexShrink: 1,
   },
   shuffleBtn: {
+    flexGrow: 1,
+    flexBasis: 110,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     backgroundColor: '#FFFCF8',
     paddingVertical: 13,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.95)',
@@ -509,8 +558,10 @@ const styles = StyleSheet.create({
   },
   shuffleText: {
     fontSize: 14.5,
+    lineHeight: 20,
     fontWeight: '700',
     color: C.primary,
+    flexShrink: 1,
   },
   sectionHeaderRow: {
     marginTop: 8,
@@ -523,31 +574,23 @@ const styles = StyleSheet.create({
   },
   trackCardWrap: {
     paddingHorizontal: 0,
-    marginBottom: 8,
+    marginBottom: 0,
   },
   trackCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFCF8',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(215, 150, 100, 0.22)',
-    borderBottomWidth: 2,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    gap: 12,
-    shadowColor: '#8C4010',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    backgroundColor: 'transparent',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(140, 64, 16, 0.08)',
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    gap: 11,
   },
   trackCardActive: {
-    backgroundColor: '#FFF9F2',
-    borderColor: 'rgba(229, 107, 39, 0.45)',
-    borderBottomColor: C.saffron,
+    backgroundColor: 'rgba(229, 107, 39, 0.08)',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    borderBottomColor: 'transparent',
   },
   indexCol: {
     width: 22,
@@ -566,6 +609,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(244, 185, 66, 0.3)',
+    flexShrink: 0,
   },
   thumb: {
     width: '100%',
@@ -573,21 +617,25 @@ const styles = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   trackTitle: {
     fontSize: 14,
+    lineHeight: 20,
     fontWeight: '700',
     color: C.ink,
   },
   trackArtist: {
     fontSize: 12,
+    lineHeight: 17,
     color: C.muted,
     marginTop: 2,
   },
   actionCol: {
     alignItems: 'flex-end',
     gap: 3,
+    flexShrink: 0,
   },
   durationText: {
     fontSize: 11,

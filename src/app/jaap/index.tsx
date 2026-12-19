@@ -148,7 +148,7 @@ export default function JaapCounterScreen() {
       night={night}
       helpScreenId="jaap-hub"
       right={
-        <TourTarget id="jaapHub.header" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <TourTarget id="jaapHub.header" style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Choose your mala")}
@@ -159,14 +159,15 @@ export default function JaapCounterScreen() {
               { transform: [{ scale: pressed ? 0.96 : 1 }] },
             ]}
           >
-            <Bead material={p.material} size={25} />
-            <TextR style={[u.materialText, { color: ink }]}>
+            <Bead material={p.material} size={24} />
+            <TextR numberOfLines={1} style={[u.materialText, { color: ink }]}>
               {t(materialNames[p.material])}
             </TextR>
             <ChevronDown
               size={14}
               color={night ? "#D6BA83" : C.saffron}
               strokeWidth={2}
+              style={{ flexShrink: 0 }}
             />
           </Pressable>
           <Pressable
@@ -295,7 +296,9 @@ export default function JaapCounterScreen() {
                 style={{
                   color: paused ? (night ? "#FADCA0" : C.saffron) : muted,
                   fontSize: 13,
+                  lineHeight: 18,
                   fontWeight: paused ? "700" : "600",
+                  flexShrink: 1,
                 }}
               >
                 {t(
@@ -355,7 +358,7 @@ export default function JaapCounterScreen() {
           <TextR style={[u.undoText, { color: ink }]}>{t("Reset")}</TextR>
         </Pressable>
 
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(
@@ -482,14 +485,17 @@ export default function JaapCounterScreen() {
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           {reachedTarget && (
-            <View style={u.checkBadge}>
+            <View style={[u.checkBadge, { flexShrink: 0 }]}>
               <Check size={12} color={C.white} strokeWidth={2.5} />
             </View>
           )}
           <TextR
             style={{
+              flex: 1,
+              minWidth: 0,
               color: reachedTarget ? (night ? "#B4CA9E" : C.greenDark) : muted,
               fontSize: 12.5,
+              lineHeight: 18,
               fontWeight: reachedTarget ? "600" : "400",
             }}
           >
@@ -510,8 +516,10 @@ export default function JaapCounterScreen() {
 const u = StyleSheet.create({
   material: {
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 999,
+    flexShrink: 1,
+    minWidth: 0,
     backgroundColor: "rgba(255, 248, 242, 0.95)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
@@ -520,7 +528,7 @@ const u = StyleSheet.create({
     borderBottomWidth: 2.5,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     shadowColor: "#8C4010",
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -537,7 +545,9 @@ const u = StyleSheet.create({
   },
   materialText: {
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "700",
+    flexShrink: 1,
   },
   sanctuary: {
     borderRadius: 28,
@@ -632,13 +642,16 @@ const u = StyleSheet.create({
   },
   stateBadge: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
+    justifyContent: "center",
+    maxWidth: "100%",
     gap: 7,
   },
   stateBadgePaused: {
     backgroundColor: "rgba(235, 106, 56, 0.08)",
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 14,
   },
   resumeHintPill: {
@@ -646,13 +659,14 @@ const u = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
-    marginLeft: 4,
+    maxWidth: "100%",
   },
   resumeHintPillNight: {
     backgroundColor: "rgba(229, 192, 123, 0.2)",
   },
   resumeHintText: {
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: "700",
     color: C.saffron,
   },
@@ -665,9 +679,11 @@ const u = StyleSheet.create({
     paddingTop: 4,
   },
   undo: {
-    width: 64,
+    minWidth: 68,
+    paddingHorizontal: 10,
     minHeight: 56,
     borderRadius: 22,
+    flexShrink: 0,
     backgroundColor: "rgba(255, 248, 242, 0.95)",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
@@ -698,6 +714,8 @@ const u = StyleSheet.create({
   primary: {
     flex: 1,
     minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 24,
     backgroundColor: C.saffron,
     borderTopWidth: 1.5,
@@ -722,8 +740,11 @@ const u = StyleSheet.create({
   },
   primaryText: {
     fontSize: 16.5,
+    lineHeight: 22,
     fontWeight: "700",
     letterSpacing: 0.2,
+    flexShrink: 1,
+    textAlign: "center",
   },
   feedback: {
     textAlign: "center",
@@ -844,6 +865,7 @@ const u = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
+    flexShrink: 0,
     backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
