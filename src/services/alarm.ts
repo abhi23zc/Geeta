@@ -103,7 +103,6 @@ export type SettingsDestination = { destination: string; fallback: boolean; requ
 export type AlarmReliabilitySetting = "notifications" | "exact" | "channel" | "fullscreen" | "startup" | "battery" | "popup";
 
 type AlarmEvents = {
-  alarmSnoozeRequested(event: { sessionId: string }): void;
   alarmPresentationChanged(state: AlarmPresentationState): void;
   alarmTriggered(state: AlarmPlaybackState): void;
   alarmStopped(event: { reason: string; sessionId?: string }): void;
@@ -177,10 +176,6 @@ export async function setManagedAlarmEnabled(id: string, enabled: boolean) {
 export async function deleteManagedAlarm(id: string) { await NativeAlarm?.deleteAlarm?.(id); }
 
 export const isNativeAlarmAvailable = NativeAlarm != null;
-export function addAlarmSnoozeRequestedListener(listener: (event: { sessionId: string }) => void) {
-  return NativeAlarm?.addListener('alarmSnoozeRequested', listener);
-}
-
 export async function snoozeAlarm(id: string) {
   if (!NativeAlarm?.snoozeAlarm) throw new Error('Snooze unavailable');
   return NativeAlarm.snoozeAlarm(id);

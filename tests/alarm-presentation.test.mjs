@@ -43,8 +43,32 @@ test('prebuild adds the single-host lifecycle hooks without replacing the React 
   assert.ok(result.indexOf('AlarmPresentation.prepare(this, intent, created = true)', result.indexOf('override fun onCreate')) < result.indexOf('super.onCreate(null)'));
   assert.match(result, /AlarmPresentation.attach\(this\)/);
   assert.match(result, /AlarmPresentation.detach\(this\)/);
-  assert.match(result, /AlarmPresentation.blockVolume\(this, event\)/);
+  assert.match(result, /AlarmPresentation.onWindowFocus\(this, hasFocus\)/);
+  assert.doesNotMatch(result, /dispatchKeyEvent|blockVolume/);
   assert.match(result, /createReactActivityDelegate\(\) = ReactActivityDelegateWrapper\(\)/);
   assert.equal(transformMainActivity(result, 'kt'), result);
   assert.throws(() => transformMainActivity(original.replace('override fun onCreate', 'override fun onResume() {}\n override fun onCreate'), 'kt'), /Review existing/);
+});
+
+
+test('prebuild removes an existing hardware-snooze hook and retains window focus tracking', () => {
+  const legacy = `import android.os.Bundle
+import android.view.KeyEvent
+class MainActivity : ReactActivity() {
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (AlarmPresentation.blockVolume(this, event)) return true
+    return super.dispatchKeyEvent(event)
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    AlarmPresentation.onWindowFocus(this, hasFocus)
+  }
+
+  // morning-alarm: ritual presentation
+}`;
+  const result = transformMainActivity(legacy, 'kt');
+  assert.doesNotMatch(result, /dispatchKeyEvent|blockVolume|import android.view.KeyEvent/);
+  assert.match(result, /AlarmPresentation.onWindowFocus\(this, hasFocus\)/);
+  assert.equal(transformMainActivity(result, 'kt'), result);
 });

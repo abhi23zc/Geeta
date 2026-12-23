@@ -1,15 +1,61 @@
-import { useLanguage } from '@/i18n/provider';
+import { analyticsAttemptId, track, trackControl } from "@/analytics/events";
+import { TextR } from "@/components/ritual-ui";
+import { C } from "@/constants/ritual-theme";
+import {
+  BreathPhaseTrack,
+  BreathingAru,
+  breathingAmplitude,
+  BreathWaveCurve,
+  LivingDawnSky,
+  LotusMandala,
+  SessionProgress,
+  phaseAccentColor,
+} from "@/features/breathing/sanctuary-visuals";
+import { OnboardingButton } from "@/features/onboarding/button";
+import {
+  TourHelpButton,
+  TourTarget,
+  useScreenTour,
+} from "@/features/screen-tour";
+import { useLanguage } from "@/i18n/provider";
+import { replaceAppRoute } from "@/navigation/route-actions";
+import {
+  canSkipAlarmBreathing,
+  completeRewardStage,
+  getAlarmPresentationState,
+  getRewardOccurrence,
+  getRitualCheckpoint,
+  hasInvalidRitualCheckpoint,
+  saveRitualCheckpoint,
+  setAlarmRitualStage,
+  skipAlarmBreathing,
+} from "@/services/alarm";
+import {
+  BREATHING_PHASE_SECONDS,
+  BREATHING_PREPARATION_SECONDS as PREPARATION_SECONDS,
+  BREATHING_ROUND_SECONDS as ROUND_SECONDS,
+  BREATHING_ROUNDS as TOTAL_ROUNDS,
+  BREATHING_SESSION_SECONDS as TOTAL_SESSION_SEC,
+  breathingFrame,
+} from "@/services/breathing";
+import {
+  breathingEntryState,
+  type BreathingCheckpoint,
+} from "@/services/ritual-checkpoint";
+import { useGitaProgress } from "@/state/gita-store";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+} from "expo-router";
 import {
   CheckCircle2,
   ChevronLeft,
-  Flower2,
-  Leaf,
-  PauseCircle,
+  Pause,
+  Play,
   SkipForward,
   Timer,
-  Wind,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -26,32 +72,23 @@ import Animated, {
   Easing,
   FadeIn,
   cancelAnimation,
-  useAnimatedProps,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
-  withRepeat,
+  useDerivedValue,
+  ReduceMotion,
   withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
-
-import { AruMascot } from "@/components/aru-mascot";
-import { Screen, TextR } from "@/components/ritual-ui";
-import { C } from "@/constants/ritual-theme";
-import { analyticsAttemptId, track, trackControl } from '@/analytics/events';
-import { OnboardingButton } from "@/features/onboarding/button";
-import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
-import { replaceAppRoute } from "@/navigation/route-actions";
-import { canSkipAlarmBreathing, skipAlarmBreathing, completeRewardStage, getRewardOccurrence, getAlarmPresentationState, getRitualCheckpoint, hasInvalidRitualCheckpoint, saveRitualCheckpoint, setAlarmRitualStage } from "@/services/alarm";
-import { breathingEntryState, type BreathingCheckpoint } from '@/services/ritual-checkpoint';
-import { BREATHING_PHASE_SECONDS, BREATHING_ROUNDS as TOTAL_ROUNDS, BREATHING_SESSION_SECONDS as TOTAL_SESSION_SEC, BREATHING_PREPARATION_SECONDS as PREPARATION_SECONDS, breathingFrame } from '@/services/breathing';
-import { useGitaProgress } from "@/state/gita-store";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-// ── Pranayama Configuration ───────────────────────────────────────
+// ── Pranayama Configuration ───────────────────────────────────────────────────
 const phases = [
   {
     key: "inhale",
@@ -59,7 +96,6 @@ const phases = [
     seconds: BREATHING_PHASE_SECONDS[0],
     prompt:
       "Inhale deeply & gently through nostrils, filling abdomen and chest.",
-    Icon: Wind,
     accentColor: C.saffron,
   },
   {
@@ -68,16 +104,14 @@ const phases = [
     seconds: BREATHING_PHASE_SECONDS[1],
     prompt:
       "Gently retain the breath at the crest, resting in absolute tranquility.",
-    Icon: PauseCircle,
-    accentColor: "#E56B27",
+    accentColor: "#D98A36",
   },
   {
     key: "exhale",
     label: "Exhale",
     seconds: BREATHING_PHASE_SECONDS[2],
     prompt: "Slowly release breath through nose, relaxing mind and shoulders.",
-    Icon: Leaf,
-    accentColor: "#D96B43",
+    accentColor: "#C96452",
   },
 ] as const;
 
@@ -122,7 +156,7 @@ function TactileRoundButton({
         stiffness: 240,
       }),
     },
-    shadowOpacity: withSpring(pressed.value ? 0.08 : 0.16, {
+    shadowOpacity: withSpring(pressed.value ? 0.08 : 0.14, {
       damping: 14,
       stiffness: 240,
     }),
@@ -154,9 +188,11 @@ function TactileRoundButton({
 }
 
 export default function Breathe() {
-  const { t: translate, text: translateText } = useLanguage();
+  const { t: translate, text: translateText, language } = useLanguage();
   const navigation = useNavigation("/");
+  const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
+  const reduceMotion = !!useReducedMotion();
   const isSmall = width < 360;
   const isTablet = width >= 768;
   const isCompact = height < 750;
@@ -165,18 +201,35 @@ export default function Breathe() {
   const { completeBreathing } = useGitaProgress();
   const { entry } = useLocalSearchParams<{ entry?: "alarm" | "manual" }>();
   const rewardOccurrence = useRef(getRewardOccurrence());
-  const [sessionId] = useState(() => entry === 'alarm' ? getAlarmPresentationState().sessionId : null);
-  const [restored] = useState(() => { const c = getRitualCheckpoint('breathe'); return entry === 'alarm' && c?.stage === 'breathe' ? c : null; });
-  const [checkpointError, setCheckpointError] = useState(() => hasInvalidRitualCheckpoint('breathe') ? 'Saved practice could not be restored. This phase has restarted.' : '');
+  const [sessionId] = useState(() =>
+    entry === "alarm" ? getAlarmPresentationState().sessionId : null,
+  );
+  const [restored] = useState(() => {
+    const c = getRitualCheckpoint("breathe");
+    return entry === "alarm" && c?.stage === "breathe" ? c : null;
+  });
+  const [checkpointError, setCheckpointError] = useState(() =>
+    hasInvalidRitualCheckpoint("breathe")
+      ? "Saved practice could not be restored. This phase has restarted."
+      : "",
+  );
   const [initial] = useState(() => breathingEntryState(restored));
-  const [lifecycle, setLifecycle] = useState<BreathingLifecycle>(initial.lifecycle);
+  const [lifecycle, setLifecycle] = useState<BreathingLifecycle>(
+    initial.lifecycle,
+  );
   const lifecycleRef = useRef<BreathingLifecycle>(initial.lifecycle);
-  const [preparationSecondsLeft, setPreparationSecondsLeft] = useState(initial.preparation);
+  const [preparationSecondsLeft, setPreparationSecondsLeft] = useState(
+    initial.preparation,
+  );
   const preparationRemaining = useRef(initial.preparation);
   const preparationEpoch = useRef(0);
   const [preparationCycle, setPreparationCycle] = useState(0);
-  const [elapsedTotalSeconds, setElapsedTotalSeconds] = useState(initial.elapsed);
+  const [elapsedTotalSeconds, setElapsedTotalSeconds] = useState(
+    initial.elapsed,
+  );
   const elapsed = useRef(initial.elapsed);
+  const elapsedMs = useRef(initial.elapsed * 1000);
+  const [paused, setPaused] = useState(false);
   const continuing = useRef(false);
   const skipDialog = useRef(false);
   const [showSkipDialog, setShowSkipDialog] = useState(false);
@@ -189,186 +242,188 @@ export default function Breathe() {
     setSkipError(false);
   }, []);
   const checkpoint = useRef<BreathingCheckpoint | null>(null);
-  const persist = useCallback(async (override?: Partial<BreathingCheckpoint>) => {
-    const value = checkpoint.current;
-    if (!value) return;
-    await saveRitualCheckpoint({ ...value, elapsed: elapsed.current, preparation: preparationRemaining.current, ...override });
-  }, []);
+  const persist = useCallback(
+    async (override?: Partial<BreathingCheckpoint>) => {
+      const value = checkpoint.current;
+      if (!value) return;
+      await saveRitualCheckpoint({
+        ...value,
+        elapsed: elapsed.current,
+        preparation: preparationRemaining.current,
+        ...override,
+      });
+    },
+    [],
+  );
   useEffect(() => {
-    checkpoint.current = sessionId ? { version: 1, sessionId, stage: 'breathe', elapsed: elapsedTotalSeconds, preparation: preparationRemaining.current, lifecycle } : null;
-    if (sessionId && (elapsedTotalSeconds % 5 === 0 || lifecycle !== 'active')) void persist().then(() => setCheckpointError(error => error === 'Could not save ritual progress. Please retry.' ? '' : error)).catch(() => setCheckpointError('Could not save ritual progress. Please retry.'));
+    checkpoint.current = sessionId
+      ? {
+          version: 1,
+          sessionId,
+          stage: "breathe",
+          elapsed: elapsedTotalSeconds,
+          preparation: preparationRemaining.current,
+          lifecycle,
+        }
+      : null;
+    if (sessionId && (elapsedTotalSeconds % 5 === 0 || lifecycle !== "active"))
+      void persist()
+        .then(() =>
+          setCheckpointError((error) =>
+            error === "Could not save ritual progress. Please retry."
+              ? ""
+              : error,
+          ),
+        )
+        .catch(() =>
+          setCheckpointError("Could not save ritual progress. Please retry."),
+        );
   }, [elapsedTotalSeconds, lifecycle, persist, sessionId]);
-  useEffect(() => () => { void persist(elapsed.current === TOTAL_SESSION_SEC ? { lifecycle: 'complete' } : breathingEntryState(null)).catch(() => undefined); }, [persist]);
+  useEffect(
+    () => () => {
+      void persist(
+        elapsed.current === TOTAL_SESSION_SEC
+          ? { lifecycle: "complete" }
+          : breathingEntryState(null),
+      ).catch(() => undefined);
+    },
+    [persist],
+  );
   const [focused, setFocused] = useState(false);
   const focusedRef = useRef(false);
-  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  const [foreground, setForeground] = useState(
+    AppState.currentState === "active",
+  );
   const completionHandled = useRef(false);
   const appState = useRef(AppState.currentState);
   const resetPreparation = useCallback(() => {
     if (elapsed.current === TOTAL_SESSION_SEC) return;
-    lifecycleRef.current = 'preparing';
+    lifecycleRef.current = "preparing";
     preparationEpoch.current += 1;
     setPreparationCycle(preparationEpoch.current);
     elapsed.current = 0;
+    elapsedMs.current = 0;
+    setPaused(false);
     preparationRemaining.current = PREPARATION_SECONDS;
     setElapsedTotalSeconds(0);
     setPreparationSecondsLeft(PREPARATION_SECONDS);
-    setLifecycle('preparing');
-    void persist(breathingEntryState(null)).catch(() => setCheckpointError('Could not save ritual progress. Please retry.'));
+    setLifecycle("preparing");
+    void persist(breathingEntryState(null)).catch(() =>
+      setCheckpointError("Could not save ritual progress. Please retry."),
+    );
   }, [persist]);
 
   const preparing = lifecycle === "preparing";
   const tour = useScreenTour("breathe", {
     enabled: entry !== "alarm" && lifecycle !== "complete",
   });
-  const active = lifecycle === "active" && focused && foreground && !showSkipDialog && !tour.active;
+  const active =
+    lifecycle === "active" &&
+    focused &&
+    foreground &&
+    !showSkipDialog &&
+    !tour.active &&
+    !paused;
   const complete = lifecycle === "complete";
   const [analyticsId] = useState(analyticsAttemptId);
   const startedAnalytics = useRef(false);
-  const analyticsEntry = entry === 'alarm' ? 'alarm' : 'manual';
+  const analyticsEntry = entry === "alarm" ? "alarm" : "manual";
   useEffect(() => {
     if (!active || startedAnalytics.current) return;
     startedAnalytics.current = true;
-    track('breathing_started', { attempt_id: analyticsId, entry_point: analyticsEntry });
+    track("breathing_started", {
+      attempt_id: analyticsId,
+      entry_point: analyticsEntry,
+    });
   }, [active, analyticsEntry, analyticsId]);
 
-  // Derive the phase from one clock so every round stays exactly 4–4–6.
-  const { phaseIndex, secondsLeft, currentRound } = breathingFrame(elapsedTotalSeconds);
+  // Single clock driving exact 4–4–6 pranayama phases.
+  const { phaseIndex, secondsLeft, currentRound } =
+    breathingFrame(elapsedTotalSeconds);
   const phase = phases[phaseIndex];
-  const remainingPhaseSeconds = useRef(secondsLeft);
+  // The same clock drives the mascot, infinity pearl, phase meters and session timer.
+  const stageSize = Math.min(
+    width - 34,
+    isTablet ? 392 : isCompact ? 276 : isTall ? 344 : 316,
+  );
+  const mascotWidth = Math.round(stageSize * 0.53);
+  const sessionProgress = useSharedValue(initial.elapsed);
+  const roundProgress = useDerivedValue(() =>
+    sessionProgress.value >= TOTAL_SESSION_SEC
+      ? 1
+      : (sessionProgress.value % ROUND_SECONDS) / ROUND_SECONDS,
+  );
+  const breathAmp = useDerivedValue(() =>
+    breathingAmplitude(roundProgress.value),
+  );
+  const celebrateScale = useSharedValue(0.75);
+
   useEffect(() => {
-    remainingPhaseSeconds.current = secondsLeft;
-  }, [secondsLeft]);
-
-  // Responsive ring & stage sizing for rich, non-blank, zero-scroll single-viewport
-  const ringSize = isSmall
-    ? 168
-    : isCompact
-      ? 185
-      : isTablet
-        ? 280
-        : isTall
-          ? 250
-          : 220;
-  const rInner = Math.round(ringSize * 0.40);
-  const circlePerimeter = 2 * Math.PI * rInner;
-  const mascotSize = isSmall
-    ? 128
-    : isCompact
-      ? 142
-      : isTablet
-        ? 220
-        : isTall
-          ? 195
-          : 172;
-  const orbStageHeight = isSmall
-    ? 180
-    : isCompact
-      ? 200
-      : isTablet
-        ? 300
-        : isTall
-          ? 270
-          : 236;
-  const ringCenter = ringSize / 2;
-
-  // 60 FPS Reanimated Shared Values
-  const orbScale = useSharedValue(1);
-  const glowOpacity = useSharedValue(0.5);
-  const progressVal = useSharedValue(0);
-  const celebrateScale = useSharedValue(0.7);
-
-  // Smooth Ring Sweep: Inhale -> Half Circle (0.5), Hold -> Stop at 0.5, Exhale -> Complete Full Circle (1.0)
-  useEffect(() => {
-    if (!active) {
-      cancelAnimation(progressVal);
-      cancelAnimation(orbScale);
-      cancelAnimation(glowOpacity);
-      if (preparing) {
-        progressVal.value = 0;
-        orbScale.value = 1;
-        glowOpacity.value = 0.5;
-      }
-      return;
-    }
-
-    if (phase.key === "inhale") {
-      // Inhale: fill from current progress up to exactly 0.5 (half circle)
-      const currentFrac = 0.5 * (1 - remainingPhaseSeconds.current / phase.seconds);
-      progressVal.value = currentFrac;
-      progressVal.value = withTiming(0.5, {
-        duration: remainingPhaseSeconds.current * 1000,
-        easing: Easing.linear,
-      });
-
-      orbScale.value = withTiming(1.15, {
-        duration: remainingPhaseSeconds.current * 1000,
-        easing: Easing.inOut(Easing.ease),
-      });
-      glowOpacity.value = withTiming(0.85, {
-        duration: remainingPhaseSeconds.current * 1000,
-      });
-    } else if (phase.key === "hold") {
-      // Hold: ring stops completely at 0.5 (half circle)
-      progressVal.value = 0.5;
-
-      orbScale.value = withRepeat(
-        withSequence(
-          withTiming(1.18, {
-            duration: 1200,
-            easing: Easing.inOut(Easing.ease),
-          }),
-          withTiming(1.12, {
-            duration: 1200,
-            easing: Easing.inOut(Easing.ease),
-          }),
-        ),
-        -1,
-        true,
-      );
-      glowOpacity.value = withTiming(0.95, { duration: 600 });
-    } else if (phase.key === "exhale") {
-      // Exhale: continue from 0.5 to 1.0 (completing the full circle)
-      const currentFrac = 0.5 + 0.5 * (1 - remainingPhaseSeconds.current / phase.seconds);
-      progressVal.value = currentFrac;
-      progressVal.value = withTiming(1.0, {
-        duration: remainingPhaseSeconds.current * 1000,
-        easing: Easing.linear,
-      });
-
-      orbScale.value = withTiming(0.92, {
-        duration: remainingPhaseSeconds.current * 1000,
-        easing: Easing.inOut(Easing.ease),
-      });
-      glowOpacity.value = withTiming(0.38, {
-        duration: remainingPhaseSeconds.current * 1000,
-      });
-    }
-
-    return () => {
-      cancelAnimation(progressVal);
-      cancelAnimation(orbScale);
-      cancelAnimation(glowOpacity);
-    };
-  }, [active, preparing, glowOpacity, orbScale, phase.key, phase.seconds, phaseIndex, progressVal]);
-
-  // Practice time advances only while visible and active.
-  useEffect(() => {
+    if (preparing) sessionProgress.value = 0;
+    else if (complete) sessionProgress.value = TOTAL_SESSION_SEC;
     if (!active) return;
 
-    const id = setInterval(() => {
-      if (appState.current !== "active" || !focusedRef.current || skipDialog.current || lifecycleRef.current !== "active") return;
-      elapsed.current = Math.min(elapsed.current + 1, TOTAL_SESSION_SEC);
-      setElapsedTotalSeconds(elapsed.current);
-      if (elapsed.current === TOTAL_SESSION_SEC) { lifecycleRef.current = "complete"; setLifecycle("complete"); }
-    }, 1000);
+    const base = elapsedMs.current;
+    const started = performance.now();
+    sessionProgress.value = base / 1000;
+    sessionProgress.value = withTiming(TOTAL_SESSION_SEC, {
+      duration: TOTAL_SESSION_SEC * 1000 - base,
+      easing: Easing.linear,
+      reduceMotion: ReduceMotion.Never,
+    });
 
-    return () => clearInterval(id);
-  }, [active]);
+    const tick = () => {
+      if (
+        appState.current !== "active" ||
+        !focusedRef.current ||
+        skipDialog.current ||
+        lifecycleRef.current !== "active"
+      )
+        return;
+      elapsedMs.current = Math.min(
+        TOTAL_SESSION_SEC * 1000,
+        base + performance.now() - started,
+      );
+      const seconds = Math.floor(elapsedMs.current / 1000);
+      if (seconds === elapsed.current) return;
+      elapsed.current = seconds;
+      setElapsedTotalSeconds(seconds);
+      if (seconds === TOTAL_SESSION_SEC) {
+        lifecycleRef.current = "complete";
+        setLifecycle("complete");
+      }
+    };
+    const timer = setInterval(tick, 50);
+    return () => {
+      clearInterval(timer);
+      cancelAnimation(sessionProgress);
+      if (
+        lifecycleRef.current === "active" &&
+        focusedRef.current &&
+        appState.current === "active"
+      ) {
+        elapsedMs.current = Math.min(
+          TOTAL_SESSION_SEC * 1000 - 1,
+          base + performance.now() - started,
+        );
+        elapsed.current = Math.floor(elapsedMs.current / 1000);
+        setElapsedTotalSeconds(elapsed.current);
+        sessionProgress.value = elapsedMs.current / 1000;
+      }
+    };
+  }, [active, preparing, complete, sessionProgress]);
 
   // Preparation seconds countdown with tactile pulses.
   useEffect(() => {
-    if (!preparing || !focused || !foreground || showSkipDialog || tour.active) return;
+    if (
+      !preparing ||
+      !focused ||
+      !foreground ||
+      showSkipDialog ||
+      tour.active ||
+      paused
+    )
+      return;
     const epoch = preparationEpoch.current;
     let remaining = preparationRemaining.current;
     try {
@@ -376,7 +431,14 @@ export default function Breathe() {
     } catch {}
 
     const timer = setInterval(() => {
-      if (appState.current !== "active" || !focusedRef.current || skipDialog.current || lifecycleRef.current !== "preparing" || epoch !== preparationEpoch.current) return;
+      if (
+        appState.current !== "active" ||
+        !focusedRef.current ||
+        skipDialog.current ||
+        lifecycleRef.current !== "preparing" ||
+        epoch !== preparationEpoch.current
+      )
+        return;
       remaining -= 1;
       preparationRemaining.current = remaining;
       if (remaining === 0) {
@@ -394,24 +456,34 @@ export default function Breathe() {
       }
     }, 1_000);
     return () => clearInterval(timer);
-  }, [focused, foreground, preparationCycle, preparing, showSkipDialog, tour.active]);
+  }, [
+    focused,
+    foreground,
+    preparationCycle,
+    preparing,
+    showSkipDialog,
+    tour.active,
+    paused,
+  ]);
 
-  useFocusEffect(useCallback(() => {
-    focusedRef.current = true;
-    setFocused(true);
-    return () => {
-      focusedRef.current = false;
-      setFocused(false);
-      dismissSkip();
-      resetPreparation();
-    };
-  }, [dismissSkip, resetPreparation]));
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+      setFocused(true);
+      return () => {
+        focusedRef.current = false;
+        setFocused(false);
+        dismissSkip();
+        resetPreparation();
+      };
+    }, [dismissSkip, resetPreparation]),
+  );
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
       appState.current = nextState;
       setForeground(nextState === "active");
-      if (nextState !== 'active') {
+      if (nextState !== "active") {
         dismissSkip();
         resetPreparation();
       }
@@ -419,7 +491,7 @@ export default function Breathe() {
     return () => subscription.remove();
   }, [dismissSkip, resetPreparation]);
 
-  // Distinct Sensory Tactile Haptics on Breath Phase Transitions
+  // Rhythmic phase haptics for eyes-closed pacing
   const prevPhaseKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (!active) {
@@ -431,18 +503,25 @@ export default function Breathe() {
       prevPhaseKeyRef.current = phase.key;
       try {
         if (phase.key === "inhale") {
-          // Inhale: Medium crisp pulse to begin drawing the deep breath
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         } else if (phase.key === "hold") {
-          // Hold: Rigid/firm tactile stop at the crest of the breath
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-        } else if (phase.key === "exhale") {
-          // Exhale: Soft releasing pulse to signal the slow breath release
+        } else {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         }
       } catch {}
+    } else if (
+      phase.key !== "hold" &&
+      secondsLeft > 0 &&
+      secondsLeft < phase.seconds &&
+      secondsLeft % 2 === 0
+    ) {
+      // Gentle mid-phase cadence pulse for eyes-closed pacing
+      try {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+      } catch {}
     }
-  }, [active, phase.key]);
+  }, [active, phase.key, phase.seconds, secondsLeft]);
 
   // Completion handler
   useEffect(() => {
@@ -454,7 +533,7 @@ export default function Breathe() {
     } catch {}
 
     completeBreathing();
-    track('breathing_completed', {
+    track("breathing_completed", {
       entry_point: analyticsEntry,
       attempt_id: analyticsId,
       duration_seconds: TOTAL_SESSION_SEC,
@@ -462,82 +541,107 @@ export default function Breathe() {
     });
 
     celebrateScale.value = withSequence(
-      withTiming(1.15, { duration: 400, easing: Easing.out(Easing.ease) }),
-      withTiming(1, { duration: 300, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1.06, { duration: 360, easing: Easing.out(Easing.ease) }),
+      withTiming(1, { duration: 280, easing: Easing.inOut(Easing.ease) }),
     );
-  }, [complete, completeBreathing, celebrateScale, analyticsEntry, analyticsId]);
-
-  // Animated circle dash offset
-  const animatedCircleProps = useAnimatedProps(() => {
-    const strokeDashoffset =
-      circlePerimeter - circlePerimeter * progressVal.value;
-    return {
-      strokeDashoffset,
-    };
-  });
-
-  // Roaming Gold Tip Orb
-  const animatedRoamingOrbStyle = useAnimatedStyle(() => {
-    const angleRad = -Math.PI / 2 + progressVal.value * (2 * Math.PI);
-    const cx = ringCenter + rInner * Math.cos(angleRad);
-    const cy = ringCenter + rInner * Math.sin(angleRad);
-
-    return {
-      transform: [{ translateX: cx - 6 }, { translateY: cy - 6 }],
-    };
-  });
-
-  const animatedOrbStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: orbScale.value }],
-  }));
-
-  const animatedGlowStyle = useAnimatedStyle(() => ({
-    opacity: glowOpacity.value,
-    transform: [{ scale: orbScale.value * 1.06 }],
-  }));
+  }, [
+    complete,
+    completeBreathing,
+    celebrateScale,
+    analyticsEntry,
+    analyticsId,
+  ]);
 
   const animatedCelebrateStyle = useAnimatedStyle(() => ({
     transform: [{ scale: celebrateScale.value }],
   }));
 
   const handleContinueToGita = useCallback(() => {
-    if (elapsed.current < TOTAL_SESSION_SEC || continuing.current || !navigation.isFocused()) return;
-    if (sessionId && (getAlarmPresentationState().sessionId !== sessionId || getAlarmPresentationState().stage !== 'breathe')) return;
+    if (
+      elapsed.current < TOTAL_SESSION_SEC ||
+      continuing.current ||
+      !navigation.isFocused()
+    )
+      return;
+    if (
+      sessionId &&
+      (getAlarmPresentationState().sessionId !== sessionId ||
+        getAlarmPresentationState().stage !== "breathe")
+    )
+      return;
     continuing.current = true;
     const occurrence = rewardOccurrence.current;
-    const save = persist({ elapsed: TOTAL_SESSION_SEC, preparation: 0, lifecycle: 'complete' }).then(() => entry === 'alarm' && occurrence?.id && !occurrence.test
-      ? completeRewardStage(occurrence.id, 'breathe') : true);
-    void save.then(ok => {
-      if (!ok) throw new Error(translate('Could not save ritual progress. Please retry.'));
-      if (sessionId) return setAlarmRitualStage('gita', sessionId);
-    }).then(() => {
-      if (!navigation.isFocused()) return;
-      replaceAppRoute(navigation, "/gita", {
-        entry: entry === "alarm" ? "alarm" : "manual",
+    const save = persist({
+      elapsed: TOTAL_SESSION_SEC,
+      preparation: 0,
+      lifecycle: "complete",
+    }).then(() =>
+      entry === "alarm" && occurrence?.id && !occurrence.test
+        ? completeRewardStage(occurrence.id, "breathe")
+        : true,
+    );
+    void save
+      .then((ok) => {
+        if (!ok)
+          throw new Error(
+            translate("Could not save ritual progress. Please retry."),
+          );
+        if (sessionId) return setAlarmRitualStage("gita", sessionId);
+      })
+      .then(() => {
+        if (!navigation.isFocused()) return;
+        replaceAppRoute(navigation, "/gita", {
+          entry: entry === "alarm" ? "alarm" : "manual",
+        });
+      })
+      .catch(() => {
+        setLifecycle("complete");
+        Alert.alert(
+          translate("Progress"),
+          translate("Could not save ritual progress. Please retry."),
+        );
+      })
+      .finally(() => {
+        continuing.current = false;
       });
-    }).catch(() => {
-      setLifecycle('complete');
-      Alert.alert(translate('Progress'), translate('Could not save ritual progress. Please retry.'));
-    }).finally(() => { continuing.current = false; });
   }, [entry, navigation, persist, sessionId, translate]);
 
   const offerSkip = useCallback(() => {
-    if (continuing.current || elapsed.current >= TOTAL_SESSION_SEC || !focusedRef.current || appState.current !== 'active') return;
-    trackControl('breathing', 'offer_skip');
+    if (
+      continuing.current ||
+      elapsed.current >= TOTAL_SESSION_SEC ||
+      !focusedRef.current ||
+      appState.current !== "active"
+    )
+      return;
+    trackControl("breathing", "offer_skip");
     skipDialog.current = true;
     setShowSkipDialog(true);
   }, []);
 
   const confirmSkip = useCallback(async () => {
-    if (!skipDialog.current || continuing.current || !focusedRef.current || appState.current !== 'active') return;
-    if (entry === 'alarm' && !sessionId) return;
+    if (
+      !skipDialog.current ||
+      continuing.current ||
+      !focusedRef.current ||
+      appState.current !== "active"
+    )
+      return;
+    if (entry === "alarm" && !sessionId) return;
     continuing.current = true;
     setSkipping(true);
     setSkipError(false);
     try {
       if (sessionId) await skipAlarmBreathing(sessionId);
-      track('breathing_skipped', { entry_point: analyticsEntry, attempt_id: analyticsId, duration_seconds: elapsed.current });
-      if (navigation.isFocused()) replaceAppRoute(navigation, '/gita', { entry: entry === 'alarm' ? 'alarm' : 'manual' });
+      track("breathing_skipped", {
+        entry_point: analyticsEntry,
+        attempt_id: analyticsId,
+        duration_seconds: elapsed.current,
+      });
+      if (navigation.isFocused())
+        replaceAppRoute(navigation, "/gita", {
+          entry: entry === "alarm" ? "alarm" : "manual",
+        });
       skipDialog.current = false;
       setShowSkipDialog(false);
     } catch {
@@ -550,7 +654,11 @@ export default function Breathe() {
 
   const exitToHome = useCallback(() => {
     if (startedAnalytics.current && elapsed.current < TOTAL_SESSION_SEC) {
-      track('breathing_exited', { entry_point: analyticsEntry, attempt_id: analyticsId, duration_seconds: elapsed.current });
+      track("breathing_exited", {
+        entry_point: analyticsEntry,
+        attempt_id: analyticsId,
+        duration_seconds: elapsed.current,
+      });
     }
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -561,414 +669,452 @@ export default function Breathe() {
 
   const formatMinSec = (totalSec: number) => {
     const m = Math.floor(totalSec / 60);
-    const s = totalSec % 60;
-    return `${m}:${String(s).padStart(2, "0")}`;
+    const sec = totalSec % 60;
+    return `${m}:${String(sec).padStart(2, "0")}`;
   };
 
   const headerBtnSize = isSmall ? 36 : isTablet ? 46 : isCompact ? 38 : 42;
   const headerIconSize = isSmall ? 16 : isTablet ? 20 : 18;
-  const enableScroll = height < 720 || fontScale > 1.15 || (isSmall && height < 760);
+  const enableScroll = height < 840 || fontScale > 1.15 || isSmall;
+  const currentAccent = preparing ? C.saffron : phaseAccentColor(phaseIndex);
 
-  return (
-    <Screen scroll={enableScroll}>
-      <View style={[s.singleViewportContainer, enableScroll && { flex: undefined, gap: 18 }]}>
-        {/* ─── 1. Top Header Row with Addictive 5-Bead Sadhana Tracker ────────── */}
-        <View style={s.topHeaderRow}>
-          <TactileRoundButton
-            onPress={exitToHome}
-            accessibilityLabel={translate("Back to Home")}
-            size={headerBtnSize}
-            style={{ flexShrink: 0 }}
+  const mainBody = (
+    <View
+      style={[
+        s.singleViewportContainer,
+        { paddingBottom: Math.max(insets.bottom + 14, 20) },
+        enableScroll && { flex: undefined, gap: 18 },
+      ]}
+    >
+      {/* ─── 1. Top Header Row with Glowing 3-Bead Mala Tracker ────────────── */}
+      <View style={s.topHeaderRow}>
+        <TactileRoundButton
+          onPress={exitToHome}
+          accessibilityLabel={translate("Back to Home")}
+          size={headerBtnSize}
+          style={{ flexShrink: 0 }}
+        >
+          <ChevronLeft size={headerIconSize} color={C.ink} />
+        </TactileRoundButton>
+
+        <View style={s.headerRightGroup}>
+          <View
+            style={[
+              s.beadTrackerPill,
+              isSmall && {
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                gap: 6,
+              },
+            ]}
           >
-            <ChevronLeft size={headerIconSize} color={C.ink} />
-          </TactileRoundButton>
-
-          {!complete && (entry !== 'alarm' || (sessionId && canSkipAlarmBreathing)) && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate("Skip breathing")}
-              hitSlop={8}
-              onPress={offerSkip}
-              style={({ pressed }) => [
-                s.skipLink,
-                isSmall && s.skipLinkSmall,
-                pressed && s.skipLinkPressed,
+            <TextR
+              textBreakStrategy="simple"
+              style={[
+                s.beadTrackerText,
+                isSmall && { fontSize: 10.5, lineHeight: 15 },
               ]}
             >
-              <TextR style={[s.skipLinkText, isSmall && { fontSize: 11, lineHeight: 15 }]} numberOfLines={2}>
-                {translate("Skip breathing")}
-              </TextR>
-              <SkipForward size={isSmall ? 11 : 12} color={C.muted} strokeWidth={2.2} style={s.noShrink} />
-            </Pressable>
-          )}
-
-          {/* Round progress uses the same configuration as the practice timer. */}
-          <View style={s.headerRightGroup}>
-            <View style={[s.beadTrackerPill, isSmall && { paddingHorizontal: 9, paddingVertical: 5, gap: 6 }]}>
-              <TextR style={[s.beadTrackerText, isSmall && { fontSize: 10.5, lineHeight: 15 }]}>
-                {translate("Round")} {currentRound}/{TOTAL_ROUNDS}
-              </TextR>
-              <View style={s.beadsRow}>
-                {Array.from({ length: TOTAL_ROUNDS }).map((_, i) => {
-                  const isCompleted = i + 1 < currentRound || complete;
-                  const isCurrent = i + 1 === currentRound && !complete;
-                  return (
-                    <View
-                      key={i}
-                      style={[
-                        s.beadDot,
-                        isCompleted && s.beadDotCompleted,
-                        isCurrent && s.beadDotCurrent,
-                      ]}
-                    >
-                      {isCompleted && <View style={s.beadSpark} />}
-                      {isCurrent && <View style={s.beadActiveCore} />}
-                    </View>
-                  );
-                })}
-              </View>
+              {translate("Round")} {currentRound}/{TOTAL_ROUNDS}
+            </TextR>
+            <View style={s.beadsRow}>
+              {Array.from({ length: TOTAL_ROUNDS }).map((_, i) => {
+                const isCompleted = i + 1 < currentRound || complete;
+                const isCurrent = i + 1 === currentRound && !complete;
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      s.beadDot,
+                      isCompleted && s.beadDotCompleted,
+                      isCurrent && s.beadDotCurrent,
+                    ]}
+                  >
+                    {isCompleted && <View style={s.beadSpark} />}
+                    {isCurrent && <View style={s.beadActiveCore} />}
+                  </View>
+                );
+              })}
             </View>
-            {entry !== "alarm" && (
-              <TourHelpButton screenId="breathe" size={headerBtnSize} />
+          </View>
+          {entry !== "alarm" && (
+            <TourHelpButton screenId="breathe" size={headerBtnSize} />
+          )}
+        </View>
+      </View>
+
+      {checkpointError ? (
+        <Pressable
+          accessibilityRole="button"
+          style={s.checkpointNotice}
+          onPress={() => {
+            void persist()
+              .then(() => setCheckpointError(""))
+              .catch(() =>
+                setCheckpointError(
+                  "Could not save ritual progress. Please retry.",
+                ),
+              );
+          }}
+        >
+          <TextR accessibilityRole="alert" style={s.checkpointErrorText}>
+            {translateText(checkpointError)}
+          </TextR>
+        </Pressable>
+      ) : null}
+
+      {/* ─── 2. Lotus mandala and breathing companion ───────────────────── */}
+      <TourTarget
+        id="breathe.orb"
+        style={[s.sanctumCenter, enableScroll && { flex: 0 }]}
+      >
+        <View
+          style={[
+            s.orbStage,
+            { width: stageSize, height: (stageSize * 316) / 344 },
+          ]}
+        >
+          <LotusMandala
+            size={stageSize}
+            breathAmp={breathAmp}
+            reduceMotion={reduceMotion}
+          />
+          {/* Center Aru Mascot OR Serene Countdown */}
+          <View style={s.aruInOrb} pointerEvents="none">
+            <View
+              style={{
+                opacity: preparing ? 0 : 1,
+                marginTop: stageSize * 0.05,
+              }}
+            >
+              <BreathingAru
+                width={mascotWidth}
+                roundProgress={roundProgress}
+                breathAmp={breathAmp}
+                reduceMotion={reduceMotion}
+              />
+            </View>
+            {preparing && (
+              <Animated.View
+                key={`prep-stage-${preparationSecondsLeft}`}
+                entering={FadeIn.duration(220)}
+                style={[
+                  s.countdownHeroStage,
+                  {
+                    maxWidth: Math.round(stageSize * 0.72),
+                    position: "absolute",
+                  },
+                ]}
+              >
+                <TextR
+                  serif
+                  maxFontSizeMultiplier={1.3}
+                  style={[
+                    s.countdownBigNumber,
+                    isSmall && { fontSize: 56, lineHeight: 62 },
+                    isTablet && { fontSize: 92, lineHeight: 98 },
+                    isTall && { fontSize: 80, lineHeight: 88 },
+                  ]}
+                >
+                  {preparationSecondsLeft}
+                </TextR>
+                <TextR
+                  textBreakStrategy="simple"
+                  style={[
+                    s.countdownBigSub,
+                    isSmall && { fontSize: 10.5, lineHeight: 15 },
+                    isTall && { fontSize: 13, lineHeight: 18 },
+                  ]}
+                >
+                  {translate("GET READY")}
+                </TextR>
+              </Animated.View>
             )}
           </View>
         </View>
-        {checkpointError ? (
-          <Pressable
-            accessibilityRole="button"
-            style={s.checkpointNotice}
-            onPress={() => {
-              void persist()
-                .then(() => setCheckpointError(''))
-                .catch(() => setCheckpointError('Could not save ritual progress. Please retry.'));
-            }}
-          >
-            <TextR accessibilityRole="alert" style={s.checkpointErrorText}>
-              {translateText(checkpointError)}
-            </TextR>
-          </Pressable>
-        ) : null}
 
-
-        {/* ─── 2. Meditative Dais & Aru Breathing Sanctum ────────────────────── */}
-        <TourTarget id="breathe.orb" style={s.sanctumCenter}>
-          <View style={[s.orbStage, { height: orbStageHeight }]}>
-            {/* Outer Pulsing Ambient Light Aura */}
-            <Animated.View
-              style={[
-                s.glowOuter,
-                {
-                  width: ringSize + 16,
-                  height: ringSize + 16,
-                  borderRadius: (ringSize + 16) / 2,
-                },
-                animatedGlowStyle,
-              ]}
-            />
-            <Animated.View
-              style={[
-                s.glowMiddle,
-                {
-                  width: ringSize - 16,
-                  height: ringSize - 16,
-                  borderRadius: (ringSize - 16) / 2,
-                },
-                animatedOrbStyle,
-              ]}
-            />
-
-            {/* SVG Progress Ring */}
-            <Animated.View
-              style={[
-                s.ringWrapper,
-                { width: ringSize, height: ringSize },
-                animatedOrbStyle,
-              ]}
-            >
-              <Svg width={ringSize} height={ringSize} style={s.progressRing}>
-                <Defs>
-                  <LinearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#FFEA00" />
-                    <Stop offset="50%" stopColor={C.saffron} />
-                    <Stop offset="100%" stopColor="#D84315" />
-                  </LinearGradient>
-                </Defs>
-                <Circle
-                  cx={ringCenter}
-                  cy={ringCenter}
-                  r={rInner}
-                  stroke="#F2DFD1"
-                  strokeWidth={isSmall ? 4 : isTablet ? 6 : 4.5}
-                  strokeDasharray="4 9"
-                  fill="none"
-                />
-                <AnimatedCircle
-                  cx={ringCenter}
-                  cy={ringCenter}
-                  r={rInner}
-                  stroke="url(#ringGrad)"
-                  strokeWidth={isSmall ? 6.5 : isTablet ? 9 : 7.5}
-                  strokeDasharray={circlePerimeter}
-                  animatedProps={animatedCircleProps}
-                  strokeLinecap="round"
-                  fill="none"
-                  rotation="-90"
-                  origin={`${ringCenter},${ringCenter}`}
-                />
-              </Svg>
-
-              {/* Smooth Roaming Gold Tip Orb */}
-              <Animated.View
-                style={[s.roamingOrbTip, animatedRoamingOrbStyle]}
-                pointerEvents="none"
-              />
-
-              {/* Aru meditating inside the ring OR Big Countdown Numeral while preparing */}
-              <View style={s.aruInOrb}>
-                {preparing ? (
-                  <Animated.View
-                    key={`prep-stage-${preparationSecondsLeft}`}
-                    entering={FadeIn.duration(220)}
-                    style={[s.countdownHeroStage, { maxWidth: Math.round(rInner * 1.75) }]}
-                  >
-                    <TextR
-                      serif
-                      maxFontSizeMultiplier={1.3}
-                      style={[
-                        s.countdownBigNumber,
-                        isSmall && { fontSize: 56, lineHeight: 62 },
-                        isTablet && { fontSize: 94, lineHeight: 102 },
-                        isTall && { fontSize: 82, lineHeight: 90 },
-                      ]}
-                    >
-                      {preparationSecondsLeft}
-                    </TextR>
-                    <TextR
-                      style={[
-                        s.countdownBigSub,
-                        isSmall && { fontSize: 10.5, lineHeight: 15 },
-                        isTall && { fontSize: 13, lineHeight: 18 },
-                      ]}
-                    >
-                      {translate("GET READY")}
-                    </TextR>
-                  </Animated.View>
-                ) : (
-                  <Animated.View entering={FadeIn.duration(400)}>
-                    <AruMascot
-                      clip="breathing_loop"
-                      size={mascotSize}
-                      loop
-                      muted
-                      glow={false}
-                      interactive={false}
-                    />
-                  </Animated.View>
-                )}
-              </View>
-            </Animated.View>
-          </View>
-
-          {/* Phase + Large Serene Countdown Badge */}
-          <View
-            style={[
-              s.phaseBadge,
-              isSmall && { paddingHorizontal: 12, paddingVertical: 4.5, marginBottom: 6 },
-              isTablet && { paddingHorizontal: 20, paddingVertical: 8, marginBottom: 12 },
-            ]}
-            accessibilityLiveRegion="polite"
-          >
-            <View
-              style={[
-                s.phaseDot,
-                { backgroundColor: preparing ? C.saffron : phase.accentColor },
-              ]}
-            />
+        {/* ── Floating Borderless Phase Typography (Zero Stacked Boxes) ────── */}
+        <View style={s.floatingPhaseBlock} accessibilityLiveRegion="polite">
+          <View style={s.floatingTitleRow}>
             <TextR
+              textBreakStrategy="simple"
               style={[
-                s.phaseText,
-                isSmall && { fontSize: 11.5, lineHeight: 17 },
-                isTablet && { fontSize: 14.5, lineHeight: 21 },
-                { color: preparing ? C.saffron : phase.accentColor },
+                s.floatingPhaseTitle,
+                isSmall && { fontSize: 20, lineHeight: 28 },
+                isTablet && { fontSize: 28, lineHeight: 38 },
               ]}
             >
-              {preparing ? translate("PREPARE YOUR BREATH") : translateText(phase.label).toUpperCase()}
+              {preparing
+                ? translate("PREPARE YOUR BREATH")
+                : translateText(phase.label)}
             </TextR>
             {!preparing && (
-              <>
-                <TextR style={s.phaseBadgeSep}>·</TextR>
+              <View style={s.floatingCountWrap}>
                 <TextR
-                  serif
                   style={[
-                    s.phaseBadgeSec,
-                    isSmall && { fontSize: 19 },
-                    isTablet && { fontSize: 25 },
-                    { color: phase.accentColor },
+                    s.floatingPhaseCount,
+                    isSmall && { fontSize: 24, lineHeight: 28 },
+                    isTablet && { fontSize: 34, lineHeight: 38 },
+                    { color: currentAccent },
                   ]}
                 >
                   {String(secondsLeft).padStart(2, "0")}
                 </TextR>
-                <TextR
-                  style={[
-                    s.phaseBadgeUnit,
-                    isSmall && { fontSize: 11.5 },
-                    isTablet && { fontSize: 14 },
-                  ]}
-                >
-                  s
-                </TextR>
-              </>
+                <TextR style={s.floatingPhaseUnit}>s</TextR>
+              </View>
             )}
           </View>
 
-          {/* Guided Instruction Prompt Pill */}
-          <View
+          <TextR
+            textBreakStrategy="simple"
             style={[
-              s.prompt,
-              isSmall && { marginHorizontal: 2, paddingHorizontal: 12, paddingVertical: 7 },
-              isTablet && { marginHorizontal: 16, paddingHorizontal: 20, paddingVertical: 12 },
+              s.floatingPrompt,
+              isSmall && { fontSize: 12, lineHeight: 18 },
+              isTablet && { fontSize: 15, lineHeight: 23 },
             ]}
           >
-            <TextR
+            {preparing
+              ? translate(
+                  "Sit comfortably. Follow Aru: inhale 4, hold 4, exhale 6.",
+                )
+              : translateText(phase.prompt)}
+          </TextR>
+        </View>
+      </TourTarget>
+
+      {/* ─── 3. Live 4 · 4 · 6 Breath Wave Card & Skip Pill ────────────────── */}
+      <View style={s.bottomSection}>
+        <TourTarget
+          id="breathe.ribbon"
+          style={[s.waveCardShell, isSmall && { borderRadius: 22 }]}
+        >
+          <View
+            style={[
+              s.waveGlassCard,
+              isSmall && {
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 21,
+              },
+            ]}
+          >
+            <View style={s.cardHeader}>
+              <TextR style={s.cardTitle}>{translate("Breath flow")}</TextR>
+              <TextR style={s.flowPatternKicker}>4 · 4 · 6</TextR>
+            </View>
+            <BreathWaveCurve
+              roundProgress={roundProgress}
+              breathAmp={breathAmp}
+              reduceMotion={reduceMotion}
+            />
+            <BreathPhaseTrack
+              labels={phases.map((item) => translate(item.label))}
+              phaseIndex={phaseIndex}
+              preparing={preparing}
+              roundProgress={roundProgress}
+              reduceMotion={reduceMotion}
+            />
+
+            {/* Integrated Footer */}
+            <View
               style={[
-                s.promptText,
-                isSmall && { fontSize: 11.5, lineHeight: 18 },
-                isTablet && { fontSize: 14.5, lineHeight: 22 },
+                s.flowFooterRow,
+                isSmall && { marginTop: 6, paddingTop: 6 },
               ]}
             >
-              {preparing
-                ? translate("Sit comfortably. Follow Aru: inhale 4, hold 4, exhale 6.")
-                : translateText(phase.prompt)}
-            </TextR>
-          </View>
-        </TourTarget>
-
-        {/* ─── 3. Connected 3-Phase Flow Ribbon & Session Tracker ─────────────── */}
-        <TourTarget id="breathe.ribbon" style={[s.flowRibbonCard, isSmall && { padding: 9, borderRadius: 18 }]}>
-          <View style={[s.flowStepsRow, isSmall && { gap: 4 }]}>
-            {phases.map((item, index) => {
-              const isActive = !preparing && index === phaseIndex;
-              return (
-                <React.Fragment key={item.key}>
-                  <View
-                    style={[
-                      s.flowStepItem,
-                      isSmall && { paddingVertical: 6, paddingHorizontal: 6, borderRadius: 12 },
-                      isActive ? s.flowStepItemActive : s.flowStepItemIdle,
-                    ]}
-                  >
-                    <item.Icon
-                      size={isSmall ? 13 : isTablet ? 18 : 15}
-                      color={isActive ? C.white : C.inkSoft}
-                    />
-                    <TextR
-                      style={[
-                        s.flowStepTitle,
-                        isSmall && { fontSize: 11.5, lineHeight: 16 },
-                        isTablet && { fontSize: 15, lineHeight: 21 },
-                        isActive && s.flowStepTitleActive,
-                      ]}
-                    >
-                      {translateText(item.label)}
-                    </TextR>
-                    <TextR
-                      style={[
-                        s.flowStepSec,
-                        isSmall && { fontSize: 10, lineHeight: 15 },
-                        isTablet && { fontSize: 12.5, lineHeight: 18 },
-                        isActive && s.flowStepSecActive,
-                      ]}
-                    >
-                      {item.seconds}s
-                    </TextR>
-                  </View>
-
-                  {index < phases.length - 1 && (
-                    <View style={[s.flowConnector, isSmall && { width: 5 }]}>
-                      <View
-                        style={[
-                          s.flowConnectorLine,
-                          index < phaseIndex && s.flowConnectorLineActive,
-                        ]}
-                      />
-                    </View>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </View>
-
-          {/* Integrated Session Progress Bar */}
-          <View style={[s.flowFooterRow, isSmall && { marginTop: 8, paddingTop: 6 }]}>
-            <View style={s.flowFooterItem}>
-              <Timer size={isSmall ? 11 : 13} color="#9A3C08" style={s.noShrink} />
-              <TextR style={[s.flowFooterText, isSmall && { fontSize: 10.5, lineHeight: 16 }, isTablet && { fontSize: 13, lineHeight: 18 }]}>
-                {formatMinSec(elapsedTotalSeconds)} / {formatMinSec(TOTAL_SESSION_SEC)}
-              </TextR>
-            </View>
-            <View style={s.flowPatternBadge}>
-              <Flower2 size={isSmall ? 9 : 11} color="#C2410C" style={s.noShrink} />
-              <TextR style={[s.flowPatternKicker, isSmall && { fontSize: 9.5, lineHeight: 15 }, isTablet && { fontSize: 11.5, lineHeight: 17 }]}>
-                {translate("4 · 4 · 6 PRANAYAMA")}
-              </TextR>
-            </View>
-          </View>
-        </TourTarget>
-
-        <Modal
-          visible={showSkipDialog}
-          transparent
-          animationType="fade"
-          statusBarTranslucent
-          onRequestClose={dismissSkip}
-        >
-          <View style={[s.modalBackdrop, isSmall && s.modalBackdropCompact]}>
-            <View style={[s.celebrationCard, { maxHeight: Math.round(height * 0.85) }]} accessibilityViewIsModal>
-              <ScrollView contentContainerStyle={s.skipCard} showsVerticalScrollIndicator={false} bounces={false}>
-                <TextR accessibilityRole="header" style={s.skipTitle}>{translate("Skip breathing?")}</TextR>
-                <TextR style={s.skipBody}>
-                  {translate(entry === 'alarm' ? "You can continue to Gita. Skipping this step means you won’t earn the full ritual reward." : "Take a moment to breathe first, or continue to Gita.")}
+              <View style={s.flowFooterItem}>
+                <Timer
+                  size={isSmall ? 11 : 13}
+                  color="#9A3C08"
+                  style={s.noShrink}
+                />
+                <TextR
+                  style={[
+                    s.flowFooterText,
+                    isSmall && { fontSize: 10.5, lineHeight: 16 },
+                    isTablet && { fontSize: 13, lineHeight: 18 },
+                  ]}
+                >
+                  {formatMinSec(elapsedTotalSeconds)} /{" "}
+                  {formatMinSec(TOTAL_SESSION_SEC)}
                 </TextR>
-                {skipError && <TextR accessibilityRole="alert" style={s.skipErrorText}>{translate("Could not skip breathing. Please try again.")}</TextR>}
-                <OnboardingButton label={translate("Keep breathing")} onPress={dismissSkip} disabled={skipping} />
-                <OnboardingButton label={translate("Skip and go to Gita")} onPress={() => { void confirmSkip(); }} disabled={skipping} secondary />
-              </ScrollView>
+              </View>
+              <SessionProgress
+                progress={sessionProgress}
+                total={TOTAL_SESSION_SEC}
+              />
+              <TextR style={s.flowFooterText}>
+                {currentRound}/{TOTAL_ROUNDS} {translate("Round")}
+              </TextR>
             </View>
           </View>
-        </Modal>
+        </TourTarget>
 
-        {/* ─── 4. Session Complete Modal ────────────────────────────────────── */}
-        <Modal
-          visible={complete}
-          transparent
-          animationType="fade"
-          statusBarTranslucent
-          onRequestClose={exitToHome}
-        >
-          <View style={[s.modalBackdrop, isSmall && s.modalBackdropCompact]}>
-            <Animated.View
-              entering={FadeIn.duration(350)}
-              style={[
-                s.celebrationCard,
-                { maxHeight: Math.round(height * 0.88) },
-                isSmall && { borderRadius: 22 },
-                isTablet && { borderRadius: 32 },
-              ]}
+        <View style={s.actionRow}>
+          {!complete && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate(
+                paused ? "Resume practice" : "Pause practice",
+              )}
+              onPress={() => setPaused((value) => !value)}
+              style={({ pressed }) => [s.pauseButton, pressed && s.pressed]}
             >
-              <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-              <Animated.View style={[s.celebrationInner, isSmall && s.celebrationInnerCompact, animatedCelebrateStyle]}>
-                <View style={[s.celebrationIconWrap, isSmall && { width: 54, height: 54, borderRadius: 27 }]}>
-                  <CheckCircle2 size={isSmall ? 30 : 36} color={C.white} strokeWidth={2.5} />
+              {paused ? (
+                <Play size={19} color="#9E4E29" fill="#9E4E29" />
+              ) : (
+                <Pause size={19} color="#9E4E29" fill="#9E4E29" />
+              )}
+            </Pressable>
+          )}
+          {!complete &&
+            (entry !== "alarm" || (sessionId && canSkipAlarmBreathing)) && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={translate("Skip breathing")}
+                onPress={offerSkip}
+                style={({ pressed }) => [
+                  s.skipLink,
+                  isSmall && s.skipLinkSmall,
+                  pressed && s.skipLinkPressed,
+                ]}
+              >
+                <TextR
+                  textBreakStrategy="simple"
+                  style={[s.skipLinkText, isSmall && s.skipLinkTextSmall]}
+                  numberOfLines={1}
+                >
+                  {translate("Skip breathing")}
+                </TextR>
+                <SkipForward
+                  size={isSmall ? 14 : 16}
+                  color="#9A3F08"
+                  strokeWidth={2.4}
+                  style={s.noShrink}
+                />
+              </Pressable>
+            )}
+        </View>
+      </View>
+
+      {/* Skip Dialog */}
+      <Modal
+        visible={showSkipDialog}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={dismissSkip}
+      >
+        <View style={[s.modalBackdrop, isSmall && s.modalBackdropCompact]}>
+          <View
+            style={[
+              s.celebrationCard,
+              { maxHeight: Math.round(height * 0.85) },
+            ]}
+            accessibilityViewIsModal
+          >
+            <ScrollView
+              contentContainerStyle={s.skipCard}
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
+              <TextR accessibilityRole="header" style={s.skipTitle}>
+                {translate("Skip breathing?")}
+              </TextR>
+              <TextR style={s.skipBody}>
+                {translate(
+                  entry === "alarm"
+                    ? "You can continue to Gita. Skipping this step means you won’t earn the full ritual reward."
+                    : "Take a moment to breathe first, or continue to Gita.",
+                )}
+              </TextR>
+              {skipError && (
+                <TextR accessibilityRole="alert" style={s.skipErrorText}>
+                  {translate("Could not skip breathing. Please try again.")}
+                </TextR>
+              )}
+              <OnboardingButton
+                label={translate("Keep breathing")}
+                onPress={dismissSkip}
+                disabled={skipping}
+              />
+              <OnboardingButton
+                label={translate("Skip and go to Gita")}
+                onPress={() => {
+                  void confirmSkip();
+                }}
+                disabled={skipping}
+                secondary
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Session Complete Celebration Modal */}
+      <Modal
+        visible={complete}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={exitToHome}
+      >
+        <View style={[s.modalBackdrop, isSmall && s.modalBackdropCompact]}>
+          <Animated.View
+            entering={FadeIn.duration(350)}
+            style={[
+              s.celebrationCard,
+              { maxHeight: Math.round(height * 0.88) },
+              isSmall && { borderRadius: 22 },
+              isTablet && { borderRadius: 32 },
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <Animated.View
+                style={[
+                  s.celebrationInner,
+                  isSmall && s.celebrationInnerCompact,
+                  animatedCelebrateStyle,
+                ]}
+              >
+                <View
+                  style={[
+                    s.celebrationIconWrap,
+                    isSmall && { width: 54, height: 54, borderRadius: 27 },
+                  ]}
+                >
+                  <CheckCircle2
+                    size={isSmall ? 30 : 36}
+                    color={C.white}
+                    strokeWidth={2.5}
+                  />
                 </View>
-                <TextR style={[s.celebrationTitle, isSmall && { fontSize: 19, lineHeight: 26 }, isTablet && { fontSize: 25, lineHeight: 33 }]}>
+                <TextR
+                  serif={language !== "hi"}
+                  style={[
+                    s.celebrationTitle,
+                    isSmall && { fontSize: 19, lineHeight: 26 },
+                    isTablet && { fontSize: 25, lineHeight: 33 },
+                  ]}
+                >
                   {translate("Prana Awakened")}
                 </TextR>
-                <TextR style={[s.celebrationSub, isSmall && { fontSize: 12.5, lineHeight: 19, marginBottom: 16 }, isTablet && { fontSize: 15.5, lineHeight: 23 }]}>
-                  {TOTAL_ROUNDS} {translate("rounds completed ·")} {formatMinSec(TOTAL_SESSION_SEC)}{" "}
+                <TextR
+                  style={[
+                    s.celebrationSub,
+                    isSmall && {
+                      fontSize: 12.5,
+                      lineHeight: 19,
+                      marginBottom: 16,
+                    },
+                    isTablet && { fontSize: 15.5, lineHeight: 23 },
+                  ]}
+                >
+                  {TOTAL_ROUNDS} {translate("rounds completed ·")}{" "}
+                  {formatMinSec(TOTAL_SESSION_SEC)}{" "}
                   {translate("of mindful breathing")}
                 </TextR>
 
-                {/* Continue to Gita (primary action) */}
                 <Pressable
                   onPress={handleContinueToGita}
                   style={({ pressed }) => [
@@ -978,33 +1124,69 @@ export default function Breathe() {
                     pressed && s.pressed,
                   ]}
                 >
-                  <TextR style={[s.continueText, isSmall && { fontSize: 14.5, lineHeight: 20 }, isTablet && { fontSize: 17, lineHeight: 23 }]}>
+                  <TextR
+                    textBreakStrategy="simple"
+                    style={[
+                      s.continueText,
+                      isSmall && { fontSize: 14.5, lineHeight: 20 },
+                      isTablet && { fontSize: 17, lineHeight: 23 },
+                    ]}
+                  >
                     {translate("Continue to Gita")}
                   </TextR>
                 </Pressable>
               </Animated.View>
-              </ScrollView>
-            </Animated.View>
-          </View>
-        </Modal>
-      </View>
-    </Screen>
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
+    </View>
+  );
+
+  return (
+    <View style={s.root}>
+      {/* Warm dawn background */}
+      <LivingDawnSky />
+
+      <SafeAreaView style={s.safe} edges={["top", "left", "right"]}>
+        {enableScroll ? (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={s.scrollContent}
+          >
+            {mainBody}
+          </ScrollView>
+        ) : (
+          mainBody
+        )}
+      </SafeAreaView>
+    </View>
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────
+// ── Styles ────────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#FFFAF3",
+  },
+  safe: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
   singleViewportContainer: {
     flex: 1,
     justifyContent: "space-between",
     width: "100%",
     maxWidth: 540,
     alignSelf: "center",
-    paddingHorizontal: 2,
-    paddingTop: 2,
+    paddingHorizontal: 17,
+    paddingTop: 16,
   },
 
-  // ─── Header & Sadhana Bead Tracker ──────────────────────────────────────────
+  // ─── Header & Mala Bead Tracker ─────────────────────────────────────────────
   noShrink: {
     flexShrink: 0,
   },
@@ -1015,72 +1197,16 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     rowGap: 8,
     columnGap: 8,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   headerRightGroup: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    flexShrink: 1,
+    flex: 1,
+    justifyContent: "space-between",
     maxWidth: "100%",
   },
-  skipLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    flexShrink: 1,
-    minWidth: 0,
-    maxWidth: "100%",
-    backgroundColor: "rgba(255, 248, 240, 0.88)",
-    borderWidth: 1.2,
-    borderColor: "rgba(222, 192, 180, 0.55)",
-    borderTopColor: "#FFFFFF",
-    borderBottomWidth: 2,
-    borderBottomColor: "rgba(216, 144, 64, 0.25)",
-    shadowColor: C.shadow3D,
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  skipLinkSmall: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    gap: 4,
-  },
-  skipLinkPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.96 }],
-  },
-  skipLinkText: {
-    color: C.muted,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: "600",
-    textAlign: "center",
-    flexShrink: 1,
-  },
-  checkpointNotice: {
-    marginVertical: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: "#FBE3DF",
-  },
-  checkpointErrorText: {
-    color: "#9C2F20",
-    fontSize: 12.5,
-    lineHeight: 18,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  skipCard: { padding: 20, gap: 14 },
-  skipTitle: { color: C.ink, fontSize: 21, lineHeight: 28, fontWeight: "700" },
-  skipBody: { color: C.muted, fontSize: 14, lineHeight: 21 },
-  skipErrorText: { color: "#9C2F20", fontSize: 13, lineHeight: 19, fontWeight: "600" },
   beadTrackerPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -1089,17 +1215,18 @@ const s = StyleSheet.create({
     gap: 9,
     paddingHorizontal: 14,
     paddingVertical: 7,
+    marginHorizontal: "auto",
     borderRadius: 999,
-    backgroundColor: "rgba(255, 248, 240, 0.95)",
+    backgroundColor: "#FFFAF3",
     borderWidth: 1.2,
-    borderColor: "rgba(229, 107, 39, 0.25)",
+    borderColor: "#F9DEC6",
     borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(216, 144, 64, 0.35)",
-    borderBottomWidth: 2,
-    shadowColor: C.saffron,
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    borderBottomColor: "rgba(206, 150, 114, 0.34)",
+    borderBottomWidth: 1,
+    shadowColor: "#8C4010",
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
   beadTrackerText: {
@@ -1107,7 +1234,7 @@ const s = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: "800",
-    letterSpacing: 0.8,
+    letterSpacing: 0.4,
     flexShrink: 1,
   },
   beadsRow: {
@@ -1120,27 +1247,27 @@ const s = StyleSheet.create({
     width: 9,
     height: 9,
     borderRadius: 4.5,
-    backgroundColor: "rgba(216, 144, 64, 0.2)",
+    backgroundColor: "rgba(216, 144, 92, 0.18)",
     borderWidth: 1,
-    borderColor: "rgba(216, 144, 64, 0.35)",
+    borderColor: "rgba(216, 144, 92, 0.35)",
     alignItems: "center",
     justifyContent: "center",
   },
   beadDotCompleted: {
     backgroundColor: C.saffron,
-    borderColor: "#D97706",
+    borderColor: "#C85818",
     shadowColor: C.saffron,
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
+    shadowOpacity: 0.45,
+    shadowRadius: 5,
     elevation: 2,
   },
   beadDotCurrent: {
     width: 11,
     height: 11,
     borderRadius: 5.5,
-    backgroundColor: "rgba(254, 236, 220, 0.95)",
+    backgroundColor: "#FFF4EB",
     borderColor: C.saffron,
-    borderWidth: 1.5,
+    borderWidth: 1.6,
   },
   beadSpark: {
     width: 3.5,
@@ -1155,23 +1282,23 @@ const s = StyleSheet.create({
     backgroundColor: C.saffron,
   },
 
-  // ─── 3D Tactile Button Base ────────────────────────────────────────────────
+  // ─── Tactile Round Buttons ──────────────────────────────────────────────────
   tactileBtnBase: {
-    backgroundColor: "rgba(255, 250, 245, 0.96)",
+    backgroundColor: "rgba(255, 250, 246, 0.94)",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
     overflow: "hidden",
     borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.95)",
+    borderColor: "rgba(255, 255, 255, 0.96)",
     borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(180, 125, 95, 0.35)",
-    borderBottomWidth: 2.5,
+    borderBottomColor: "rgba(190, 145, 118, 0.36)",
+    borderBottomWidth: 1,
     shadowColor: "#7D4018",
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    elevation: 1,
   },
   btnGlossHighlight: {
     position: "absolute",
@@ -1188,64 +1315,26 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     height: 2,
-    backgroundColor: "rgba(140, 64, 16, 0.08)",
+    backgroundColor: "transparent",
   },
 
-  // ─── Sanctum Center ────────────────────────────────────────────────────────
+  // ─── Sanctum Center ─────────────────────────────────────────────────────────
   sanctumCenter: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 2,
+    flex: 1,
+    paddingVertical: 4,
   },
   orbStage: {
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
-    marginBottom: 6,
-  },
-  glowOuter: {
-    position: "absolute",
-    backgroundColor: "#FFE6CF",
-    shadowColor: C.saffron,
-    shadowOpacity: 0.32,
-    shadowRadius: 36,
-    elevation: 4,
-  },
-  glowMiddle: {
-    position: "absolute",
-    backgroundColor: "#FFF2E9",
-    borderWidth: 12,
-    borderColor: "#FFE6D3",
-    opacity: 0.94,
-  },
-  ringWrapper: {
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-  },
-  progressRing: {
-    position: "absolute",
-  },
-  roamingOrbTip: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: 13,
-    height: 13,
-    borderRadius: 6.5,
-    backgroundColor: C.gold,
-    borderWidth: 1.5,
-    borderColor: "#FFFFFF",
-    shadowColor: "#FF6D00",
-    shadowOpacity: 0.95,
-    shadowRadius: 8,
-    elevation: 6,
-    zIndex: 10,
   },
   aruInOrb: {
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 10,
   },
   countdownHeroStage: {
     alignItems: "center",
@@ -1253,10 +1342,10 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
   },
   countdownBigNumber: {
-    fontSize: 72,
-    lineHeight: 78,
-    fontWeight: "300",
-    color: C.saffron,
+    fontSize: 78,
+    lineHeight: 84,
+    fontWeight: "500",
+    color: "#D95C1E",
     letterSpacing: -2,
     textAlign: "center",
   },
@@ -1264,186 +1353,104 @@ const s = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: "800",
-    letterSpacing: 2,
+    letterSpacing: 1.8,
     color: "#9A3C08",
     textAlign: "center",
     marginTop: -2,
   },
-  phaseBadge: {
+
+  // ─── Floating Borderless Phase Typography ───────────────────────────────────
+  floatingPhaseBlock: {
+    alignItems: "center",
+    marginTop: 0,
+    paddingHorizontal: 10,
+    maxWidth: "100%",
+  },
+  floatingTitleRow: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
-    maxWidth: "100%",
-    gap: 7,
-    paddingHorizontal: 20,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: "rgba(255, 250, 245, 0.95)",
-    marginBottom: 10,
-    borderWidth: 1.2,
-    borderColor: "rgba(255, 255, 255, 0.95)",
-    borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(216, 144, 64, 0.3)",
-    borderBottomWidth: 2,
-    alignSelf: "center",
-    shadowColor: "#8C4010",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    gap: 10,
   },
-  phaseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    flexShrink: 0,
-  },
-  phaseText: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "900",
-    letterSpacing: 1.4,
-    flexShrink: 1,
-    textAlign: "center",
-  },
-  phaseBadgeSep: {
-    fontSize: 15,
-    color: C.muted,
-    fontWeight: "300",
-  },
-  phaseBadgeSec: {
-    fontSize: 26,
-    lineHeight: 30,
-    fontWeight: "300",
-  },
-  phaseBadgeUnit: {
-    fontSize: 14,
-    color: C.inkSoft,
+  floatingPhaseTitle: {
+    fontSize: 30,
+    lineHeight: 38,
     fontWeight: "700",
-    marginTop: 2,
-  },
-  prompt: {
-    marginHorizontal: 8,
-    maxWidth: "100%",
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 22,
-    backgroundColor: "rgba(254, 244, 234, 0.85)",
-    borderWidth: 1,
-    borderColor: "rgba(229, 107, 39, 0.18)",
-    borderTopColor: "rgba(255, 255, 255, 0.9)",
-    alignItems: "center",
-    shadowColor: "#8C4010",
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1,
-  },
-  promptText: {
-    fontSize: 13.5,
-    lineHeight: 21,
-    color: "#5C3826",
+    color: "#512E1F",
     textAlign: "center",
-    fontWeight: "600",
+    includeFontPadding: true,
+  },
+  floatingCountWrap: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 3,
+    marginLeft: 2,
+  },
+  floatingPhaseCount: {
+    fontSize: 44,
+    lineHeight: 48,
+    fontWeight: "300",
+    fontVariant: ["tabular-nums"],
+  },
+  floatingPhaseUnit: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#8C6D5A",
+  },
+  floatingPrompt: {
+    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 22,
+    color: "#855C47",
+    textAlign: "center",
+    fontWeight: "500",
+    maxWidth: 320,
+    includeFontPadding: true,
   },
 
-  // ─── Connected 3-Phase Flow Ribbon ──────────────────────────────────────────
-  flowRibbonCard: {
-    backgroundColor: "rgba(255, 252, 248, 0.98)",
-    borderRadius: 24,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.95)",
-    borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(216, 144, 64, 0.35)",
-    borderBottomWidth: 3,
-    shadowColor: "#8C4010",
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-    marginBottom: 4,
+  // ─── Bottom Wave Card & Skip Pill ───────────────────────────────────────────
+  bottomSection: {
+    width: "100%",
+    gap: 16,
   },
-  flowStepsRow: {
+  waveCardShell: {
+    borderRadius: 26,
+    backgroundColor: "#E8D2BA",
+    padding: 1,
+    shadowColor: "#B46D2B",
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 2,
+  },
+  waveGlassCard: {
+    backgroundColor: "#FFFCF7",
+    borderRadius: 25,
+    paddingHorizontal: 14,
+    paddingTop: 15,
+    paddingBottom: 13,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.98)",
+    overflow: "hidden",
+  },
+  cardHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
-  flowStepItem: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    borderRadius: 15,
-  },
-  flowStepItemActive: {
-    backgroundColor: C.saffron,
-    borderWidth: 1.2,
-    borderColor: "rgba(255, 255, 255, 0.9)",
-    borderBottomColor: "#A8470C",
-    borderBottomWidth: 2.5,
-    shadowColor: C.saffron,
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
-  },
-  flowStepItemIdle: {
-    backgroundColor: "rgba(254, 238, 225, 0.65)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.8)",
-  },
-  flowStepTitle: {
-    fontSize: 13.5,
-    lineHeight: 19,
-    fontWeight: "800",
-    color: "#7D5036",
-    marginTop: 2,
-    textAlign: "center",
-  },
-  flowStepTitleActive: {
-    color: C.white,
-    fontWeight: "900",
-  },
-  flowStepSec: {
-    fontSize: 11.5,
-    lineHeight: 16,
-    color: C.muted,
-    marginTop: 1,
-    fontWeight: "600",
-  },
-  flowStepSecActive: {
-    color: "rgba(255, 255, 255, 0.92)",
-    fontWeight: "700",
-  },
-  flowConnector: {
-    width: 8,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  flowConnectorLine: {
-    width: "100%",
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: "rgba(216, 144, 64, 0.25)",
-  },
-  flowConnectorLineActive: {
-    backgroundColor: C.saffron,
-  },
+  cardTitle: { color: "#63412E", fontSize: 13, fontWeight: "600" },
   flowFooterRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    rowGap: 6,
-    columnGap: 10,
-    marginTop: 10,
-    paddingTop: 9,
+    gap: 5,
+    marginTop: 8,
+    paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: "rgba(216, 144, 64, 0.15)",
-    paddingHorizontal: 4,
+    borderTopColor: "rgba(230, 201, 182, 0.48)",
+    paddingHorizontal: 2,
   },
   flowFooterItem: {
     flexDirection: "row",
@@ -1456,27 +1463,109 @@ const s = StyleSheet.create({
     lineHeight: 17,
     fontWeight: "800",
     color: "#7D4A26",
-  },
-  flowPatternBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    flexShrink: 1,
-    minWidth: 0,
+    fontVariant: ["tabular-nums"],
   },
   flowPatternKicker: {
-    fontSize: 10.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 18,
     fontWeight: "800",
-    color: "#C2410C",
-    letterSpacing: 1.1,
-    flexShrink: 1,
+    color: "#A4663C",
+    letterSpacing: 1,
+    includeFontPadding: true,
   },
 
-  // ─── Modal Celebration Dialog ───────────────────────────────────────────────
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 11,
+  },
+  pauseButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFF9F1",
+    borderWidth: 1,
+    borderColor: "#EDDAC4",
+  },
+  skipLink: {
+    alignSelf: "center",
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+    borderRadius: 24,
+    backgroundColor: "rgba(255, 248, 241, 0.92)",
+    borderWidth: 1.2,
+    borderColor: "rgba(216, 123, 68, 0.28)",
+    borderTopColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E7C8A8",
+    shadowColor: "#8C4010",
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 0,
+  },
+  skipLinkSmall: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    gap: 6,
+  },
+  skipLinkPressed: {
+    backgroundColor: "#FCEAD6",
+    borderBottomWidth: 1.5,
+    transform: [{ scale: 0.97 }],
+    elevation: 1,
+  },
+  skipLinkText: {
+    color: "#9A3F08",
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+    letterSpacing: 0.2,
+    textAlign: "center",
+  },
+  skipLinkTextSmall: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+
+  checkpointNotice: {
+    marginVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "#FBE3DF",
+  },
+  checkpointErrorText: {
+    color: "#9C2F20",
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+
+  // ─── Modals ─────────────────────────────────────────────────────────────────
+  skipCard: { padding: 20, gap: 14 },
+  skipTitle: { color: C.ink, fontSize: 21, lineHeight: 28, fontWeight: "700" },
+  skipBody: { color: C.muted, fontSize: 14, lineHeight: 21 },
+  skipErrorText: {
+    color: "#9C2F20",
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "600",
+  },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(44, 34, 26, 0.55)",
+    backgroundColor: "rgba(44, 34, 26, 0.5)",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 28,
@@ -1487,12 +1576,12 @@ const s = StyleSheet.create({
   celebrationCard: {
     maxWidth: 440,
     width: "100%",
-    backgroundColor: C.white,
+    backgroundColor: "#FFFDF9",
     borderRadius: 28,
     borderWidth: 1.5,
     borderColor: "rgba(255, 255, 255, 0.95)",
     borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(216, 144, 64, 0.25)",
+    borderBottomColor: "rgba(216, 144, 92, 0.25)",
     borderBottomWidth: 2.5,
     shadowColor: "#8C4010",
     shadowOpacity: 0.18,
@@ -1565,7 +1654,7 @@ const s = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 5 },
     elevation: 5,
-    marginBottom: 12,
+    marginBottom: 8,
   },
   continueText: {
     fontSize: 16,
@@ -1575,7 +1664,6 @@ const s = StyleSheet.create({
     flexShrink: 1,
     textAlign: "center",
   },
-
   pressed: {
     opacity: 0.88,
     transform: [{ scale: 0.985 }],

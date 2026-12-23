@@ -2,6 +2,7 @@ package expo.modules.morningalarm
 
 import android.app.Notification
 import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import android.widget.Button
 import androidx.test.core.app.ActivityScenario
@@ -22,11 +23,14 @@ class AlarmNotificationTest {
   }
   /** Use an isolated test installation: these cases create a synthetic ritual session. */
   @Test fun nativeStopWorksWithoutReact() = withFallback(ringing = true) { activity ->
+    assertEquals(AudioManager.STREAM_ALARM, activity.volumeControlStream)
     assertTrue(activity.findViewById<Button>(R.id.alarm_stop).performClick())
+    assertEquals(AudioManager.USE_DEFAULT_STREAM_TYPE, activity.volumeControlStream)
     assertFalse(AlarmStore.isRinging(context))
     assertFalse(AlarmPresentation.state(context)["active"] == true)
   }
   @Test fun nativeStartMyDayAdvancesWithoutReact() = withFallback(ringing = false) { activity ->
+    assertEquals(AudioManager.USE_DEFAULT_STREAM_TYPE, activity.volumeControlStream)
     assertTrue(activity.findViewById<Button>(R.id.alarm_dismiss).performClick())
     assertEquals("breathe", AlarmPresentation.state(context)["stage"])
   }

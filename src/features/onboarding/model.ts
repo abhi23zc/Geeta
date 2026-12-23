@@ -1,5 +1,5 @@
 export const ONBOARDING_KEY = 'geeta:onboarding-v1';
-export const ONBOARDING_STEPS = ['account', 'welcome', 'language', 'ritual', 'practice', 'alarm', 'permissions', 'ready'] as const;
+export const ONBOARDING_STEPS = ['account', 'language', 'welcome', 'ritual', 'practice', 'alarm', 'permissions', 'ready'] as const;
 export type OnboardingStep = typeof ONBOARDING_STEPS[number];
 export type AlarmDraft = { time: string; days: ('mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun')[]; tone: string };
 export type OnboardingRecord = { version: 1; step: OnboardingStep; completed: boolean; replaying: boolean; draft?: AlarmDraft; permissionPageId?: string };
@@ -42,8 +42,9 @@ export function createOnboardingWriter(storage: Storage, initial: OnboardingReco
   };
 }
 export function nextIntroductionStep(step: OnboardingStep, _offerAccount = true): OnboardingStep {
-  if (step === 'account') return 'welcome';
-  if (step === 'language') return 'ritual';
+  if (step === 'account') return 'language';
+  if (step === 'language') return 'welcome';
+  if (step === 'welcome') return 'ritual';
   if (step === 'practice' || step === 'alarm') return 'permissions';
   return ONBOARDING_STEPS[Math.min(ONBOARDING_STEPS.length - 1, ONBOARDING_STEPS.indexOf(step) + 1)];
 }

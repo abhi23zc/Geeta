@@ -1,6 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Check, Globe } from 'lucide-react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Check } from 'lucide-react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
@@ -9,32 +9,57 @@ import { useLanguage } from './provider';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-const LANGUAGE_DESCRIPTIONS: Record<AppLanguage, { script: string; hint: string }> = {
-  en: { script: 'English', hint: 'Read in English' },
-  hi: { script: 'हिंदी', hint: 'हिंदी में पढ़ें' },
-  hinglish: { script: 'Hinglish', hint: 'Hindi aur English, English letters mein' },
+const LANGUAGE_META: Record<
+  AppLanguage,
+  { badge: string; hint: string; badgeBg: string; badgeBgSelected: string; badgeColor: string }
+> = {
+  en: {
+    badge: 'A',
+    hint: 'Read in English',
+    badgeBg: '#FFEDD5',
+    badgeBgSelected: '#E56B27',
+    badgeColor: '#B84A12',
+  },
+  hi: {
+    badge: 'अ',
+    hint: 'हिंदी में पढ़ें',
+    badgeBg: '#FEF3C7',
+    badgeBgSelected: '#D97706',
+    badgeColor: '#92400E',
+  },
+  hinglish: {
+    badge: 'Aअ',
+    hint: 'Hindi aur English, English letters mein',
+    badgeBg: '#DCFCE7',
+    badgeBgSelected: '#16A34A',
+    badgeColor: '#166534',
+  },
 };
 
 function LanguageCard({
   value,
   selected,
   disabled,
+  compact,
+  narrow,
   onSelect,
 }: {
   value: AppLanguage;
   selected: boolean;
   disabled: boolean;
+  compact: boolean;
+  narrow: boolean;
   onSelect: () => void;
 }) {
   const pressed = useSharedValue(0);
-  const info = LANGUAGE_DESCRIPTIONS[value];
+  const info = LANGUAGE_META[value];
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        scale: withSpring(pressed.value ? 0.985 : 1, {
-          damping: 14,
-          stiffness: 220,
+        scale: withSpring(pressed.value ? 0.98 : 1, {
+          damping: 16,
+          stiffness: 260,
         }),
       },
     ],
@@ -44,6 +69,7 @@ function LanguageCard({
     <AnimatedPressable
       accessibilityRole="radio"
       accessibilityLabel={LANGUAGE_NAMES[value]}
+      accessibilityHint={info.hint}
       aria-checked={selected}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
@@ -56,24 +82,58 @@ function LanguageCard({
       }}
       style={[
         s.card,
+        compact && s.cardCompact,
+        narrow && s.cardNarrow,
         selected ? s.cardSelected : s.cardUnselected,
         disabled && s.disabled,
         animStyle,
       ]}
     >
-      <View style={s.cardLeft}>
-        <View style={[s.iconBox, selected ? s.iconBoxSelected : s.iconBoxUnselected]}>
-          <Globe size={20} color={selected ? C.primary : C.muted} />
+      <View style={[s.cardLeft, narrow && s.cardLeftNarrow]}>
+        <View
+          style={[
+            s.badgeBox,
+            compact && s.badgeBoxCompact,
+            { backgroundColor: selected ? info.badgeBgSelected : info.badgeBg },
+            selected && s.badgeBoxSelected,
+          ]}
+        >
+          <TextR
+            style={[
+              s.badgeText,
+              value === 'hinglish' && s.badgeTextSmall,
+              compact && s.badgeTextCompact,
+              { color: selected ? '#FFFFFF' : info.badgeColor },
+            ]}
+          >
+            {info.badge}
+          </TextR>
         </View>
         <View style={s.textGroup}>
-          <TextR style={[s.title, selected && s.titleSelected]}>
+          <TextR
+            style={[
+              s.title,
+              compact && s.titleCompact,
+              selected && s.titleSelected,
+            ]}
+          >
             {LANGUAGE_NAMES[value]}
           </TextR>
-          <TextR style={s.subtitle}>{info.hint}</TextR>
+          <TextR
+            style={[s.subtitle, compact && s.subtitleCompact]}
+            numberOfLines={2}
+          >
+            {info.hint}
+          </TextR>
         </View>
       </View>
 
-      <View style={[s.radioCircle, selected && s.radioCircleSelected]}>
+      <View
+        style={[
+          s.radioCircle,
+          selected ? s.radioCircleSelected : s.radioCircleUnselected,
+        ]}
+      >
         {selected && <Check size={14} color={C.white} strokeWidth={3} />}
       </View>
     </AnimatedPressable>
@@ -82,15 +142,24 @@ function LanguageCard({
 
 export function LanguagePicker() {
   const { language, setLanguage, busy, error, nativeSyncError, t } = useLanguage();
+  const { width, height, fontScale } = useWindowDimensions();
+  const narrow = width < 360;
+  const compact = height < 720 || fontScale >= 1.25;
 
   return (
-    <View style={s.container} accessibilityRole="radiogroup" accessibilityLabel={t('App language')}>
+    <View
+      style={[s.container, compact && s.containerCompact]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('App language')}
+    >
       {LANGUAGES.map((value) => (
         <LanguageCard
           key={value}
           value={value}
           selected={language === value}
           disabled={busy}
+          compact={compact}
+          narrow={narrow}
           onSelect={() => {
             void setLanguage(value);
           }}
@@ -128,65 +197,100 @@ export function LanguagePicker() {
 
 const s = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: 14,
     width: '100%',
   },
+  containerCompact: {
+    gap: 10,
+  },
   card: {
-    minHeight: 64,
+    minHeight: 74,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 14,
     paddingHorizontal: 16,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1.5,
   },
+  cardCompact: {
+    minHeight: 62,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+  },
+  cardNarrow: {
+    paddingHorizontal: 12,
+  },
   cardUnselected: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderColor: 'rgba(222, 192, 180, 0.5)',
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderColor: 'rgba(222, 192, 180, 0.55)',
     borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.1)',
-    borderBottomWidth: 2,
+    borderBottomColor: 'rgba(140, 64, 16, 0.14)',
+    borderBottomWidth: 2.5,
     shadowColor: '#8C4010',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   cardSelected: {
-    backgroundColor: 'rgba(254, 236, 220, 0.95)',
+    backgroundColor: '#FFF5EC',
     borderColor: C.saffron,
     borderTopColor: '#FFFFFF',
-    borderBottomColor: 'rgba(140, 64, 16, 0.22)',
-    borderBottomWidth: 2.5,
+    borderBottomColor: 'rgba(196, 84, 24, 0.45)',
+    borderBottomWidth: 3,
     shadowColor: C.saffron,
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
   },
   disabled: {
-    opacity: 0.6,
+    opacity: 0.65,
   },
   cardLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
     flex: 1,
     minWidth: 0,
   },
-  iconBox: {
-    width: 38,
-    height: 38,
+  cardLeftNarrow: {
+    gap: 11,
+  },
+  badgeBox: {
+    width: 46,
+    height: 46,
     flexShrink: 0,
-    borderRadius: 19,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBoxUnselected: {
-    backgroundColor: 'rgba(0, 0, 0, 0.04)',
+  badgeBoxCompact: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
   },
-  iconBoxSelected: {
-    backgroundColor: 'rgba(229, 107, 39, 0.15)',
+  badgeBoxSelected: {
+    shadowColor: '#8C4010',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  badgeText: {
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: '800',
+  },
+  badgeTextSmall: {
+    fontSize: 15,
+    lineHeight: 19,
+  },
+  badgeTextCompact: {
+    fontSize: 17,
+    lineHeight: 21,
   },
   textGroup: {
     flex: 1,
@@ -194,31 +298,41 @@ const s = StyleSheet.create({
     gap: 2,
   },
   title: {
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 18,
+    lineHeight: 24,
     fontWeight: '700',
     color: C.ink,
+  },
+  titleCompact: {
+    fontSize: 16.5,
+    lineHeight: 22,
   },
   titleSelected: {
     color: C.primary,
   },
   subtitle: {
-    fontSize: 12.5,
+    fontSize: 13,
     lineHeight: 18,
     color: C.muted,
     fontWeight: '500',
   },
+  subtitleCompact: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
   radioCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: 2,
-    borderColor: 'rgba(140, 64, 16, 0.3)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
     marginLeft: 10,
     flexShrink: 0,
+  },
+  radioCircleUnselected: {
+    borderColor: 'rgba(140, 64, 16, 0.28)',
+    backgroundColor: '#FFFFFF',
   },
   radioCircleSelected: {
     backgroundColor: C.saffron,
@@ -233,8 +347,8 @@ const s = StyleSheet.create({
     gap: 8,
   },
   errorText: {
-    fontSize: 14.5,
-    lineHeight: 22,
+    fontSize: 14,
+    lineHeight: 20,
     color: '#9D2525',
     fontWeight: '600',
   },

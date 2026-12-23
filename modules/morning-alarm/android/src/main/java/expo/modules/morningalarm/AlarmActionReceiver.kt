@@ -37,6 +37,7 @@ object AlarmController {
     // Update shared state before resolving the JS call so the global route guard
     // cannot bounce a completed alarm back to the wake screen.
     AlarmStore.setRinging(context, false)
+    AlarmPresentation.refreshVolumeControl()
     val reason = if (finishActivity) "notification-stop" else "start-my-day"
     runCatching { context.startService(AlarmService.stopIntent(context, reason, occurrence, sessionId)) }
       .onFailure {

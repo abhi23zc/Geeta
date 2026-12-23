@@ -27,9 +27,6 @@ class AlarmActivity : AppCompatActivity() {
     AlarmPresentation.prepare(this, intent)
     AlarmPresentation.attach(this)
   }
-  override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-    return AlarmPresentation.blockVolume(this, event) || super.dispatchKeyEvent(event)
-  }
   override fun onDestroy() {
     AlarmPresentation.detach(this)
     if (current?.get() === this) current = null

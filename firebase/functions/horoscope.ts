@@ -8,6 +8,7 @@ const GEMINI_ENDPOINT =
 const COLLECTION = 'horoscope_cache';
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const GEMINI_TIMEOUT_MS = 12_000;
+const STYLE_VERSION = 2;
 
 const VALID_SIGNS = new Set([
   'aries',
@@ -37,6 +38,7 @@ type CachedHoroscopeDoc = {
   period: string;
   date: string;
   translations: Translations;
+  styleVersion?: number;
   updatedAt: string;
 };
 
@@ -101,7 +103,7 @@ async function fetchFreeHoroscope(
 
 async function translateHoroscope(
   englishText: string,
-): Promise<{ hi?: string; hinglish?: string }> {
+): Promise<{ en?: string; hi?: string; hinglish?: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return {};
 
@@ -109,10 +111,12 @@ async function translateHoroscope(
   const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
   try {
     const prompt = [
-      'Translate the following English horoscope reading into two natural, warm, devotional-friendly Indian variants:',
-      '1. "hi": Natural Hindi in Devanagari script.',
-      '2. "hinglish": Natural conversational Hinglish (Hindi written in Latin/English script).',
-      'Preserve the complete meaning and tone. Return ONLY JSON with keys "hi" and "hinglish".',
+      'Rewrite the following horoscope reading into 3 VERY simple, warm, human-friendly versions that anyone can read easily:',
+      '1. "en": Simple, everyday, friendly English using short sentences. Avoid stiff, formal, or robotic phrasing.',
+      '2. "hi": Simple everyday spoken Hindi (सरल बोलचाल की हिंदी) in Devanagari script. Avoid heavy Sanskritized or formal words.',
+      '3. "hinglish": Natural, warm, conversational Hinglish (Hindi written in English/Latin letters), like a friend explaining your day.',
+      'Keep the exact original meaning. Do NOT invent new predictions, lucky numbers, or extra claims.',
+      'Return ONLY JSON with keys "en", "hi", and "hinglish".',
       '',
       `Text: ${JSON.stringify(englishText)}`,
     ].join('\n');
@@ -127,7 +131,7 @@ async function translateHoroscope(
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
-          temperature: 0.25,
+          temperature: 0.3,
         },
       }),
       signal: controller.signal,
@@ -140,10 +144,16 @@ async function translateHoroscope(
     const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) return {};
 
-    const parsed = JSON.parse(rawText) as { hi?: unknown; hinglish?: unknown };
+    const parsed = JSON.parse(rawText) as {
+      en?: unknown;
+      hi?: unknown;
+      hinglish?: unknown;
+    };
+    const en = typeof parsed.en === 'string' ? parsed.en.trim() : '';
     const hi = typeof parsed.hi === 'string' ? parsed.hi.trim() : '';
     const hinglish = typeof parsed.hinglish === 'string' ? parsed.hinglish.trim() : '';
     return {
+      ...(en ? { en } : {}),
       ...(hi ? { hi } : {}),
       ...(hinglish ? { hinglish } : {}),
     };
@@ -175,18 +185,20 @@ async function resolveHoroscope(
         if (existing?.translations?.en && existing.date && (period !== 'daily' || existing.date === bucket)) {
           const hasAllTranslations =
             Boolean(existing.translations.hi) && Boolean(existing.translations.hinglish);
-          if (hasAllTranslations || !process.env.GEMINI_API_KEY?.trim()) {
+          const isCurrentStyle = existing.styleVersion === STYLE_VERSION;
+          if ((hasAllTranslations && isCurrentStyle) || !process.env.GEMINI_API_KEY?.trim()) {
             return {
               sign,
               period,
               date: existing.date,
               translations: existing.translations,
+              styleVersion: existing.styleVersion,
               updatedAt: existing.updatedAt ?? new Date().toISOString(),
             };
           }
-          // Backfill Hindi/Hinglish on cached English entry if GEMINI_API_KEY is now configured.
+          // Backfill or simplify cached reading when GEMINI_API_KEY is configured.
           const translated = await translateHoroscope(existing.translations.en);
-          if (translated.hi || translated.hinglish) {
+          if (translated.en || translated.hi || translated.hinglish) {
             const updated: CachedHoroscopeDoc = {
               sign,
               period,
@@ -195,6 +207,7 @@ async function resolveHoroscope(
                 ...existing.translations,
                 ...translated,
               },
+              styleVersion: STYLE_VERSION,
               updatedAt: new Date().toISOString(),
             };
             await ref.set(updated).catch(() => undefined);
@@ -205,6 +218,7 @@ async function resolveHoroscope(
             period,
             date: existing.date,
             translations: existing.translations,
+            styleVersion: existing.styleVersion,
             updatedAt: existing.updatedAt ?? new Date().toISOString(),
           };
         }
@@ -221,6 +235,9 @@ async function resolveHoroscope(
         en: upstream.horoscope,
         ...translated,
       },
+      ...(translated.en || translated.hi || translated.hinglish
+        ? { styleVersion: STYLE_VERSION }
+        : {}),
       updatedAt: new Date().toISOString(),
     };
 

@@ -91,14 +91,14 @@ export function OnboardingProvider({ children }: PropsWithChildren) {
     catch { if (alive.current) setError('Introduction could not be saved. Please retry.'); return false; }
     finally { operation.current = false; if (alive.current) setBusy(false); }
   }, []);
-  const replay = useCallback(() => update(value => ({ ...value, step: 'welcome', permissionPageId: undefined, replaying: true })), [update]);
+  const replay = useCallback(() => update(value => ({ ...value, step: 'language', permissionPageId: undefined, replaying: true })), [update]);
   const recover = useCallback(async () => {
     if (operation.current || flight.current) return;
     operation.current = true; setBusy(true);
     try {
       const raw = await AsyncStorage.getItem(ONBOARDING_KEY);
       if (raw !== null) await AsyncStorage.setItem(`${ONBOARDING_KEY}:backup:${Date.now()}`, raw);
-      const value: OnboardingRecord = { version: 1, step: 'welcome', completed: false, replaying: false };
+      const value: OnboardingRecord = { version: 1, step: 'language', completed: false, replaying: false };
       await AsyncStorage.setItem(ONBOARDING_KEY, JSON.stringify(value));
       install(value);
     } catch { if (alive.current) setError('Introduction could not be saved. Please retry.'); }

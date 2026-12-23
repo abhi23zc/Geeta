@@ -1,10 +1,21 @@
+export type WakeMood = 'dawn' | 'morning' | 'afternoon' | 'evening' | 'night';
+
 /** Device-local presentation; never use the configured recurring time as an occurrence. */
-export function wakeHeading(now: Date) {
+export function wakeMood(now: Date): WakeMood {
   const hour = now.getHours();
-  if (hour >= 4 && hour < 6) return 'Sacred Dawn';
-  if (hour >= 6 && hour < 12) return 'Morning Awakening';
-  if (hour >= 12 && hour < 17) return 'Afternoon Pause';
-  if (hour >= 17 && hour < 21) return 'Evening Reflection';
+  if (hour >= 4 && hour < 6) return 'dawn';
+  if (hour >= 6 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  if (hour >= 17 && hour < 21) return 'evening';
+  return 'night';
+}
+
+export function wakeHeading(now: Date) {
+  const mood = wakeMood(now);
+  if (mood === 'dawn') return 'Sacred Dawn';
+  if (mood === 'morning') return 'Morning Awakening';
+  if (mood === 'afternoon') return 'Afternoon Pause';
+  if (mood === 'evening') return 'Evening Reflection';
   return 'Peaceful Night';
 }
 

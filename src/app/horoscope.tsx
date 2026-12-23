@@ -35,11 +35,12 @@ import { ZodiacGlyph } from '@/features/horoscope/zodiac-glyph';
 import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 import { useHoroscopeReading } from '@/features/horoscope/use-reading';
 import { HOROSCOPE_COPY } from '@/i18n/horoscope-copy';
+import { LANGUAGES, LANGUAGE_NAMES } from '@/i18n/model';
 import { useLanguage } from '@/i18n/provider';
 import { HOROSCOPE_ATTRIBUTION_URL, localizedHoroscopeText } from '@/services/horoscope';
 
 export default function HoroscopeScreen() {
-  const { language, formatDate } = useLanguage();
+  const { language, setLanguage, busy: languageBusy, formatDate } = useLanguage();
   const copy = HOROSCOPE_COPY[language];
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -361,6 +362,37 @@ export default function HoroscopeScreen() {
               >
                 <RefreshCw size={15} color={C.primary} strokeWidth={2.2} />
               </Pressable>
+            </View>
+
+            <View
+              style={s.langRow}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={copy.screenTitle}
+            >
+              {LANGUAGES.map((lang) => {
+                const active = lang === language;
+                return (
+                  <Pressable
+                    key={lang}
+                    accessibilityRole="radio"
+                    accessibilityLabel={LANGUAGE_NAMES[lang]}
+                    accessibilityState={{ checked: active, disabled: languageBusy }}
+                    disabled={languageBusy}
+                    onPress={() => {
+                      if (!active) void setLanguage(lang);
+                    }}
+                    style={({ pressed }) => [
+                      s.langPill,
+                      active && s.langPillActive,
+                      pressed && !active && s.pressed,
+                    ]}
+                  >
+                    <TextR style={[s.langPillText, active && s.langPillTextActive]}>
+                      {LANGUAGE_NAMES[lang]}
+                    </TextR>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {stale && (
@@ -784,9 +816,34 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    paddingBottom: 12,
+    paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#F3E5D8',
+  },
+  langRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  langPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#FFF3E8',
+    borderWidth: 1,
+    borderColor: '#F0D5BE',
+  },
+  langPillActive: {
+    backgroundColor: C.saffron,
+    borderColor: C.saffron,
+  },
+  langPillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: C.primary,
+  },
+  langPillTextActive: {
+    color: '#FFFFFF',
   },
   readingDateWrap: {
     flexDirection: 'row',

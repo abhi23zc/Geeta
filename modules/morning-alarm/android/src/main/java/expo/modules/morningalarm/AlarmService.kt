@@ -95,6 +95,7 @@ class AlarmService : Service() {
     gradual = config.gradualVolume
     AlarmStore.setTest(this, test)
     AlarmStore.setRinging(this, true, startedAt, scheduledAt, if (test) AlarmConfig.ID else alarmId)
+    AlarmPresentation.refreshVolumeControl()
     // Reward storage must never prevent alarm delivery.
     runCatching { RitualRewards.begin(this, scheduledAt, test, AlarmStore.activeId(this)) }
       .onFailure { AlarmLog.event("reward_receipt_failed", it.javaClass.simpleName) }
@@ -286,6 +287,7 @@ class AlarmService : Service() {
     wakeLock = null
     if (reason != "snoozed") runCatching { AlarmCycles.releaseSession(this, occurrenceAt, AlarmStore.activeId(this)) }
     AlarmStore.setRinging(this, false)
+    AlarmPresentation.refreshVolumeControl()
     AlarmStore.setTest(this, false)
     if (reason == "notification-delivery-failed" || reason == "timeout" || reason == "foreground-promotion-failed" || reason == "service-destroyed") {
       AlarmPresentation.end(this, reason, sessionId)

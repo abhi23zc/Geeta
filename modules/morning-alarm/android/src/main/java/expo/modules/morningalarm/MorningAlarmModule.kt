@@ -32,7 +32,7 @@ class MorningAlarmModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("MorningAlarm")
-    Events("alarmTriggered", "alarmStopped", "alarmPresentationChanged", "alarmSnoozeRequested", "taskReminderTapped")
+    Events("alarmTriggered", "alarmStopped", "alarmPresentationChanged", "taskReminderTapped")
     OnNewIntent { intent ->
       if (intent.hasExtra(TaskReminders.TAP)) sendEvent("taskReminderTapped", emptyMap<String, Any>())
     }

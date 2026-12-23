@@ -29,6 +29,7 @@ import {
 } from 'lucide-react-native';
 
 import { AruMascot } from '@/components/aru-mascot';
+import { QuizAnswerModal } from '@/components/quiz-answer-modal';
 import { track } from '@/analytics/events';
 import { offerStoreReview } from '@/features/reviews/coordinator';
 import { useAlarmPresentation } from '@/navigation/alarm-presentation';
@@ -63,6 +64,7 @@ export default function Play() {
   const t = useCopy();
 
   const [selection, setSelection] = useState<{ key: string; id: string } | null>(null);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const [soundMuted, setSoundMuted] = useState(false);
   const tickPlayer = useAudioPlayer(require('../../../assets/sounds/quiz-tick.wav'));
   const tockPlayer = useAudioPlayer(require('../../../assets/sounds/quiz-tock.wav'));
@@ -138,7 +140,7 @@ export default function Play() {
     if (!timerRunning || secondsLeft <= 0 || secondsLeft >= QUIZ_QUESTION_SECONDS) return;
     if (!soundMuted) {
       const player = secondsLeft % 2 === 1 ? tickPlayer : tockPlayer;
-      player.volume = secondsLeft <= 10 ? 0.65 : 0.32;
+      player.volume = secondsLeft <= 10 ? 1.0 : 0.78;
       void player.seekTo(0).then(() => player.play()).catch(() => undefined);
     }
     if (secondsLeft <= 5 && progress?.settings.haptics) {
@@ -151,7 +153,7 @@ export default function Play() {
     if (expiredKeyRef.current === questionKey) return;
     expiredKeyRef.current = questionKey;
     if (!soundMuted) {
-      timeoutPlayer.volume = 0.85;
+      timeoutPlayer.volume = 0.95;
       void timeoutPlayer.seekTo(0).then(() => timeoutPlayer.play()).catch(() => undefined);
     }
     void commit(p => expireQuestion(p)).then(committed => {
@@ -521,6 +523,29 @@ export default function Play() {
   const timedOut = answered && session.answers[q.id] === '__timeout__';
   const correct = session.answers[q.id] === q.correct;
   const isSaved = progress?.saved.includes(q.id);
+  const correctAnswerLabel =
+    q.options.find(o => o.id === q.correct)?.label[lang] ?? '';
+  const isLastQuestion = session.index + 1 === session.questions.length;
+  const showAnswerModal =
+    answered && focused && !alarm.active && dismissedKey !== questionKey;
+
+  const advanceToNext = () => {
+    if (!bank) return;
+    const completesRound = session.index + 1 === session.questions.length;
+    void commit(p => continueSession(p, bank)).then(success => {
+      if (success && completesRound) {
+        track('quiz_completed', {
+          attempt_id: session.id,
+          correct_answer_count: scoreSession(session),
+          question_count: session.questions.length,
+          quiz_mode: session.mode,
+        });
+        if (navigation.isFocused()) {
+          setFinishedAttempt(session.id);
+        }
+      }
+    });
+  };
   const currentPlayerName =
     session.players.length > 0
       ? session.players[session.index % session.players.length]
@@ -676,33 +701,30 @@ export default function Play() {
               primary
               disabled={busy}
               label={
-                session.index + 1 === session.questions.length
+                isLastQuestion
                   ? t('See results →', 'परिणाम देखें →')
                   : t('Next question →', 'अगला प्रश्न →')
               }
               style={s.nextQuestionBtn}
-              onPress={() => {
-                if (!bank) return;
-                const completesRound = session.index + 1 === session.questions.length;
-                void commit(p => continueSession(p, bank)).then(success => {
-                  if (success && completesRound) {
-                    track('quiz_completed', {
-                      attempt_id: session.id,
-                      correct_answer_count: scoreSession(session),
-                      question_count: session.questions.length,
-                      quiz_mode: session.mode,
-                    });
-                    if (navigation.isFocused()) {
-                      setFinishedAttempt(session.id);
-                    }
-                  }
-                });
-              }}
+              onPress={advanceToNext}
             />
           </View>
         </View>
       ) : null}
 
+      <QuizAnswerModal
+        visible={showAnswerModal}
+        correct={correct}
+        timedOut={timedOut}
+        correctAnswerLabel={correctAnswerLabel}
+        explanation={q.explanation[lang]}
+        isSaved={!!isSaved}
+        isLastQuestion={isLastQuestion}
+        busy={busy}
+        onSave={saveQuestion}
+        onNext={advanceToNext}
+        onDismiss={() => setDismissedKey(questionKey)}
+      />
     </QuizScreen>
   );
 }

@@ -43,8 +43,9 @@ export function DailyGoalCard({
 }: DailyGoalCardProps) {
   const { t, formatNumber } = useLanguage();
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const isSmall = width < 375;
+  const wrapTaskRow = width < 340 || fontScale >= 1.25;
 
   const {
     progress: p,
@@ -303,11 +304,12 @@ export function DailyGoalCard({
         }}
         style={({ pressed }) => [
           s.taskTile3D,
+          wrapTaskRow && s.taskTileWrapped,
           ritualDone ? s.taskTileCompleted : s.taskTilePending,
           pressed && s.taskTilePressed,
         ]}
       >
-        <View style={s.taskLeft}>
+        <View style={[s.taskLeft, wrapTaskRow && s.taskLeftWrapped]}>
           <View
             style={[
               s.taskIconCircle3D,
@@ -328,16 +330,24 @@ export function DailyGoalCard({
           </View>
         </View>
 
-        <View style={s.taskRight}>
+        <View style={[s.taskRight, !wrapTaskRow && s.taskRightFixed]}>
           {ritualDone ? (
             <View style={s.statusPillDone3D}>
-              <Check size={13} color="#8C5E0D" strokeWidth={2.8} />
-              <TextR style={s.statusPillDoneText}>{t("Completed")}</TextR>
+              <Check size={13} color="#8C5E0D" strokeWidth={2.8} style={{ flexShrink: 0 }} />
+              <TextR
+                numberOfLines={wrapTaskRow ? undefined : 1}
+                style={s.statusPillDoneText}
+              >
+                {t("Completed")}
+              </TextR>
             </View>
           ) : (
-            <View style={s.actionPillPrimary3D}>
-              <Sun size={12} color={C.white} />
-              <TextR style={s.actionPillPrimaryText}>
+            <View style={[s.actionPillPrimary3D, isSmall && s.actionPillCompact]}>
+              <Sun size={12} color={C.white} style={{ flexShrink: 0 }} />
+              <TextR
+                numberOfLines={wrapTaskRow ? undefined : 1}
+                style={[s.actionPillPrimaryText, isSmall && s.actionPillTextCompact]}
+              >
                 {t("Start ritual")} →
               </TextR>
             </View>
@@ -355,11 +365,12 @@ export function DailyGoalCard({
         }}
         style={({ pressed }) => [
           s.taskTile3D,
+          wrapTaskRow && s.taskTileWrapped,
           quizDone ? s.taskTileCompleted : s.taskTilePending,
           pressed && s.taskTilePressed,
         ]}
       >
-        <View style={s.taskLeft}>
+        <View style={[s.taskLeft, wrapTaskRow && s.taskLeftWrapped]}>
           <View
             style={[
               s.taskIconCircle3D,
@@ -380,16 +391,26 @@ export function DailyGoalCard({
           </View>
         </View>
 
-        <View style={s.taskRight}>
+        <View style={[s.taskRight, !wrapTaskRow && s.taskRightFixed]}>
           {quizDone ? (
             <View style={s.statusPillDone3D}>
-              <Check size={13} color="#8C5E0D" strokeWidth={2.8} />
-              <TextR style={s.statusPillDoneText}>{t("Completed")}</TextR>
+              <Check size={13} color="#8C5E0D" strokeWidth={2.8} style={{ flexShrink: 0 }} />
+              <TextR
+                numberOfLines={wrapTaskRow ? undefined : 1}
+                style={s.statusPillDoneText}
+              >
+                {t("Completed")}
+              </TextR>
             </View>
           ) : (
-            <View style={s.actionPillPrimary3D}>
-              <Flame size={12} color={C.white} />
-              <TextR style={s.actionPillPrimaryText}>{t("Play quiz")} →</TextR>
+            <View style={[s.actionPillPrimary3D, isSmall && s.actionPillCompact]}>
+              <Flame size={12} color={C.white} style={{ flexShrink: 0 }} />
+              <TextR
+                numberOfLines={wrapTaskRow ? undefined : 1}
+                style={[s.actionPillPrimaryText, isSmall && s.actionPillTextCompact]}
+              >
+                {t("Play quiz")} →
+              </TextR>
             </View>
           )}
         </View>
@@ -758,7 +779,6 @@ const s = StyleSheet.create({
   },
   taskTile3D: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     rowGap: 10,
@@ -773,6 +793,9 @@ const s = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+  },
+  taskTileWrapped: {
+    flexWrap: "wrap",
   },
   taskTileCompleted: {
     backgroundColor: "rgba(255, 250, 244, 0.96)",
@@ -790,13 +813,14 @@ const s = StyleSheet.create({
     opacity: 0.92,
   },
   taskLeft: {
-    flexBasis: 165,
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    flexGrow: 1,
-    flexShrink: 1,
     minWidth: 0,
+  },
+  taskLeftWrapped: {
+    flexBasis: 165,
   },
   taskIconCircle3D: {
     width: 36,
@@ -850,6 +874,9 @@ const s = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 1,
     maxWidth: "100%",
+  },
+  taskRightFixed: {
+    flexShrink: 0,
   },
   statusPillDone3D: {
     flexDirection: "row",
@@ -913,6 +940,12 @@ const s = StyleSheet.create({
     fontWeight: "800",
     color: C.white,
     flexShrink: 1,
+  },
+  actionPillCompact: {
+    paddingHorizontal: 10,
+  },
+  actionPillTextCompact: {
+    fontSize: 11.5,
   },
 
   systemNoticePill: {

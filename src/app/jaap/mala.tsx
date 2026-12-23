@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, Flower2 } from 'lucide-react-native';
@@ -8,7 +8,7 @@ import { useLanguage } from '@/i18n/provider';
 import { useJaap } from '@/features/jaap/provider';
 import { MATERIALS, type MalaMaterial } from '@/features/jaap/model';
 import { MalaPreview } from '@/features/jaap/mala';
-import { JaapButton, JaapPage, j } from '@/features/jaap/ui';
+import { JaapPage, j } from '@/features/jaap/ui';
 import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function MalaScreen() {
@@ -18,6 +18,7 @@ export default function MalaScreen() {
   const { width } = useWindowDimensions();
   const previewSize = width < 360 ? 88 : 110;
   const [selected, setSelected] = useState<MalaMaterial>(jaap.state.preferences.material);
+  const advancingRef = useRef(false);
   useScreenTour('jaap-mala', { enabled: jaap.ready });
 
   const names: Record<MalaMaterial, string> = {
@@ -35,12 +36,17 @@ export default function MalaScreen() {
   };
 
   const handleSelect = (m: MalaMaterial) => {
+    if (jaap.busy || advancingRef.current) return;
+    advancingRef.current = true;
     setSelected(m);
-  };
-
-  const handleConfirm = () => {
-    void jaap.preferences({ material: selected }).then(value => {
-      if (value) router.replace('/jaap/mantras');
+    void jaap.preferences({ material: m }).then(value => {
+      if (value) {
+        router.replace('/jaap/mantras');
+      } else {
+        advancingRef.current = false;
+      }
+    }).catch(() => {
+      advancingRef.current = false;
     });
   };
 
@@ -60,6 +66,7 @@ export default function MalaScreen() {
               accessibilityRole="button"
               accessibilityLabel={names[m]}
               accessibilityState={{ selected: isSelected }}
+              disabled={jaap.busy}
               onPress={() => handleSelect(m)}
               style={({ pressed }) => [
                 s.malaCard,
@@ -113,14 +120,6 @@ export default function MalaScreen() {
           <TextR style={s.featurePill}>📿 {t('108 beads · A practice of your own')}</TextR>
         </View>
       </View>
-
-      {/* 3D Saffron Action Button */}
-      <JaapButton
-        disabled={jaap.busy}
-        label={t('Use this mala')}
-        onPress={handleConfirm}
-        style={{ marginTop: 6 }}
-      />
     </JaapPage>
   );
 }

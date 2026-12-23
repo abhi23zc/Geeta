@@ -585,7 +585,7 @@ export const catalog = {
     "दैनिक लक्ष्य पूरा: +20 अंक।",
     "Roz ka goal poora: +20 points.",
   ],
-  "Start ritual": ["अभ्यास शुरू करें", "Abhyas shuru karein"],
+  "Start ritual": ["शुरू करें", "Shuru karein"],
   "Play quiz": ["क्विज़ खेलें", "Quiz khelein"],
   "Current streak": ["वर्तमान सिलसिला", "Current streak"],
   "Rise with morning chants": [
@@ -987,6 +987,7 @@ export const catalog = {
       "एंड्रॉयड सेटिंग नहीं खुल सकी। ऐप की सेटिंग खुद खोलें।",
       "Android settings nahi khuli. App settings manually kholein.",
     ],
+  "Breath flow": ["श्वास का प्रवाह", "Saans ka pravaah"],
   Inhale: ["श्वास लें", "Saans lein"],
   Hold: ["श्वास रोकें", "Saans rokein"],
   Exhale: ["श्वास छोड़ें", "Saans chhodein"],
@@ -1506,6 +1507,8 @@ export const catalog = {
   ],
   "· Sacred Dawn": ["· पवित्र भोर", "· Pavitra bhor"],
   "GITA CH.": ["गीता अध्याय", "GITA ADHYAYA"],
+  "Release to snooze 5 min": ["छोड़ें — 5 मिनट बाद बजेगा", "Chhodein — 5 min baad bajega"],
+  "Swipe up to snooze": ["ऊपर स्वाइप करें", "Upar swipe karein"],
   "Hold for 1.5 seconds to start morning ritual": ["सुबह का अभ्यास शुरू करने के लिए 1.5 सेकंड दबाए रखें", "Subah ka abhyas shuru karne ke liye 1.5 second dabaye rakhein"],
   "Awakening your day…": [
     "आपका दिन शुरू हो रहा है…",

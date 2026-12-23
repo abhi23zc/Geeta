@@ -38,11 +38,7 @@ export function MiniPlayer({ night = false }: { night?: boolean }) {
   const path = usePathname();
   const { language } = useLanguage();
 
-  if (
-    !p.currentTrack ||
-    path.startsWith('/alarm') ||
-    ['/gita', '/breathe', '/saved', '/reels'].includes(path)
-  ) {
+  if (!p.currentTrack || path !== '/library') {
     return null;
   }
 

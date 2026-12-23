@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -14,7 +15,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
 import android.view.MotionEvent
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -27,6 +27,7 @@ import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.WeakHashMap
 import org.json.JSONObject
 import java.util.UUID
 
@@ -35,10 +36,10 @@ object AlarmPresentation {
   private const val UNLOCK_REQUEST = 7001
   private val handler = Handler(Looper.getMainLooper())
   private var host: WeakReference<Activity>? = null
+  // Both the React host and fallback can remain alive during a handoff.
+  private val volumeActivities = WeakHashMap<Activity, Unit>()
   private var cover: View? = null
   private var hold: Runnable? = null
-  // Physical keys can remain down as the fallback hands off to the React host.
-  private val volumePresses = VolumeKeyPress()
   private var unlock: Promise? = null
   private val presentation = PresentationSession()
   private var deadline: Runnable? = null
@@ -139,13 +140,22 @@ object AlarmPresentation {
     val changed = presentation.prepare(created || host?.get() !== activity, prefs(activity).getString("sessionId", null), stage(activity), SystemClock.elapsedRealtime())
     if (changed) removeCover()
     enteredRitual = enabled
+    volumeActivities[activity] = Unit
     host = WeakReference(activity)
     AlarmLog.event(if (changed) "ritual_host_prepared" else "ritual_duplicate_intent", "host=${presentation.hostGeneration} status=${presentation.status}")
     windowPolicy(activity, enabled, wake = enabled)
     if (!enabled) removeCover()
     AlarmEvents.emit("alarmPresentationChanged", state(activity))
   }
+  private fun updateVolumeControl(activity: Activity) {
+    activity.volumeControlStream = if (AlarmStore.isRinging(activity)) AudioManager.STREAM_ALARM else AudioManager.USE_DEFAULT_STREAM_TYPE
+  }
+  fun refreshVolumeControl() {
+    main()
+    volumeActivities.keys.forEach(::updateVolumeControl)
+  }
   private fun windowPolicy(activity: Activity, enabled: Boolean, wake: Boolean = false) {
+    updateVolumeControl(activity)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
       activity.setShowWhenLocked(enabled)
       activity.setTurnScreenOn(enabled && wake)
@@ -358,41 +368,15 @@ object AlarmPresentation {
     prefs(activity).edit().putBoolean("awake", awake).apply()
     windowPolicy(activity, true)
   }
-  fun onResume(activity: Activity) { if (presentation.status == "recovery") updateRecovery(activity); AlarmEvents.emit("alarmPresentationChanged", state(activity)) }
+  fun onResume(activity: Activity) {
+    updateVolumeControl(activity)
+    if (presentation.status == "recovery") updateRecovery(activity)
+    AlarmEvents.emit("alarmPresentationChanged", state(activity))
+  }
   fun onWindowFocus(activity: Activity, focused: Boolean) {
     if (focused && validIntent(activity, activity.intent)) AlarmLog.event("activity_display_observed", "session=${prefs(activity).getString("sessionId", null)} host=${presentation.hostGeneration}")
     if (!focused) cancelHold()
     onResume(activity)
-  }
-  fun blockVolume(activity: Activity, event: KeyEvent): Boolean {
-    main()
-    if (event.keyCode !in listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)) return false
-    val result = volumePresses.handle(
-      event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP,
-      event.repeatCount, AlarmStore.isRinging(activity), event.downTime)
-    if (result == VolumeKeyPress.Result.PASS) return false
-    if (result != VolumeKeyPress.Result.PRESS) return true
-    if (AlarmStore.isTest(activity) || event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
-      Toast.makeText(activity, AlarmStrings.text(activity, "Hold Start my day to finish the alarm"), Toast.LENGTH_SHORT).show()
-      return true
-    }
-    // A retained/stale activity must never act on a newer alarm's session.
-    if (host?.get() !== activity || !activity.hasWindowFocus() || !validIntent(activity, activity.intent) || stage(activity) != "wake") return true
-    val id = prefs(activity).getString("sessionId", null) ?: return true
-    cancelHold()
-    AlarmEvents.emit("alarmSnoozeRequested", mapOf("sessionId" to id))
-    if (!AlarmSnooze.available(activity)) {
-      Toast.makeText(activity, AlarmStrings.text(activity, "Snooze already used"), Toast.LENGTH_SHORT).show()
-      return true
-    }
-    val nativeCover = cover != null || activity is AlarmActivity
-    runCatching { AlarmSnooze.request(activity, id) }.onSuccess {
-      if (nativeCover) openHome(activity)
-    }.onFailure {
-      AlarmLog.event("volume_snooze_failed", it.javaClass.simpleName)
-      Toast.makeText(activity, AlarmStrings.text(activity, "Could not snooze. Please retry."), Toast.LENGTH_LONG).show()
-    }
-    return true
   }
   private fun openHome(activity: Activity) {
     runCatching { activity.startActivity((activity.packageManager.getLaunchIntentForPackage(activity.packageName) ?: Intent(activity, AlarmActivity::class.java))
@@ -401,6 +385,8 @@ object AlarmPresentation {
   }
   fun detach(activity: Activity) {
     main()
+    volumeActivities.remove(activity)
+    activity.volumeControlStream = AudioManager.USE_DEFAULT_STREAM_TYPE
     if (host?.get() === activity) {
       removeCover()
       presentation.end()

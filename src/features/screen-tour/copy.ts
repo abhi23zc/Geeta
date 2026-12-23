@@ -200,9 +200,9 @@ export const tourStepCopy = {
     hinglish: 'Daily Gita Takeaway',
   },
   'today.teaching.body': {
-    en: 'Start your day grounded with today’s concise Gita insight and quick access to your Jaap counter.',
-    hi: 'दिन की शुरुआत आज के संक्षिप्त गीता विचार और त्वरित जाप कार्ड के साथ करें।',
-    hinglish: 'Apne din ki shuruaat aaj ke Gita insight aur quick Jaap shortcut ke saath karein.',
+    en: 'Start your day grounded with today’s concise Gita insight.',
+    hi: 'दिन की शुरुआत आज के संक्षिप्त गीता विचार के साथ करें।',
+    hinglish: 'Apne din ki shuruaat aaj ke Gita insight ke saath karein.',
   },
   'today.rhythm.title': {
     en: 'Tasks done today',
@@ -294,9 +294,9 @@ export const tourStepCopy = {
     hinglish: 'Dekhein abhi kya karna hai',
   },
   'breathe.ribbon.body': {
-    en: 'This ribbon highlights your live breathing phase across 3 calm rounds, and you can tap Skip breathing at the top if you want to jump to Gita.',
-    hi: 'यह पट्टी 3 शांत चक्रों के दौरान आपका वर्तमान चरण दिखाती है। आप चाहें तो ऊपर से Skip दबाकर सीधे गीता पर जा सकते हैं।',
-    hinglish: 'Yeh ribbon 3 rounds mein aapka live breath phase dikhati hai, aur upar Skip breathing se aap seedha Gita par ja sakte hain.',
+    en: 'Follow the glowing pearl through each loop. Pause whenever you need, or tap Skip breathing below to continue to Gita.',
+    hi: 'हर श्वास के साथ चमकते बिंदु का अनुसरण करें। जब चाहें अभ्यास रोकें या नीचे अभ्यास छोड़कर गीता पर जाएँ।',
+    hinglish: 'Har saans ke saath chamakte bindu ko follow karein. Jab chahein practice pause karein, ya neeche Skip breathing se Gita par jaayein.',
   },
 
   // ── Daily Gita (Manual Entry) ───────────────────────────────────────────────
@@ -648,9 +648,9 @@ export const tourStepCopy = {
     hinglish: 'Apni Sacred Mala Chunein',
   },
   'jaapMala.grid.body': {
-    en: 'Tap a mala to pick it. Then tap Use this mala to choose your mantra.',
-    hi: 'अपनी पसंद की माला पर टैप करें। फिर मंत्र चुनने के लिए यह माला चुनें दबाएँ।',
-    hinglish: 'Apni pasand ki mala par tap karein. Phir mantra chunne ke liye Yeh mala chunein dabayein.',
+    en: 'Tap a mala to select it and move right on to choose your mantra.',
+    hi: 'अपनी पसंद की माला पर टैप करें और सीधे अपना मंत्र चुनने के लिए आगे बढ़ें।',
+    hinglish: 'Apni pasand ki mala par tap karein aur seedhe apna mantra chunne ke liye aage badhein.',
   },
   'jaapMantras.list.title': {
     en: 'Choose your mantra',

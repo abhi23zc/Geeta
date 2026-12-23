@@ -442,14 +442,14 @@ test('the save summary and test screen are removed and legacy drafts resume at t
 });
 
 
-test('Android onboarding starts at the standalone account step and continues to welcome and ritual', async () => {
+test('Android onboarding starts at the standalone account step and continues to language, welcome and ritual', async () => {
   const storage = memory();
   const write = createOnboardingWriter(storage, fresh(), () => {});
   const saved = await write(record => ({ ...record, step: nextIntroductionStep(record.step, true) }));
-  assert.equal(saved.step, 'welcome');
+  assert.equal(saved.step, 'language');
   assert.deepEqual(await bootstrapOnboarding(storage, async () => null), saved);
-  assert.equal(nextIntroductionStep(saved.step, true), 'language');
-  assert.equal(nextIntroductionStep('language', false), 'ritual');
+  assert.equal(nextIntroductionStep(saved.step, true), 'welcome');
+  assert.equal(nextIntroductionStep('welcome', false), 'ritual');
 });
 
 test('Practice continues directly to permission guides without an alarm draft', async () => {

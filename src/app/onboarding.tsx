@@ -62,8 +62,8 @@ import {
 const AUTH_SUNRISE_BG = require("../../assets/images/auth-sunrise-bg.jpg");
 const offerAccount = Platform.OS === "android";
 const ACTIVE_ONBOARDING_STEPS = [
-  "welcome",
   "language",
+  "welcome",
   "ritual",
   "practice",
   "permissions",
@@ -128,7 +128,7 @@ export default function OnboardingScreen() {
       alive = false;
     };
   }, []);
-  const step: OnboardingStep = record?.step ?? "welcome";
+  const step: OnboardingStep = record?.step ?? "language";
   const introVisible = focused && !!record && needsIntroduction(record) && !alarm.active;
   const startedIntro = useRef(false);
   const replaying = record?.replaying ?? false;
@@ -144,13 +144,13 @@ export default function OnboardingScreen() {
   // Skip standalone auth on platforms without Google backup or once signed in.
   useEffect(() => {
     if (step === "account" && !offerAccount && !busy && eligible()) {
-      void update((value) => ({ ...value, step: "welcome" }));
+      void update((value) => ({ ...value, step: "language" }));
     }
   }, [step, busy, eligible, update]);
 
   useEffect(() => {
     if (step === "account" && account.user && !replaying && !busy && eligible()) {
-      void update((value) => ({ ...value, step: "welcome" }));
+      void update((value) => ({ ...value, step: "language" }));
     }
   }, [step, account.user, replaying, busy, eligible, update]);
 
@@ -375,7 +375,7 @@ export default function OnboardingScreen() {
       >
         {/* ── 1. Top Header Navigation Bar ──────────────────────────────── */}
         <View style={[s.header, compactHeader && s.headerCompact]}>
-          {step === "welcome" ? (
+          {step === "language" ? (
             !compactHeader ? <View style={s.backPlaceholder} accessible={false} /> : null
           ) : (
             <Pressable
@@ -448,7 +448,7 @@ export default function OnboardingScreen() {
               {step === "language" && (
                 <AruMascot
                   clip="teaching_guidance"
-                  size={Math.round(mascotSize * 0.88)}
+                  size={Math.round(mascotSize * (isCompact ? 0.85 : 0.94))}
                   glow="day"
                 />
               )}
@@ -539,7 +539,7 @@ export default function OnboardingScreen() {
             </View>
           )}
 
-          {/* ── Step 2: Language Selection ──────────────────────────────── */}
+          {/* ── Step 1: Language Selection ──────────────────────────────── */}
           {step === "language" && (
             <View style={s.stepBody}>
               <View style={s.titleGroup}>
@@ -552,6 +552,9 @@ export default function OnboardingScreen() {
                 </TextR>
                 <TextR style={s.lead}>
                   {t("You can change this later from Home.")}
+                </TextR>
+                <TextR style={s.languagePreviewHint} accessibilityElementsHidden>
+                  English · हिंदी · Hinglish
                 </TextR>
               </View>
 
@@ -793,6 +796,17 @@ const s = StyleSheet.create({
     paddingTop: 8,
     justifyContent: "space-between",
     width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+  },
+  languagePreviewHint: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: "600",
+    color: C.primary,
+    letterSpacing: 0.4,
+    opacity: 0.85,
+    marginTop: 2,
   },
   header: {
     width: "100%",

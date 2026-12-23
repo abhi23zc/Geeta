@@ -8,7 +8,6 @@ import {
   useDockHeight,
 } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
-import { JaapHomeCard } from "@/features/jaap/home-card";
 import {
   TourHelpButton,
   TourScrollProvider,
@@ -750,8 +749,6 @@ export default function Today() {
           {translate("· DAILY TEACHING")}{" "}
         </TextR>
       </TourTarget>
-
-      <JaapHomeCard compact={isSmall || stackLabels} />
 
       {store.loadError ? (
         <View style={s.notice}>
