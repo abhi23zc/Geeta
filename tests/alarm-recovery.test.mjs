@@ -54,12 +54,13 @@ test('screens and bridge retain occurrence guards, checkpoint serialization, and
   const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
   const wake = source('../src/app/alarm/wake.tsx');
   assert.match(wake, /clearTimeout\(holdTimerRef.current\)/);
-  assert.match(wake, /addListener\('blur', cancelHold\)/);
+  assert.match(wake, /addListener\(['"]blur['"],\s*\(\) => \{\s*if \(dismissing.current\) clearHoldTimers\(\);\s*else cancelHold\(\);/);
   assert.match(wake, /const expectedSession = session.current/);
   assert.match(wake, /state.sessionId !== expectedSession/);
   const gitaSource = source('../src/app/gita.tsx');
   assert.match(gitaSource, /setPointsPending\(!\(await refreshRewards\(\)\)\)/);
-  assert.match(gitaSource, /disabled=\{\s*!canCompleteGita/);
+  assert.match(gitaSource, /const canCompleteNow = canCompleteGita\(/);
+  assert.match(gitaSource, /disabled=\{\s*!canCompleteNow\}/);
   const alarm = source('../src/services/alarm.ts');
   assert.match(alarm, /checkpointTail.then/);
   assert.match(alarm, /snapshot.scheduleStatus === 'scheduled'/);

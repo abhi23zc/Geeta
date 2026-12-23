@@ -5,7 +5,7 @@ import { useLanguage } from "@/i18n/provider";
 import { prepareAlarmImage } from "@/services/content-cache";
 import { Image } from "expo-image";
 import { useNavigation } from "expo-router";
-import { Leaf, Sun } from "lucide-react-native";
+import { AlarmClock, Sun } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -21,6 +21,7 @@ import {
 import Animated, {
   cancelAnimation,
   Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -35,9 +36,7 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 
-import { AruMascot } from "@/components/aru-mascot";
 import { TextR } from "@/components/ritual-ui";
-import { C } from "@/constants/ritual-theme";
 import {
   formatWakeClock,
   showScheduledAlarm,
@@ -45,9 +44,11 @@ import {
 } from "@/features/alarm/wake-presentation";
 import {
   AwakeningAura,
+  AwakeningTransition,
   LivingTimeSky,
   SwipeUpSnoozePill,
   WAKE_PALETTES,
+  WakeCompanion,
 } from "@/features/alarm/wake-visuals";
 import { replaceAppRoute } from "@/navigation/route-actions";
 import {
@@ -74,7 +75,6 @@ export default function Wake() {
   const isTablet = width >= 768;
   const isCompact = height < 750;
   const isHindi = language === "hi";
-  const needsScroll = fontScale > 1.15 || height < 680;
 
   const { practice, ready: contentReady } = useContent();
   // Pin the first cache-ready teaching for this screen's lifetime.
@@ -159,6 +159,7 @@ export default function Wake() {
   }, []);
 
   const [started, setStarted] = useState(false);
+  const [awakening, setAwakening] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
   const [buttonWidth, setButtonWidth] = useState(0);
   const reportedReady = useRef(false);
@@ -174,18 +175,27 @@ export default function Wake() {
     volumeProgress: 0,
   });
 
-  // Animated Hold Progress (0 to 1) — drives button sweep, Aru's halo arc, and sky bloom
+  // One shared progress value coordinates the sun, button, aura and sky.
   const holdProgress = useSharedValue(0);
+  const transitionProgress = useSharedValue(0);
   const session = useRef(getAlarmPresentationState().sessionId);
-  const cancelHold = useCallback(() => {
+  const clearHoldTimers = useCallback(() => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     holdTimerRef.current = null;
     hapticPulseTimersRef.current.forEach(clearTimeout);
     hapticPulseTimersRef.current = [];
+  }, []);
+  const cancelHold = useCallback(() => {
+    clearHoldTimers();
     cancelAnimation(holdProgress);
+    cancelAnimation(transitionProgress);
     holdProgress.set(0);
-    if (mounted.current) setIsHolding(false);
-  }, [holdProgress]);
+    transitionProgress.set(0);
+    if (mounted.current) {
+      setIsHolding(false);
+      setAwakening(false);
+    }
+  }, [clearHoldTimers, holdProgress, transitionProgress]);
 
   useEffect(() => {
     mounted.current = true;
@@ -198,7 +208,8 @@ export default function Wake() {
     const triggered = addAlarmTriggeredListener(setPlayback);
     const stopped = addAlarmStoppedListener((event) => {
       if (event.sessionId && event.sessionId !== session.current) return;
-      cancelHold();
+      // Native dismissal during a successful hold must not reset its final bloom.
+      if (event.reason !== "start-my-day" || !dismissing.current) cancelHold();
       setPlayback((state) => ({ ...state, ringing: false }));
       if (
         event.reason === "notification-stop" ||
@@ -211,7 +222,10 @@ export default function Wake() {
     const foreground = AppState.addEventListener("change", (state) => {
       if (state !== "active") cancelHold();
     });
-    const blur = navigation.addListener("blur", cancelHold);
+    const blur = navigation.addListener("blur", () => {
+      if (dismissing.current) clearHoldTimers();
+      else cancelHold();
+    });
     const back = BackHandler.addEventListener(
       "hardwareBackPress",
       () => getAlarmPresentationState().active,
@@ -227,7 +241,7 @@ export default function Wake() {
       blur();
       hapticPulseTimersRef.current.forEach(clearTimeout);
     };
-  }, [cancelHold, navigation]);
+  }, [cancelHold, clearHoldTimers, navigation]);
 
   const handleStartDay = async () => {
     if (dismissing.current) return;
@@ -241,11 +255,26 @@ export default function Wake() {
       !state.active ||
       !["wake", "breathe", "gita"].includes(state.stage ?? "") ||
       state.sessionId !== expectedSession
-    )
+    ) {
+      cancelHold();
       return;
+    }
 
     dismissing.current = true;
+    clearHoldTimers();
     setStarted(true);
+    setAwakening(true);
+    setIsHolding(false);
+    cancelAnimation(holdProgress);
+    holdProgress.set(1);
+    if (motion) {
+      transitionProgress.set(
+        withTiming(1, {
+          duration: 320,
+          easing: Easing.inOut(Easing.ease),
+        }),
+      );
+    }
 
     try {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -279,6 +308,7 @@ export default function Wake() {
       if (!mounted.current) return;
       dismissing.current = false;
       setStarted(false);
+      cancelHold();
       const latest = getAlarmPresentationState();
       if (
         !navigation.isFocused() ||
@@ -298,7 +328,7 @@ export default function Wake() {
   };
 
   const onPressIn = () => {
-    if (started || dismissing.current) return;
+    if (started || dismissing.current || screenReaderEnabled) return;
     cancelHold();
     setIsHolding(true);
 
@@ -310,6 +340,7 @@ export default function Wake() {
       withTiming(1, {
         duration: HOLD_DURATION_MS,
         easing: Easing.linear,
+        reduceMotion: ReduceMotion.Never,
       }),
     );
 
@@ -334,22 +365,21 @@ export default function Wake() {
   };
 
   const onPressOut = () => {
-    if (started || dismissing.current) return;
+    if (started || dismissing.current || screenReaderEnabled) return;
     setIsHolding(false);
 
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    hapticPulseTimersRef.current.forEach(clearTimeout);
-    hapticPulseTimersRef.current = [];
+    clearHoldTimers();
 
     try {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     } catch {}
 
     cancelAnimation(holdProgress);
-    holdProgress.set(withSpring(0, { damping: 15, stiffness: 220 }));
+    holdProgress.set(
+      motion
+        ? withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) })
+        : 0,
+    );
   };
 
   const mood = wakeMood(now);
@@ -363,27 +393,36 @@ export default function Wake() {
     month: "long",
     timeZone,
   });
-  const scheduledLabel = showScheduledAlarm(now.getTime(), playback.scheduledAt)
-    ? formatDate(new Date(playback.scheduledAt), {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone,
-      })
+  const scheduledClock = showScheduledAlarm(now.getTime(), playback.scheduledAt)
+    ? formatWakeClock(new Date(playback.scheduledAt))
+    : null;
+  const scheduledLabel = scheduledClock
+    ? scheduledClock.time + " " + scheduledClock.meridiem
     : null;
 
-  // Responsive stage & mascot sizing: aru_start_my_day_wake.webp is 300×533 portrait
-  // with transparent padding around Aru (~72% visible height), so mascotSize is
-  // intentionally larger than stageSize to match the bold HTML preview hero ratio.
   const stageSize =
-    isSmall || height < 680 ? 236 : isCompact ? 264 : isTablet ? 336 : 292;
-  const mascotSize =
-    isSmall || height < 680 ? 246 : isCompact ? 280 : isTablet ? 364 : 318;
-  const effectiveVolume =
-    playback.volumeProgress > 0 ? playback.volumeProgress : 0.72;
+    Math.min(
+      width - 36,
+      isTablet
+        ? 360
+        : height < 680
+          ? 220
+          : isCompact
+            ? 252
+            : height < 840
+              ? 288
+              : 318,
+    ) -
+    (playback.snoozeAvailable && !isTablet ? 16 : 0) -
+    (fontScale > 1.15 ? 18 : 0);
+  const mascotHeight = Math.round(stageSize * 0.84);
+  const mascotWidth = Math.round((mascotHeight * 234) / 335);
+  const effectiveVolume = Number.isFinite(playback.volumeProgress)
+    ? playback.volumeProgress
+    : 0;
 
   const animatedFillStyle = useAnimatedStyle(() => {
-    const p = holdProgress.value;
+    const p = Math.min(1, Math.max(0, holdProgress.value));
     if (buttonWidth > 0) {
       return { width: p * buttonWidth };
     }
@@ -391,7 +430,7 @@ export default function Wake() {
   });
 
   const animatedEdgeStyle = useAnimatedStyle(() => {
-    const p = holdProgress.value;
+    const p = Math.min(1, Math.max(0, holdProgress.value));
     return {
       left: buttonWidth > 0 ? p * buttonWidth : `${p * 100}%`,
       opacity: p > 0.01 && p < 0.995 ? 1 : 0,
@@ -401,7 +440,7 @@ export default function Wake() {
   const animatedFaceStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: withSpring(isHolding ? 2.2 : 0, {
+        translateY: withSpring(isHolding && motion ? 1.5 : 0, {
           damping: 16,
           stiffness: 280,
         }),
@@ -412,7 +451,7 @@ export default function Wake() {
   const animatedScaleStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        scale: withSpring(isHolding ? 0.985 : 1, {
+        scale: withSpring(isHolding && motion ? 0.985 : 1, {
           damping: 15,
           stiffness: 240,
         }),
@@ -420,24 +459,23 @@ export default function Wake() {
     ],
   }));
 
-  const holdLabel = started
+  const sunStyle = useAnimatedStyle(() => ({
+    transform: [
+      { rotate: (motion ? holdProgress.value * 115 : 0) + "deg" },
+      { scale: 1 + (motion ? holdProgress.value * 0.13 : 0) },
+    ],
+  }));
+
+  const holdLabel = awakening
     ? translate("Awakening your day…")
     : isHolding
       ? translate("Keep holding to awaken…")
-      : translate("Hold to start my day");
+      : translate(
+          screenReaderEnabled ? "Start my day" : "Hold to start my day",
+        );
 
   const content = (
-    <View
-      style={[
-        s.singleViewportContainer,
-        needsScroll && { flex: undefined, gap: 18, paddingBottom: 16 },
-      ]}
-      onLayout={() => {
-        if (reportedReady.current) return;
-        reportedReady.current = true;
-        void notifyWakeScreenReady().catch(() => undefined);
-      }}
-    >
+    <View style={s.ritualContent}>
       {/* ─── 1. Header: Clean Enlarged Responsive Clock ──────────────────── */}
       <View style={[s.topContainer, isCompact && { marginTop: 4 }]}>
         <View style={s.timeRow}>
@@ -469,10 +507,23 @@ export default function Wake() {
           </TextR>
         </View>
 
-        {scheduledLabel && (
-          <TextR style={[s.scheduledSubtitle, { color: palette.muted }]}>
-            {translate("Alarm set for {time}", { time: scheduledLabel })}
-          </TextR>
+        {(scheduledLabel || playback.ringing) && (
+          <View
+            style={[
+              s.alarmPill,
+              {
+                backgroundColor: palette.chipBg,
+                borderColor: palette.chipBorder,
+              },
+            ]}
+          >
+            <AlarmClock size={14} color={palette.meridiem} strokeWidth={2} />
+            <TextR style={[s.scheduledSubtitle, { color: palette.chipFg }]}>
+              {scheduledLabel
+                ? translate("Alarm set for {time}", { time: scheduledLabel })
+                : translate("Alarm ringing")}
+            </TextR>
+          </View>
         )}
         <TextR
           style={[
@@ -486,11 +537,11 @@ export default function Wake() {
       </View>
 
       {/* ─── 2. Hero Aru Mascot inside Living Awakening Aura ─────────────── */}
-      <View style={s.mascotHero}>
+      <View style={[s.mascotHero, { minHeight: stageSize }]}>
         <AwakeningAura
           size={stageSize}
           palette={palette}
-          ringing={playback.ringing}
+          ringing={playback.ringing && !awakening}
           volumeProgress={effectiveVolume}
           holdProgress={holdProgress}
           motion={motion}
@@ -498,18 +549,15 @@ export default function Wake() {
           {alarmImage && !imageFailed ? (
             <Image
               source={{ uri: alarmImage }}
-              style={{ width: mascotSize, height: mascotSize }}
+              style={{ width: stageSize * 0.9, height: stageSize * 0.9 }}
               contentFit="contain"
               onError={() => setImageFailed(true)}
             />
           ) : (
-            <AruMascot
-              clip="start_my_day_wake"
-              size={mascotSize}
-              loop
-              muted
-              glow={false}
-              interactive
+            <WakeCompanion
+              width={mascotWidth}
+              height={mascotHeight}
+              motion={motion && !awakening}
             />
           )}
         </AwakeningAura>
@@ -525,7 +573,7 @@ export default function Wake() {
             borderTopColor: palette.cardTopBevel,
             borderBottomColor: palette.cardBottomLip,
             shadowColor: palette.cardShadow,
-            shadowOpacity: palette.isDark ? 0.42 : 0.1,
+            shadowOpacity: palette.isDark ? 0.18 : 0.065,
           },
         ]}
       >
@@ -548,7 +596,7 @@ export default function Wake() {
                 <Stop
                   offset="0%"
                   stopColor={palette.cardGlow}
-                  stopOpacity={palette.isDark ? 0.14 : 0.44}
+                  stopOpacity={palette.isDark ? 0.17 : 0.3}
                 />
                 <Stop
                   offset="100%"
@@ -610,6 +658,9 @@ export default function Wake() {
             />
           </View>
 
+          <TextR style={[s.intentionLabel, { color: palette.refColor }]}>
+            {translate("Today's affirmation")}
+          </TextR>
           <TextR
             style={[
               s.takeawayText,
@@ -621,291 +672,308 @@ export default function Wake() {
           </TextR>
         </View>
       </View>
+    </View>
+  );
 
-      {/* ─── 4. Tactile Hold-to-Awaken Hero Action + Quiet Snooze Below ───── */}
-      <View style={s.actions}>
-        <Animated.View style={[s.holdOuterWrap, animatedScaleStyle]}>
-          {/* Outer sculpted 3D shell: wraps smoothly around the rounded corners */}
-          <View
-            style={[
-              s.holdShell3D,
-              {
-                backgroundColor: palette.btnLip,
-                shadowColor: palette.btnShadow,
-                shadowOpacity: palette.isDark ? 0.45 : 0.16,
-              },
-              isSmall && { borderRadius: 27 },
-            ]}
-          >
-            <Animated.View style={[s.holdFaceWrap, animatedFaceStyle]}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={translate(
-                  screenReaderEnabled
-                    ? "Start my day"
-                    : "Hold for 1.5 seconds to start morning ritual",
-                )}
-                disabled={started}
-                accessibilityState={{ disabled: started, busy: started }}
-                onLayout={(event) => {
-                  const nextWidth = Math.round(event.nativeEvent.layout.width);
-                  if (nextWidth > 0 && nextWidth !== buttonWidth) {
-                    setButtonWidth(nextWidth);
-                  }
-                }}
-                onPress={() => {
-                  if (screenReaderEnabled) {
+  const actions = (
+    <View style={s.actions}>
+      <Animated.View style={[s.holdOuterWrap, animatedScaleStyle]}>
+        {/* Outer sculpted 3D shell: wraps smoothly around the rounded corners */}
+        <View
+          style={[
+            s.holdShell3D,
+            {
+              backgroundColor: palette.btnLip,
+              shadowColor: palette.btnShadow,
+              shadowOpacity: palette.isDark ? 0.36 : 0.18,
+            },
+            isSmall && { borderRadius: 27 },
+          ]}
+        >
+          <Animated.View style={[s.holdFaceWrap, animatedFaceStyle]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate(
+                screenReaderEnabled
+                  ? "Start my day"
+                  : "Hold for 1.5 seconds to start morning ritual",
+              )}
+              disabled={started}
+              accessibilityState={{ disabled: started, busy: started }}
+              onLayout={(event) => {
+                const nextWidth = Math.round(event.nativeEvent.layout.width);
+                if (nextWidth > 0 && nextWidth !== buttonWidth) {
+                  setButtonWidth(nextWidth);
+                }
+              }}
+              onPress={() => {
+                if (screenReaderEnabled) {
+                  cancelHold();
+                  void handleStartDay();
+                }
+              }}
+              accessibilityActions={[
+                { name: "activate", label: translate("Start my day") },
+              ]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === "activate") {
+                  cancelHold();
+                  void handleStartDay();
+                }
+              }}
+              {...{
+                onKeyDown: (event: {
+                  key?: string;
+                  repeat?: boolean;
+                  nativeEvent?: { key: string; repeat?: boolean };
+                  preventDefault(): void;
+                }) => {
+                  // SDK 57's RN keyboard events expose nativeEvent; web exposes key directly.
+                  const key = event.nativeEvent?.key ?? event.key;
+                  if (
+                    (key === "Enter" || key === " ") &&
+                    !(event.nativeEvent?.repeat ?? event.repeat)
+                  ) {
+                    event.preventDefault();
                     cancelHold();
                     void handleStartDay();
                   }
-                }}
-                accessibilityActions={[
-                  { name: "activate", label: translate("Start my day") },
-                ]}
-                onAccessibilityAction={(event) => {
-                  if (event.nativeEvent.actionName === "activate") {
-                    cancelHold();
-                    void handleStartDay();
-                  }
-                }}
-                {...{
-                  onKeyDown: (event: {
-                    key?: string;
-                    repeat?: boolean;
-                    nativeEvent?: { key: string; repeat?: boolean };
-                    preventDefault(): void;
-                  }) => {
-                    // SDK 57's RN keyboard events expose nativeEvent; web exposes key directly.
-                    const key = event.nativeEvent?.key ?? event.key;
-                    if (
-                      (key === "Enter" || key === " ") &&
-                      !(event.nativeEvent?.repeat ?? event.repeat)
-                    ) {
-                      event.preventDefault();
-                      cancelHold();
-                      void handleStartDay();
-                    }
-                  },
-                }}
-                onPressIn={onPressIn}
-                onPressOut={onPressOut}
-                style={[
-                  s.primaryButton,
-                  {
-                    backgroundColor: palette.btnSurfaceBottom,
-                    borderColor: palette.btnFaceBorder,
-                  },
-                  isSmall && { minHeight: 52, borderRadius: 26 },
-                ]}
-              >
-                {/* Soft light app-theme surface gradient at rest */}
-                <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                  <Svg width="100%" height="100%" preserveAspectRatio="none">
-                    <Defs>
-                      <LinearGradient
-                        id="wakeHoldSurfaceGrad"
-                        x1="0%"
-                        y1="0%"
-                        x2="0%"
-                        y2="100%"
-                      >
-                        <Stop offset="0%" stopColor={palette.btnSurfaceTop} />
-                        <Stop
-                          offset="100%"
-                          stopColor={palette.btnSurfaceBottom}
-                        />
-                      </LinearGradient>
-                    </Defs>
-                    <Rect
-                      width="100%"
-                      height="100%"
-                      fill="url(#wakeHoldSurfaceGrad)"
-                    />
-                  </Svg>
-                </View>
-
-                {/* Base content (deep warm ink on light 3D pill) */}
-                <View style={s.buttonContent}>
-                  <Sun
-                    size={isSmall ? 19 : 22}
-                    color={palette.btnInk}
-                    strokeWidth={2.3}
-                    style={{ flexShrink: 0 }}
-                  />
-                  <TextR
-                    textBreakStrategy="simple"
-                    style={[
-                      s.primaryText,
-                      {
-                        color: palette.btnInk,
-                        letterSpacing: isHindi ? 0 : 0.25,
-                      },
-                      isSmall && { fontSize: 14.5, lineHeight: 20 },
-                    ]}
-                  >
-                    {holdLabel}
-                  </TextR>
-                </View>
-
-                {/* Darker rich saffron progress sweep with dual-layer white text wipe */}
-                <Animated.View
-                  style={[
-                    s.holdFillProgress,
-                    { backgroundColor: palette.btnStart },
-                    animatedFillStyle,
-                  ]}
-                  pointerEvents="none"
-                >
-                  {buttonWidth > 0 && (
-                    <View
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        bottom: 0,
-                        width: buttonWidth,
-                      }}
+                },
+              }}
+              onPressIn={onPressIn}
+              onPressOut={onPressOut}
+              style={[
+                s.primaryButton,
+                {
+                  backgroundColor: palette.btnSurfaceBottom,
+                  borderColor: palette.btnFaceBorder,
+                },
+                isSmall && { minHeight: 52, borderRadius: 26 },
+              ]}
+            >
+              {/* Rich saffron action gradient */}
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                <Svg width="100%" height="100%" preserveAspectRatio="none">
+                  <Defs>
+                    <LinearGradient
+                      id="wakeHoldSurfaceGrad"
+                      x1="0%"
+                      y1="0%"
+                      x2="0%"
+                      y2="100%"
                     >
-                      <Svg
+                      <Stop offset="0%" stopColor={palette.btnSurfaceTop} />
+                      <Stop
+                        offset="100%"
+                        stopColor={palette.btnSurfaceBottom}
+                      />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect
+                    width="100%"
+                    height="100%"
+                    fill="url(#wakeHoldSurfaceGrad)"
+                  />
+                </Svg>
+              </View>
+
+              {/* High-contrast label and shared sun animation */}
+              <View style={s.buttonContent}>
+                <Animated.View style={[s.sunIcon, sunStyle]}>
+                  <Sun
+                    size={isSmall ? 21 : 24}
+                    color={palette.btnInk}
+                    strokeWidth={2}
+                  />
+                </Animated.View>
+                <TextR
+                  textBreakStrategy="simple"
+                  style={[
+                    s.primaryText,
+                    {
+                      color: palette.btnInk,
+                      letterSpacing: isHindi ? 0 : 0.25,
+                    },
+                    isSmall && { fontSize: 14.5, lineHeight: 20 },
+                  ]}
+                >
+                  {holdLabel}
+                </TextR>
+              </View>
+
+              {/* Golden charge with a matching, high-contrast foreground */}
+              <Animated.View
+                style={[
+                  s.holdFillProgress,
+                  { backgroundColor: palette.btnStart },
+                  animatedFillStyle,
+                ]}
+                pointerEvents="none"
+              >
+                {buttonWidth > 0 && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      bottom: 0,
+                      width: buttonWidth,
+                    }}
+                  >
+                    <Svg
+                      width={buttonWidth}
+                      height="100%"
+                      preserveAspectRatio="none"
+                    >
+                      <Defs>
+                        <LinearGradient
+                          id="wakeHoldFillGrad"
+                          x1="0%"
+                          y1="0%"
+                          x2="100%"
+                          y2="100%"
+                        >
+                          <Stop offset="0%" stopColor={palette.btnStart} />
+                          <Stop offset="100%" stopColor={palette.btnEnd} />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect
                         width={buttonWidth}
                         height="100%"
-                        preserveAspectRatio="none"
-                      >
-                        <Defs>
-                          <LinearGradient
-                            id="wakeHoldFillGrad"
-                            x1="0%"
-                            y1="0%"
-                            x2="100%"
-                            y2="100%"
-                          >
-                            <Stop offset="0%" stopColor={palette.btnStart} />
-                            <Stop offset="100%" stopColor={palette.btnEnd} />
-                          </LinearGradient>
-                        </Defs>
-                        <Rect
-                          width={buttonWidth}
-                          height="100%"
-                          fill="url(#wakeHoldFillGrad)"
+                        fill="url(#wakeHoldFillGrad)"
+                      />
+                    </Svg>
+                    <View
+                      style={[s.buttonContentOverlay, { width: buttonWidth }]}
+                    >
+                      <Animated.View style={[s.sunIcon, sunStyle]}>
+                        <Sun
+                          size={isSmall ? 21 : 24}
+                          color="#4D2714"
+                          strokeWidth={2}
                         />
-                      </Svg>
-                      <View
+                      </Animated.View>
+                      <TextR
+                        textBreakStrategy="simple"
                         style={[
-                          s.buttonContentOverlay,
-                          { width: buttonWidth },
+                          s.primaryText,
+                          {
+                            color: "#4D2714",
+                            letterSpacing: isHindi ? 0 : 0.25,
+                          },
+                          isSmall && { fontSize: 14.5, lineHeight: 20 },
                         ]}
                       >
-                        <Sun
-                          size={isSmall ? 19 : 22}
-                          color={C.white}
-                          strokeWidth={2.3}
-                          style={{ flexShrink: 0 }}
-                        />
-                        <TextR
-                          textBreakStrategy="simple"
-                          style={[
-                            s.primaryText,
-                            {
-                              color: C.white,
-                              letterSpacing: isHindi ? 0 : 0.25,
-                            },
-                            isSmall && { fontSize: 14.5, lineHeight: 20 },
-                          ]}
-                        >
-                          {holdLabel}
-                        </TextR>
-                      </View>
+                        {holdLabel}
+                      </TextR>
                     </View>
-                  )}
-                </Animated.View>
+                  </View>
+                )}
+              </Animated.View>
 
-                <Animated.View
-                  style={[s.holdLeadingEdge, animatedEdgeStyle]}
-                  pointerEvents="none"
-                />
-              </Pressable>
-            </Animated.View>
-          </View>
-        </Animated.View>
-
-        {playback.snoozeAvailable && (
-          <SwipeUpSnoozePill
-            palette={palette}
-            label={translate("Snooze · 5 min")}
-            releaseLabel={translate("Release to snooze 5 min")}
-            swipeHint={translate("Swipe up to snooze")}
-            disabled={started}
-            compact={isSmall}
-            motion={motion}
-            onDragStart={cancelHold}
-            onSnooze={async () => {
-              const id = session.current;
-              if (
-                !id ||
-                dismissing.current ||
-                !navigation.isFocused() ||
-                AppState.currentState !== "active"
-              )
-                return;
-              try {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              } catch {}
-              dismissing.current = true;
-              cancelHold();
-              setStarted(true);
-              try {
-                await snoozeAlarm(id);
-                track("alarm_wake_action", {
-                  action: "snooze",
-                  outcome: "succeeded",
-                });
-                if (
-                  mounted.current &&
-                  navigation.isFocused() &&
-                  !getAlarmPresentationState().active
-                )
-                  replaceAppRoute(navigation, "/");
-              } catch {
-                track("alarm_wake_action", {
-                  action: "snooze",
-                  outcome: "failed",
-                });
-                const latest = getAlarmPresentationState();
-                if (
-                  mounted.current &&
-                  navigation.isFocused() &&
-                  latest.active &&
-                  latest.sessionId === id
-                ) {
-                  setStarted(false);
-                  Alert.alert(translate("Could not snooze. Please retry."));
-                }
-              } finally {
-                dismissing.current = false;
-              }
-            }}
-          />
-        )}
-
-        {/* Quiet Micro-Instruction */}
-        <View style={s.footerInfo}>
-          <Leaf
-            size={12}
-            color={palette.muted}
-            strokeWidth={2}
-            style={{ flexShrink: 0, opacity: 0.78 }}
-          />
-          <TextR
-            style={[
-              s.strictNote,
-              { color: palette.muted },
-              isSmall && { fontSize: 10.5, lineHeight: 15 },
-            ]}
-          >
-            {translate("Keep holding for 1.5s to awaken mind & body")}
-          </TextR>
+              <Animated.View
+                style={[s.holdLeadingGlow, animatedEdgeStyle]}
+                pointerEvents="none"
+              >
+                <Svg width="22" height="100%" preserveAspectRatio="none">
+                  <Defs>
+                    <LinearGradient
+                      id="wakeLeadingGlow"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="0%"
+                    >
+                      <Stop stopColor="#FFF3C9" stopOpacity={0} />
+                      <Stop
+                        offset="65%"
+                        stopColor="#FFF3C9"
+                        stopOpacity={0.85}
+                      />
+                      <Stop offset="100%" stopColor="#FFF3C9" stopOpacity={0} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width="22" height="100%" fill="url(#wakeLeadingGlow)" />
+                </Svg>
+              </Animated.View>
+            </Pressable>
+          </Animated.View>
         </View>
+      </Animated.View>
+
+      {/* Quiet Micro-Instruction */}
+      <View style={s.footerInfo}>
+        <TextR
+          style={[
+            s.strictNote,
+            { color: palette.muted },
+            isSmall && { fontSize: 10.5, lineHeight: 15 },
+          ]}
+        >
+          {translate(
+            screenReaderEnabled ? "Tap to start" : "Hold for 1.5 seconds",
+          )}
+        </TextR>
       </View>
+
+      {playback.snoozeAvailable && (
+        <SwipeUpSnoozePill
+          palette={palette}
+          label={translate("Snooze · 5 min")}
+          releaseLabel={translate("Release to snooze 5 min")}
+          swipeHint={translate("Swipe up to snooze")}
+          disabled={started}
+          compact={isSmall}
+          motion={motion}
+          onDragStart={cancelHold}
+          onSnooze={async () => {
+            const id = session.current;
+            if (
+              !id ||
+              dismissing.current ||
+              !navigation.isFocused() ||
+              AppState.currentState !== "active"
+            )
+              return;
+            try {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            } catch {}
+            dismissing.current = true;
+            cancelHold();
+            setStarted(true);
+            try {
+              await snoozeAlarm(id);
+              track("alarm_wake_action", {
+                action: "snooze",
+                outcome: "succeeded",
+              });
+              if (
+                mounted.current &&
+                navigation.isFocused() &&
+                !getAlarmPresentationState().active
+              )
+                replaceAppRoute(navigation, "/");
+            } catch {
+              track("alarm_wake_action", {
+                action: "snooze",
+                outcome: "failed",
+              });
+              const latest = getAlarmPresentationState();
+              if (
+                mounted.current &&
+                navigation.isFocused() &&
+                latest.active &&
+                latest.sessionId === id
+              ) {
+                setStarted(false);
+                Alert.alert(translate("Could not snooze. Please retry."));
+              }
+            } finally {
+              dismissing.current = false;
+            }
+          }}
+        />
+      )}
     </View>
   );
 
@@ -920,17 +988,31 @@ export default function Wake() {
         style={s.safeArea}
         edges={["top", "bottom", "left", "right"]}
       >
-        {needsScroll ? (
+        <View
+          style={s.singleViewportContainer}
+          onLayout={() => {
+            if (reportedReady.current) return;
+            reportedReady.current = true;
+            void notifyWakeScreenReady().catch(() => undefined);
+          }}
+        >
           <ScrollView
+            style={s.scrollBody}
             contentContainerStyle={s.scrollContent}
             showsVerticalScrollIndicator={false}
+            bounces={false}
           >
             {content}
           </ScrollView>
-        ) : (
-          content
-        )}
+          {actions}
+        </View>
       </SafeAreaView>
+      <AwakeningTransition
+        progress={transitionProgress}
+        holdProgress={holdProgress}
+        motion={motion}
+        label={translate("Awakening your day…")}
+      />
     </View>
   );
 }
@@ -943,11 +1025,15 @@ const s = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  scrollBody: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 18,
+  },
+  ritualContent: {
+    flexGrow: 1,
+    flexShrink: 0,
   },
   singleViewportContainer: {
     flex: 1,
@@ -955,15 +1041,15 @@ const s = StyleSheet.create({
     width: "100%",
     maxWidth: 500,
     alignSelf: "center",
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 14,
   },
 
   // ─── Header & Living Time ───────────────────────────────────────────────────
   topContainer: {
     alignItems: "center",
-    marginTop: 14,
+    marginTop: 10,
     width: "100%",
   },
   timeRow: {
@@ -974,40 +1060,51 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
   },
   time: {
-    fontSize: 76,
-    lineHeight: 82,
+    fontSize: 78,
+    lineHeight: 86,
     fontWeight: "300",
     letterSpacing: -2.2,
     fontVariant: ["tabular-nums"],
   },
   meridiem: {
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 20,
+    lineHeight: 25,
     fontWeight: "600",
-    letterSpacing: 1.0,
+    letterSpacing: 0.6,
     marginLeft: 8,
   },
+  alarmPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderRadius: 20,
+    maxWidth: "100%",
+  },
   scheduledSubtitle: {
-    marginTop: 4,
-    paddingHorizontal: 10,
-    fontSize: 12.5,
-    lineHeight: 17,
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 18,
     textAlign: "center",
-    fontWeight: "500",
-    opacity: 0.78,
+    fontWeight: "600",
   },
   subtitle: {
-    marginTop: 3,
+    marginTop: 7,
     paddingHorizontal: 10,
     fontSize: 13.5,
-    lineHeight: 19,
+    lineHeight: 20,
     textAlign: "center",
     fontWeight: "500",
   },
 
   // ─── Mascot Hero ────────────────────────────────────────────────────────────
   mascotHero: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 200,
@@ -1018,38 +1115,37 @@ const s = StyleSheet.create({
   sankalpaCard: {
     borderRadius: 26,
     borderWidth: 1,
-    borderBottomWidth: 2,
     overflow: "hidden",
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 4,
-    marginBottom: 16,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+    marginBottom: 14,
   },
   sankalpaInner: {
-    paddingHorizontal: 20,
-    paddingVertical: 17,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
     alignItems: "center",
   },
   gitaRefText: {
     fontSize: 12.5,
     lineHeight: 18,
-    fontWeight: "700",
+    fontWeight: "600",
     textAlign: "center",
-    marginBottom: 7,
+    marginBottom: 8,
   },
   sanskritFull: {
-    fontSize: 16.5,
-    lineHeight: 25,
-    fontWeight: "600",
+    fontSize: 17,
+    lineHeight: 28,
+    fontWeight: "500",
     textAlign: "center",
   },
   ornamentRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 7,
+    gap: 6,
     width: "100%",
-    marginVertical: 11,
+    marginVertical: 9,
   },
   ornamentLine: {
     flex: 1,
@@ -1067,10 +1163,16 @@ const s = StyleSheet.create({
     borderRadius: 1,
     transform: [{ rotate: "45deg" }],
   },
+  intentionLabel: {
+    fontSize: 11.5,
+    lineHeight: 17,
+    fontWeight: "600",
+    textAlign: "center",
+    marginBottom: 5,
+  },
   takeawayText: {
     fontSize: 14.5,
-    lineHeight: 22,
-    fontStyle: "italic",
+    lineHeight: 23,
     textAlign: "center",
     fontWeight: "500",
   },
@@ -1078,7 +1180,9 @@ const s = StyleSheet.create({
   // ─── Hero Hold Button, Quiet Snooze & Micro-Hint ────────────────────────────
   actions: {
     alignItems: "center",
-    gap: 11,
+    gap: 8,
+    flexShrink: 0,
+    paddingTop: 4,
   },
   holdOuterWrap: {
     width: "100%",
@@ -1086,19 +1190,17 @@ const s = StyleSheet.create({
   holdShell3D: {
     width: "100%",
     borderRadius: 30,
-    paddingTop: 1,
-    paddingHorizontal: 1,
-    paddingBottom: 3.5,
-    shadowRadius: 12,
+    padding: 1,
+    shadowRadius: 19,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    elevation: 3,
   },
   holdFaceWrap: {
     width: "100%",
   },
   primaryButton: {
     width: "100%",
-    minHeight: 56,
+    minHeight: 58,
     borderRadius: 29,
     borderWidth: 1,
     overflow: "hidden",
@@ -1113,14 +1215,18 @@ const s = StyleSheet.create({
     overflow: "hidden",
     zIndex: 2,
   },
-  holdLeadingEdge: {
+  holdLeadingGlow: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    width: 4,
-    marginLeft: -2,
-    backgroundColor: "rgba(255, 255, 255, 0.55)",
+    width: 22,
+    marginLeft: -11,
     zIndex: 3,
+  },
+  sunIcon: {
+    flexShrink: 0,
+    alignItems: "center",
+    justifyContent: "center",
   },
   buttonContent: {
     width: "100%",
@@ -1147,9 +1253,9 @@ const s = StyleSheet.create({
   primaryText: {
     flexShrink: 1,
     paddingHorizontal: 6,
-    fontSize: 15.5,
-    lineHeight: 22,
-    fontWeight: "600",
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: "700",
     textAlign: "center",
   },
   footerInfo: {
@@ -1166,7 +1272,6 @@ const s = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: "500",
-    opacity: 0.82,
     textAlign: "center",
   },
 });

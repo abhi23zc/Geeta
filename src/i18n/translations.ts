@@ -1497,6 +1497,10 @@ export const catalog = {
   "Peaceful Night": ["शांत रात्रि", "Shaant Raat"],
   "Awaken with Dharma": ["धर्म के साथ जागें", "Dharma ke saath jagein"],
   "Alarm set for {time}": ["अलार्म का समय {time}", "Alarm ka samay {time}"],
+  "Alarm ringing": ["अलार्म बज रहा है", "Alarm baj raha hai"],
+  "Today's affirmation": ["आज का संकल्प", "Aaj ka sankalp"],
+  "Hold for 1.5 seconds": ["1.5 सेकंड दबाए रखें", "1.5 seconds hold karein"],
+  "Tap to start": ["शुरू करने के लिए टैप करें", "Shuru karne ke liye tap karein"],
   "BRAHMA MUHURTA · SACRED DAWN": [
     "ब्रह्म मुहूर्त · पवित्र भोर",
     "BRAHMA MUHURTA · PAVITRA BHOR",

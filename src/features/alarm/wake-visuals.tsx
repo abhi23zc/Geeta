@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
-import { ChevronUp, Clock } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import { ChevronUp, Clock, Sun } from "lucide-react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -127,16 +128,16 @@ export const WAKE_PALETTES: Record<WakeMood, WakePalette> = {
     takeawayColor: "#3D2B1F",
     dividerLine: "rgba(216, 123, 68, 0.34)",
     dividerDot: "#D87B44",
-    btnStart: "#EA7832",
-    btnEnd: "#C95115",
-    btnSurfaceTop: "#FFF3E8",
-    btnSurfaceBottom: "#FDE2CC",
-    btnFaceBorder: "rgba(255, 255, 255, 0.96)",
-    btnLip: "#DCB292",
-    btnInk: "#8C3A08",
-    btnShadow: "#8C4010",
-    btnBorderTop: "rgba(255, 255, 255, 0.42)",
-    btnBorderBottom: "rgba(148, 52, 10, 0.50)",
+    btnStart: "#FFD18A",
+    btnEnd: "#EAA05A",
+    btnSurfaceTop: "#B65324",
+    btnSurfaceBottom: "#8E3918",
+    btnFaceBorder: "#D99562",
+    btnLip: "#89401E",
+    btnInk: "#FFF7E9",
+    btnShadow: "#B66A30",
+    btnBorderTop: "rgba(255, 235, 209, 0.35)",
+    btnBorderBottom: "rgba(91, 39, 17, 0.24)",
     snoozeBg: "rgba(255, 250, 245, 0.68)",
     snoozePressedBg: "rgba(252, 234, 214, 0.92)",
     snoozeBorder: "rgba(206, 154, 120, 0.42)",
@@ -180,16 +181,16 @@ export const WAKE_PALETTES: Record<WakeMood, WakePalette> = {
     takeawayColor: "#3D2B1F",
     dividerLine: "rgba(216, 138, 68, 0.34)",
     dividerDot: "#D8823E",
-    btnStart: "#EC7F2D",
-    btnEnd: "#CC5314",
-    btnSurfaceTop: "#FFF6E9",
-    btnSurfaceBottom: "#FCE4C6",
-    btnFaceBorder: "rgba(255, 255, 255, 0.96)",
-    btnLip: "#DAB690",
-    btnInk: "#8A3E08",
-    btnShadow: "#8C4812",
-    btnBorderTop: "rgba(255, 255, 255, 0.44)",
-    btnBorderBottom: "rgba(148, 56, 10, 0.48)",
+    btnStart: "#FFDA91",
+    btnEnd: "#F1A34E",
+    btnSurfaceTop: "#B65324",
+    btnSurfaceBottom: "#8E3918",
+    btnFaceBorder: "#DCA168",
+    btnLip: "#89401E",
+    btnInk: "#FFF7E9",
+    btnShadow: "#B67530",
+    btnBorderTop: "rgba(255, 235, 209, 0.35)",
+    btnBorderBottom: "rgba(91, 39, 17, 0.24)",
     snoozeBg: "rgba(255, 252, 246, 0.70)",
     snoozePressedBg: "rgba(252, 236, 212, 0.94)",
     snoozeBorder: "rgba(212, 166, 120, 0.42)",
@@ -233,16 +234,16 @@ export const WAKE_PALETTES: Record<WakeMood, WakePalette> = {
     takeawayColor: "#3D2B1F",
     dividerLine: "rgba(210, 132, 86, 0.32)",
     dividerDot: "#CE7A4A",
-    btnStart: "#E47538",
-    btnEnd: "#BF5017",
-    btnSurfaceTop: "#FFF6F0",
-    btnSurfaceBottom: "#F8E2D2",
-    btnFaceBorder: "rgba(255, 255, 255, 0.96)",
-    btnLip: "#D4B39D",
-    btnInk: "#853B10",
-    btnShadow: "#7A4220",
-    btnBorderTop: "rgba(255, 255, 255, 0.42)",
-    btnBorderBottom: "rgba(138, 52, 14, 0.48)",
+    btnStart: "#FBCB91",
+    btnEnd: "#EAA36D",
+    btnSurfaceTop: "#AD4D26",
+    btnSurfaceBottom: "#873819",
+    btnFaceBorder: "#D9986C",
+    btnLip: "#803C20",
+    btnInk: "#FFF7E9",
+    btnShadow: "#A36037",
+    btnBorderTop: "rgba(255, 235, 209, 0.35)",
+    btnBorderBottom: "rgba(91, 39, 17, 0.24)",
     snoozeBg: "rgba(255, 251, 248, 0.70)",
     snoozePressedBg: "rgba(248, 232, 220, 0.94)",
     snoozeBorder: "rgba(206, 170, 148, 0.42)",
@@ -286,16 +287,16 @@ export const WAKE_PALETTES: Record<WakeMood, WakePalette> = {
     takeawayColor: "#3D2B1F",
     dividerLine: "rgba(216, 123, 68, 0.34)",
     dividerDot: "#D87B44",
-    btnStart: "#E56F32",
-    btnEnd: "#BD4812",
-    btnSurfaceTop: "#FFF3EA",
-    btnSurfaceBottom: "#F9DFCE",
-    btnFaceBorder: "rgba(255, 255, 255, 0.95)",
-    btnLip: "#D7AC8F",
-    btnInk: "#8C3A08",
-    btnShadow: "#7D3B18",
-    btnBorderTop: "rgba(255, 255, 255, 0.40)",
-    btnBorderBottom: "rgba(138, 46, 10, 0.52)",
+    btnStart: "#FFD095",
+    btnEnd: "#E9A062",
+    btnSurfaceTop: "#A74B21",
+    btnSurfaceBottom: "#803414",
+    btnFaceBorder: "#D99568",
+    btnLip: "#76351A",
+    btnInk: "#FFF7E9",
+    btnShadow: "#A45C30",
+    btnBorderTop: "rgba(255, 235, 209, 0.35)",
+    btnBorderBottom: "rgba(91, 39, 17, 0.24)",
     snoozeBg: "rgba(255, 249, 244, 0.68)",
     snoozePressedBg: "rgba(250, 232, 218, 0.92)",
     snoozeBorder: "rgba(208, 158, 132, 0.42)",
@@ -305,56 +306,56 @@ export const WAKE_PALETTES: Record<WakeMood, WakePalette> = {
   // (No cliché navy-purple gradients or neon yellow gold.)
   night: {
     isDark: true,
-    skyTop: "#151210",
-    skyMid: "#1B1613",
-    skyBottom: "#110E0C",
-    orbColor: "#C87D4E",
-    orbOpacity: 0.16,
-    bloomColor: "#C97E4D",
-    bloomEdge: "#6A3B22",
-    ink: "#F1E8DF",
-    muted: "#A69588",
-    meridiem: "#D99264",
-    chipBg: "rgba(255, 242, 228, 0.06)",
-    chipBorder: "rgba(226, 186, 152, 0.16)",
+    skyTop: "#241A15",
+    skyMid: "#37251B",
+    skyBottom: "#201711",
+    orbColor: "#DA995B",
+    orbOpacity: 0.32,
+    bloomColor: "#FFD6A0",
+    bloomEdge: "#B66B37",
+    ink: "#FFF2E6",
+    muted: "#CFB4A0",
+    meridiem: "#F1B67E",
+    chipBg: "rgba(255, 228, 194, 0.085)",
+    chipBorder: "rgba(232, 187, 143, 0.23)",
     chipTopBevel: "rgba(255, 244, 232, 0.12)",
-    chipFg: "#E0BE9F",
-    rippleStroke: "rgba(214, 146, 98, 0.14)",
-    moteColor: "#D6A177",
-    haloInner: "#CE8452",
-    haloInnerOpacity: 0.18,
-    haloMid: "#A86036",
-    haloMidOpacity: 0.05,
-    shadowPool: "#000000",
-    shadowPoolOpacity: 0.45,
+    chipFg: "#F2D1B3",
+    rippleStroke: "rgba(246, 184, 111, 0.27)",
+    moteColor: "#FFD197",
+    haloInner: "#FFBD72",
+    haloInnerOpacity: 0.43,
+    haloMid: "#D88A42",
+    haloMidOpacity: 0.16,
+    shadowPool: "#100905",
+    shadowPoolOpacity: 0.48,
     ringTrack: "rgba(232, 194, 162, 0.09)",
     ringStart: "#E2A274",
     ringEnd: "#C25D26",
-    cardBg: "rgba(31, 25, 21, 0.88)",
-    cardBorder: "rgba(232, 198, 170, 0.11)",
-    cardTopBevel: "rgba(255, 242, 228, 0.12)",
-    cardBottomLip: "rgba(0, 0, 0, 0.45)",
-    cardShadow: "#000000",
-    cardGlow: "#B87046",
-    refColor: "#CFA07B",
-    verseColor: "#E8C3A4",
-    takeawayColor: "#DDD2C8",
-    dividerLine: "rgba(214, 160, 122, 0.24)",
-    dividerDot: "#C98B62",
-    btnStart: "#CC6229",
-    btnEnd: "#A14415",
-    btnSurfaceTop: "#2A221C",
-    btnSurfaceBottom: "#221B17",
-    btnFaceBorder: "rgba(232, 198, 170, 0.16)",
-    btnLip: "#0E0B09",
-    btnInk: "#EED6C0",
-    btnShadow: "#000000",
-    btnBorderTop: "rgba(255, 226, 200, 0.26)",
-    btnBorderBottom: "rgba(74, 26, 8, 0.65)",
-    snoozeBg: "rgba(255, 242, 228, 0.05)",
-    snoozePressedBg: "rgba(255, 242, 228, 0.11)",
-    snoozeBorder: "rgba(226, 194, 168, 0.16)",
-    snoozeFg: "#CFC0B2",
+    cardBg: "rgba(72, 47, 32, 0.88)",
+    cardBorder: "rgba(240, 195, 148, 0.19)",
+    cardTopBevel: "rgba(249, 222, 192, 0.19)",
+    cardBottomLip: "rgba(72, 38, 22, 0.55)",
+    cardShadow: "#1B0D06",
+    cardGlow: "#DA995B",
+    refColor: "#F2BB86",
+    verseColor: "#FAE6CF",
+    takeawayColor: "#F2DAC2",
+    dividerLine: "rgba(233, 181, 130, 0.27)",
+    dividerDot: "#F1AC6D",
+    btnStart: "#FFD58F",
+    btnEnd: "#EAA05A",
+    btnSurfaceTop: "#B65324",
+    btnSurfaceBottom: "#873819",
+    btnFaceBorder: "#DC9D6D",
+    btnLip: "#6A311B",
+    btnInk: "#FFF7E9",
+    btnShadow: "#DC8544",
+    btnBorderTop: "rgba(255, 235, 209, 0.35)",
+    btnBorderBottom: "rgba(91, 39, 17, 0.24)",
+    snoozeBg: "rgba(255, 229, 197, 0.075)",
+    snoozePressedBg: "rgba(255, 229, 197, 0.13)",
+    snoozeBorder: "rgba(237, 195, 153, 0.23)",
+    snoozeFg: "#F0D4B9",
   },
 };
 
@@ -369,18 +370,20 @@ export function LivingTimeSky({
   holdProgress: SharedValue<number>;
 }) {
   const clampedVol = Math.max(
-    0.15,
-    Math.min(1, Number.isFinite(volumeProgress) ? volumeProgress : 0.72),
+    0,
+    Math.min(1, Number.isFinite(volumeProgress) ? volumeProgress : 0),
   );
-  const orbRadiusX = `${Math.round(52 + clampedVol * 24)}%`;
-  const orbRadiusY = `${Math.round(24 + clampedVol * 14)}%`;
-  const orbOp = Math.min(
-    palette.isDark ? 0.24 : 0.78,
-    palette.orbOpacity * (0.62 + clampedVol * 0.52),
-  );
+  const volume = useSharedValue(clampedVol);
+  useEffect(() => {
+    volume.value = withTiming(clampedVol, { duration: 650 });
+  }, [clampedVol, volume]);
+  const orbOp = Math.min(palette.isDark ? 0.42 : 0.78, palette.orbOpacity);
 
   const bloomStyle = useAnimatedStyle(() => ({
-    opacity: holdProgress.value * (palette.isDark ? 0.42 : 0.62),
+    opacity: Math.min(
+      1,
+      0.12 + volume.value * 0.15 + holdProgress.value * 0.72,
+    ),
   }));
 
   return (
@@ -397,13 +400,7 @@ export function LivingTimeSky({
             <Stop offset="50%" stopColor={palette.skyMid} />
             <Stop offset="100%" stopColor={palette.skyBottom} />
           </LinearGradient>
-          <RadialGradient
-            id="wakeSkyOrb"
-            cx="50%"
-            cy="39%"
-            rx={orbRadiusX}
-            ry={orbRadiusY}
-          >
+          <RadialGradient id="wakeSkyOrb" cx="50%" cy="39%" rx="70%" ry="35%">
             <Stop
               offset="0%"
               stopColor={palette.orbColor}
@@ -424,8 +421,8 @@ export function LivingTimeSky({
               rx="80%"
               ry="34%"
             >
-              <Stop offset="0%" stopColor="#3B2518" stopOpacity="0.22" />
-              <Stop offset="100%" stopColor="#110E0C" stopOpacity="0" />
+              <Stop offset="0%" stopColor="#805033" stopOpacity="0.20" />
+              <Stop offset="100%" stopColor="#201711" stopOpacity="0" />
             </RadialGradient>
           )}
         </Defs>
@@ -536,6 +533,111 @@ function WaveBar({
   );
 }
 
+const WAKE_COMPANION = require("@/assets/aru/video/transparent-optimized/aru_wake_welcome.webp");
+
+export function WakeCompanion({
+  height,
+  width,
+  motion,
+}: {
+  height: number;
+  width: number;
+  motion: boolean;
+}) {
+  const image = useRef<Image>(null);
+  useEffect(() => {
+    const view = image.current;
+    if (!view) return;
+    void (motion ? view.startAnimating() : view.stopAnimating()).catch(
+      () => undefined,
+    );
+    return () => {
+      void view.stopAnimating().catch(() => undefined);
+    };
+  }, [motion]);
+  return (
+    <Image
+      ref={image}
+      source={WAKE_COMPANION}
+      style={{ width, height }}
+      contentFit="contain"
+      autoplay={motion}
+      accessible={false}
+    />
+  );
+}
+
+/** The final warm wash connects the hold action to the next ritual screen. */
+export function AwakeningTransition({
+  progress,
+  holdProgress,
+  motion,
+  label,
+}: {
+  progress: SharedValue<number>;
+  holdProgress: SharedValue<number>;
+  motion: boolean;
+  label: string;
+}) {
+  const style = useAnimatedStyle(() => {
+    // Start the bloom just before confirmation, so a fast native handoff
+    // still has a visible warm crossfade without delaying the alarm stop.
+    const anticipation = motion
+      ? Math.max(0, (holdProgress.value - 0.84) / 0.16)
+      : 0;
+    const warmWash = 0.2 * anticipation * anticipation * (3 - 2 * anticipation);
+    return { opacity: Math.max(progress.value, warmWash) };
+  });
+  const statusStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, (progress.value - 0.55) / 0.45),
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, styles.awakeningWash, style]}
+    >
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 390 844"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <Defs>
+          <LinearGradient
+            id="wakeTransitionWash"
+            x1="0%"
+            y1="0%"
+            x2="0%"
+            y2="100%"
+          >
+            <Stop stopColor="#FFF0E0" />
+            <Stop offset="100%" stopColor="#FFFAF3" />
+          </LinearGradient>
+          <RadialGradient
+            id="wakeTransitionLight"
+            cx="50%"
+            cy="35%"
+            rx="68%"
+            ry="45%"
+          >
+            <Stop stopColor="#FFF4CB" />
+            <Stop offset="55%" stopColor="#FFE4B8" stopOpacity={0.7} />
+            <Stop offset="100%" stopColor="#FFE4B8" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="390" height="844" fill="url(#wakeTransitionWash)" />
+        <Rect width="390" height="844" fill="url(#wakeTransitionLight)" />
+      </Svg>
+      <Animated.View style={[styles.washStatus, statusStyle]}>
+        <Sun size={32} strokeWidth={1.6} color="#B65324" />
+        <TextR style={styles.washLabel}>{label}</TextR>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 // ─── 3. Awakening Aura, Pulse Ripples, Motes & Hold Charge Arc ───────────────
 const MOTE_SPECS = [
   { x: 0.11, y: 0.66, r: 2.2, dx: 8, dy: -66, dur: 6400, delay: 0 },
@@ -566,30 +668,65 @@ export function AwakeningAura({
   children: React.ReactNode;
 }) {
   const clampedVol = Math.max(
-    0.15,
-    Math.min(1, Number.isFinite(volumeProgress) ? volumeProgress : 0.72),
+    0,
+    Math.min(1, Number.isFinite(volumeProgress) ? volumeProgress : 0),
   );
   const half = size / 2;
+  const intensity = useSharedValue(clampedVol);
+  const pulse = useSharedValue(0);
 
+  useEffect(() => {
+    intensity.value = withTiming(clampedVol, { duration: 600 });
+  }, [clampedVol, intensity]);
+
+  useEffect(() => {
+    cancelAnimation(pulse);
+    if (!ringing || !motion) {
+      pulse.value = 0;
+      return;
+    }
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 2100, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    return () => cancelAnimation(pulse);
+  }, [ringing, motion, pulse]);
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(
+      1,
+      0.64 +
+        intensity.value * 0.18 +
+        pulse.value * intensity.value * 0.16 +
+        holdProgress.value * 0.35,
+    ),
+    transform: [
+      {
+        scale:
+          1 + (motion ? pulse.value * 0.025 + holdProgress.value * 0.09 : 0),
+      },
+    ],
+  }));
+  const chargeStyle = useAnimatedStyle(() => ({
+    opacity: holdProgress.value * 0.82,
+    transform: [{ scale: 1 + (motion ? holdProgress.value * 0.12 : 0) }],
+  }));
   const aruMotionStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: -holdProgress.value * 7 },
-      { scale: 1 + holdProgress.value * 0.055 },
+      { scaleX: 1 + (motion ? holdProgress.value * 0.022 : 0) },
+      { scaleY: 1 + (motion ? holdProgress.value * 0.032 : 0) },
     ],
   }));
 
   return (
     <View style={[styles.auraStage, { width: size, height: size }]}>
       {/* Feathered central dawn/candlelit aura core */}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            opacity: palette.isDark
-              ? 0.55 + clampedVol * 0.35
-              : 0.5 + clampedVol * 0.5,
-          },
-        ]}
+      <Animated.View
+        style={[StyleSheet.absoluteFill, glowStyle]}
         pointerEvents="none"
       >
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
@@ -613,15 +750,83 @@ export function AwakeningAura({
               />
               <Stop offset="100%" stopColor={palette.haloMid} stopOpacity={0} />
             </RadialGradient>
-            <RadialGradient
-              id="wakeShadowPool"
-              cx="50%"
-              cy="50%"
-              rx="50%"
-              ry="50%"
-            >
+          </Defs>
+          <Circle
+            cx={half}
+            cy={half}
+            r={half * 0.96}
+            fill="url(#wakeHaloCore)"
+          />
+        </Svg>
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, chargeStyle]}
+      >
+        <Svg width={size} height={size}>
+          <Defs>
+            <RadialGradient id="awakeChargeGlow" cx="50%" cy="46%" r="50%">
               <Stop
-                offset="0%"
+                stopColor="#FFE6AF"
+                stopOpacity={palette.isDark ? 0.6 : 0.8}
+              />
+              <Stop offset="55%" stopColor="#F8AF63" stopOpacity={0.27} />
+              <Stop offset="100%" stopColor="#F8AF63" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={half} cy={half} r={half} fill="url(#awakeChargeGlow)" />
+        </Svg>
+      </Animated.View>
+
+      {/* Slow, soft ripples follow the actual alarm volume ramp. */}
+      {ringing && motion && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <SoftRipple
+            size={size}
+            stroke={palette.rippleStroke}
+            delay={0}
+            peak={0.18 + clampedVol * 0.25}
+          />
+          <SoftRipple
+            size={size}
+            stroke={palette.rippleStroke}
+            delay={1600}
+            peak={0.14 + clampedVol * 0.22}
+          />
+          <SoftRipple
+            size={size}
+            stroke={palette.rippleStroke}
+            delay={3200}
+            peak={0.12 + clampedVol * 0.18}
+          />
+        </View>
+      )}
+
+      {/* Drifting dust motes (sparse & calm) */}
+      {motion && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {MOTE_SPECS.map((m, idx) => (
+            <FloatingMote
+              key={idx}
+              x={m.x * size}
+              y={m.y * size}
+              r={m.r}
+              dx={m.dx}
+              dy={m.dy}
+              dur={m.dur}
+              delay={m.delay}
+              color={palette.moteColor}
+              peak={palette.isDark ? 0.65 : 0.52}
+            />
+          ))}
+        </View>
+      )}
+
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width={size} height={size}>
+          <Defs>
+            <RadialGradient id="wakeGroundShadow">
+              <Stop
                 stopColor={palette.shadowPool}
                 stopOpacity={palette.shadowPoolOpacity}
               />
@@ -632,69 +837,16 @@ export function AwakeningAura({
               />
             </RadialGradient>
           </Defs>
-          <Circle
-            cx={half}
-            cy={half}
-            r={half * 0.96}
-            fill="url(#wakeHaloCore)"
-          />
           <Ellipse
             cx={half}
-            cy={size * 0.865}
-            rx={size * 0.25}
-            ry={size * 0.048}
-            fill="url(#wakeShadowPool)"
+            cy={size * 0.91}
+            rx={size * 0.28}
+            ry={size * 0.045}
+            fill="url(#wakeGroundShadow)"
           />
         </Svg>
       </View>
-
-      {/* Ultra-soft concentric ringing ripples */}
-      {ringing && motion && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <SoftRipple
-            size={size}
-            stroke={palette.rippleStroke}
-            delay={0}
-            peak={palette.isDark ? 0.34 : 0.42}
-          />
-          <SoftRipple
-            size={size}
-            stroke={palette.rippleStroke}
-            delay={1600}
-            peak={palette.isDark ? 0.3 : 0.38}
-          />
-          <SoftRipple
-            size={size}
-            stroke={palette.rippleStroke}
-            delay={3200}
-            peak={palette.isDark ? 0.28 : 0.35}
-          />
-        </View>
-      )}
-
-      {/* Drifting dust motes (sparse & calm) */}
-      {motion && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          {(palette.isDark ? MOTE_SPECS.slice(0, 5) : MOTE_SPECS).map(
-            (m, idx) => (
-              <FloatingMote
-                key={idx}
-                x={m.x * size}
-                y={m.y * size}
-                r={m.r}
-                dx={m.dx}
-                dy={m.dy}
-                dur={m.dur}
-                delay={m.delay}
-                color={palette.moteColor}
-                peak={palette.isDark ? 0.45 : 0.68}
-              />
-            ),
-          )}
-        </View>
-      )}
-
-      {/* Hero Aru Mascot */}
+      {/* The welcome gesture stays grounded as the light expands. */}
       <Animated.View style={[styles.aruContainer, aruMotionStyle]}>
         {children}
       </Animated.View>
@@ -810,6 +962,10 @@ function FloatingMote({
           height: r * 2,
           borderRadius: r,
           backgroundColor: color,
+          shadowColor: color,
+          shadowOpacity: 0.5,
+          shadowRadius: r * 2,
+          shadowOffset: { width: 0, height: 0 },
         },
         animStyle,
       ]}
@@ -1123,7 +1279,24 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     position: "relative",
   },
+  awakeningWash: {
+    zIndex: 20,
+  },
+  washStatus: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    paddingHorizontal: 24,
+  },
+  washLabel: {
+    fontSize: 15,
+    color: "#A64D24",
+    fontWeight: "600",
+    textAlign: "center",
+  },
   aruContainer: {
+    transformOrigin: "center bottom",
     zIndex: 10,
     alignItems: "center",
     justifyContent: "center",
