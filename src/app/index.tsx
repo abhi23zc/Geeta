@@ -14,7 +14,6 @@ import {
   BookOpen,
   Bookmark,
   CalendarCheck,
-  ChevronRight,
   Leaf,
   Music,
   Settings,
@@ -406,36 +405,6 @@ export default function Home() {
       <TourTarget id="home.dailyGoal">
         <DailyGoalCard link={true} />
       </TourTarget>
-
-      {/* Quick 3D Entry to Daily Gita Screen */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={translate("Daily Gita")}
-        accessibilityHint={translate("Open today's Bhagavad Gita reflection")}
-        onPress={() => {
-          track('feature_opened', { feature: 'gita', entry_point: 'home' });
-          router.navigate("/gita");
-        }}
-        style={({ pressed }) => [
-          s.gitaQuickBtn,
-          pressed && s.cardPressed,
-        ]}
-      >
-        <View style={s.gitaQuickIconWrap}>
-          <BookOpen size={19} color={C.saffron} strokeWidth={2.2} />
-        </View>
-        <View style={s.gitaQuickTextWrap}>
-          <TextR style={s.gitaQuickTitle} numberOfLines={1}>
-            {translate("Daily Gita")}
-          </TextR>
-          <TextR style={s.gitaQuickSub} numberOfLines={1}>
-            {translate("Adhyaya")} {todayVerse.chapter} · {todayVerse.verse}
-          </TextR>
-        </View>
-        <View style={s.gitaQuickChevronWrap}>
-          <ChevronRight size={16} color={C.saffron} strokeWidth={2.4} />
-        </View>
-      </Pressable>
 
       {/* Devotional Hero Alarm Card */}
       <TourTarget id="home.alarm">
@@ -1341,67 +1310,5 @@ const s = StyleSheet.create({
   pressedControl: {
     opacity: 0.82,
     transform: [{ scale: 0.97 }],
-  },
-  gitaQuickBtn: {
-    marginBottom: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: "rgba(255, 250, 244, 0.97)",
-    borderWidth: 1.2,
-    borderColor: "rgba(226, 184, 142, 0.42)",
-    borderTopColor: "#FFFFFF",
-    borderBottomColor: "rgba(182, 106, 44, 0.34)",
-    borderBottomWidth: 3,
-    shadowColor: "#8C4010",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  gitaQuickIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#FFF0DE",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(229, 107, 39, 0.28)",
-    borderTopColor: "#FFFFFF",
-    borderBottomWidth: 2,
-    borderBottomColor: "rgba(168, 74, 14, 0.2)",
-    flexShrink: 0,
-  },
-  gitaQuickTextWrap: {
-    flex: 1,
-    minWidth: 0,
-  },
-  gitaQuickTitle: {
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: "800",
-    color: C.ink,
-  },
-  gitaQuickSub: {
-    fontSize: 12.5,
-    lineHeight: 17,
-    fontWeight: "600",
-    color: C.muted,
-    marginTop: 1,
-  },
-  gitaQuickChevronWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#FFF2E2",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(229, 107, 39, 0.22)",
-    flexShrink: 0,
   },
 });

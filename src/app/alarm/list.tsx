@@ -548,7 +548,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     letterSpacing: 1.4,
-    fontWeight: '800',
+    fontWeight: '400',
     color: C.saffron,
     textTransform: 'uppercase',
     marginBottom: 2,
@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
   timeMain: {
     fontSize: 42,
     lineHeight: 48,
-    fontWeight: '500',
+    fontWeight: '400',
     letterSpacing: -1,
     color: C.ink,
   },
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
   periodText: {
     fontSize: 16,
     lineHeight: 22,
-    fontWeight: '800',
+    fontWeight: '400',
     color: C.saffron,
     letterSpacing: 0.4,
   },
@@ -645,14 +645,14 @@ const styles = StyleSheet.create({
   toneText: {
     fontSize: 14.5,
     lineHeight: 21,
-    fontWeight: '700',
+    fontWeight: '400',
     color: C.ink,
     flex: 1,
     minWidth: 0,
   },
   daysText: {
     fontSize: 13.5,
-    fontWeight: '500',
+    fontWeight: '400',
     color: C.muted,
     lineHeight: 20,
   },
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     fontSize: 12.5,
     lineHeight: 18,
-    fontWeight: '600',
+    fontWeight: '400',
     color: C.primary,
   },
   cardFooter: {
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
   editCueText: {
     fontSize: 13.5,
     lineHeight: 19,
-    fontWeight: '800',
+    fontWeight: '400',
     color: C.saffron,
     flexShrink: 1,
   },
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     lineHeight: 16,
-    fontWeight: '800',
+    fontWeight: '400',
     letterSpacing: 0.8,
     flexShrink: 1,
   },

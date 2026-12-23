@@ -23,31 +23,31 @@ import Animated, {
   Easing,
   ReduceMotion,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
-  withSpring,
+  withDelay,
+  withRepeat,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, {
-  Defs,
-  LinearGradient,
-  RadialGradient,
-  Rect,
-  Stop,
-} from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { TextR } from "@/components/ritual-ui";
 import {
+  SUNRISE_INITIAL_PROGRESS,
+  sunriseDuringHold,
+} from "@/features/alarm/sunrise-motion";
+import {
   formatWakeClock,
   showScheduledAlarm,
-  wakeMood,
 } from "@/features/alarm/wake-presentation";
 import {
-  AwakeningAura,
   AwakeningTransition,
-  LivingTimeSky,
-  SwipeUpSnoozePill,
-  WAKE_PALETTES,
+  SnoozeSlider,
+  SUNRISE_PALETTE,
+  SunriseHero,
+  SunriseScene,
   WakeCompanion,
 } from "@/features/alarm/wake-visuals";
 import { replaceAppRoute } from "@/navigation/route-actions";
@@ -65,16 +65,22 @@ import { useContent } from "@/state/content-store";
 import * as Haptics from "expo-haptics";
 
 const HOLD_DURATION_MS = 1500;
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export default function Wake() {
-  const { language, t: translate, formatDate } = useLanguage();
+  const { language, t: translate } = useLanguage();
   const motion = useDecorativeMotion();
   const navigation = useNavigation("/");
   const { width, height, fontScale } = useWindowDimensions();
   const isSmall = width < 360;
   const isTablet = width >= 768;
-  const isCompact = height < 750;
+  const isCompact = height < 720;
   const isHindi = language === "hi";
+  const horizontalPad = isSmall ? 14 : isTablet ? 28 : 18;
+  const verticalPad = isCompact ? 10 : isTablet ? 24 : 14;
+  const containerMaxWidth = isTablet ? 560 : 500;
+  const buttonHeight = isSmall ? 52 : isTablet ? 62 : 56;
+  const buttonRadius = buttonHeight / 2;
 
   const { practice, ready: contentReady } = useContent();
   // Pin the first cache-ready teaching for this screen's lifetime.
@@ -178,6 +184,78 @@ export default function Wake() {
   // One shared progress value coordinates the sun, button, aura and sky.
   const holdProgress = useSharedValue(0);
   const transitionProgress = useSharedValue(0);
+  const ambientSunrise = useSharedValue(SUNRISE_INITIAL_PROGRESS);
+  const holdSunriseOrigin = useSharedValue(SUNRISE_INITIAL_PROGRESS);
+  const sunriseHolding = useSharedValue(false);
+  const sunrise = useDerivedValue(() =>
+    sunriseHolding.value
+      ? sunriseDuringHold(holdSunriseOrigin.value, holdProgress.value)
+      : ambientSunrise.value,
+  );
+
+  // A continuous sunrise stops at the current light level whenever a hold is cancelled.
+  const preserveSunrise = useCallback(() => {
+    if (!sunriseHolding.get()) return;
+    const current = sunrise.get();
+    ambientSunrise.set(current);
+    sunriseHolding.set(false);
+  }, [ambientSunrise, sunrise, sunriseHolding]);
+
+  const resumeAmbientSunrise = useCallback(() => {
+    const from = ambientSunrise.get();
+    const cycleRiseMs = 56_000;
+    const cycleHoldMs = 2_000;
+    const cycleResetMs = 2_000;
+    const remaining = Math.max(
+      0,
+      ((1 - from) / (1 - SUNRISE_INITIAL_PROGRESS)) * cycleRiseMs,
+    );
+    const repeatCycle = withRepeat(
+      withSequence(
+        withTiming(1, { duration: cycleRiseMs, easing: Easing.linear }),
+        withDelay(
+          cycleHoldMs,
+          withTiming(SUNRISE_INITIAL_PROGRESS, {
+            duration: cycleResetMs,
+            easing: Easing.inOut(Easing.cubic),
+          }),
+        ),
+      ),
+      -1,
+      false,
+    );
+    ambientSunrise.set(
+      from >= 1
+        ? withSequence(
+            withDelay(
+              cycleHoldMs,
+              withTiming(SUNRISE_INITIAL_PROGRESS, {
+                duration: cycleResetMs,
+                easing: Easing.inOut(Easing.cubic),
+              }),
+            ),
+            repeatCycle,
+          )
+        : withSequence(
+            withTiming(1, { duration: remaining, easing: Easing.linear }),
+            withDelay(
+              cycleHoldMs,
+              withTiming(SUNRISE_INITIAL_PROGRESS, {
+                duration: cycleResetMs,
+                easing: Easing.inOut(Easing.cubic),
+              }),
+            ),
+            repeatCycle,
+          ),
+    );
+  }, [ambientSunrise]);
+
+  useEffect(() => {
+    if (!motion || isHolding || started) return;
+    resumeAmbientSunrise();
+    return () => cancelAnimation(ambientSunrise);
+  }, [ambientSunrise, resumeAmbientSunrise, motion, isHolding, started]);
+
   const session = useRef(getAlarmPresentationState().sessionId);
   const clearHoldTimers = useCallback(() => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -187,6 +265,7 @@ export default function Wake() {
   }, []);
   const cancelHold = useCallback(() => {
     clearHoldTimers();
+    preserveSunrise();
     cancelAnimation(holdProgress);
     cancelAnimation(transitionProgress);
     holdProgress.set(0);
@@ -195,7 +274,7 @@ export default function Wake() {
       setIsHolding(false);
       setAwakening(false);
     }
-  }, [clearHoldTimers, holdProgress, transitionProgress]);
+  }, [clearHoldTimers, holdProgress, preserveSunrise, transitionProgress]);
 
   useEffect(() => {
     mounted.current = true;
@@ -265,12 +344,15 @@ export default function Wake() {
     setStarted(true);
     setAwakening(true);
     setIsHolding(false);
+    cancelAnimation(ambientSunrise);
+    ambientSunrise.set(1);
+    sunriseHolding.set(false);
     cancelAnimation(holdProgress);
     holdProgress.set(1);
     if (motion) {
       transitionProgress.set(
         withTiming(1, {
-          duration: 320,
+          duration: 650,
           easing: Easing.inOut(Easing.ease),
         }),
       );
@@ -330,6 +412,9 @@ export default function Wake() {
   const onPressIn = () => {
     if (started || dismissing.current || screenReaderEnabled) return;
     cancelHold();
+    cancelAnimation(ambientSunrise);
+    holdSunriseOrigin.set(ambientSunrise.get());
+    sunriseHolding.set(true);
     setIsHolding(true);
 
     try {
@@ -366,7 +451,9 @@ export default function Wake() {
 
   const onPressOut = () => {
     if (started || dismissing.current || screenReaderEnabled) return;
+    preserveSunrise();
     setIsHolding(false);
+    if (motion) resumeAmbientSunrise();
 
     clearHoldTimers();
 
@@ -382,17 +469,8 @@ export default function Wake() {
     );
   };
 
-  const mood = wakeMood(now);
-  const palette = WAKE_PALETTES[mood];
+  const palette = SUNRISE_PALETTE;
   const formatted = formatWakeClock(now);
-  // Explicit zone keeps the shared formatter cache correct after timezone changes.
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const dateLabel = formatDate(now, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone,
-  });
   const scheduledClock = showScheduledAlarm(now.getTime(), playback.scheduledAt)
     ? formatWakeClock(new Date(playback.scheduledAt))
     : null;
@@ -400,70 +478,46 @@ export default function Wake() {
     ? scheduledClock.time + " " + scheduledClock.meridiem
     : null;
 
-  const stageSize =
-    Math.min(
-      width - 36,
-      isTablet
-        ? 360
-        : height < 680
-          ? 220
-          : isCompact
-            ? 252
-            : height < 840
-              ? 288
-              : 318,
-    ) -
-    (playback.snoozeAvailable && !isTablet ? 16 : 0) -
-    (fontScale > 1.15 ? 18 : 0);
-  const mascotHeight = Math.round(stageSize * 0.84);
-  const mascotWidth = Math.round((mascotHeight * 234) / 335);
-  const effectiveVolume = Number.isFinite(playback.volumeProgress)
-    ? playback.volumeProgress
-    : 0;
+  const timeFontSize = isTablet ? 90 : isSmall ? 58 : isCompact ? 64 : 74;
+  const timeLineHeight = Math.round(timeFontSize * 1.1);
+  const meridiemFontSize = isTablet ? 26 : isSmall ? 17 : isCompact ? 19 : 21;
+  const meridiemLineHeight = Math.round(meridiemFontSize * 1.2);
 
-  const animatedFillStyle = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(0, holdProgress.value));
-    if (buttonWidth > 0) {
-      return { width: p * buttonWidth };
-    }
-    return { width: `${p * 100}%` };
-  });
+  const stageSize = Math.round(
+    Math.max(
+      176,
+      Math.min(
+        isTablet ? 350 : 292,
+        height * (isCompact ? 0.28 : 0.33),
+        width * (isTablet ? 0.56 : 0.72),
+      ) - (fontScale > 1.15 ? 20 : 0),
+    ),
+  );
+  const stageWidth = Math.min(width - horizontalPad * 2, isTablet ? 504 : 464);
+  const mascotWidth = Math.round((stageSize * 180) / 285);
+  const mascotHeight = Math.round((mascotWidth * 335) / 234);
 
-  const animatedEdgeStyle = useAnimatedStyle(() => {
-    const p = Math.min(1, Math.max(0, holdProgress.value));
-    return {
-      left: buttonWidth > 0 ? p * buttonWidth : `${p * 100}%`,
-      opacity: p > 0.01 && p < 0.995 ? 1 : 0,
-    };
-  });
-
-  const animatedFaceStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: withSpring(isHolding && motion ? 1.5 : 0, {
-          damping: 16,
-          stiffness: 280,
-        }),
-      },
-    ],
+  const animatedFillStyle = useAnimatedStyle(() => ({
+    width: buttonWidth * Math.min(1, Math.max(0, holdProgress.value)),
   }));
 
   const animatedScaleStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        scale: withSpring(isHolding && motion ? 0.985 : 1, {
-          damping: 15,
-          stiffness: 240,
+        translateY: withTiming(isHolding && motion ? 1.5 : 0, {
+          duration: motion ? 140 : 0,
+        }),
+      },
+      {
+        scale: withTiming(isHolding && motion ? 0.985 : 1, {
+          duration: motion ? 140 : 0,
         }),
       },
     ],
   }));
 
   const sunStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: (motion ? holdProgress.value * 115 : 0) + "deg" },
-      { scale: 1 + (motion ? holdProgress.value * 0.13 : 0) },
-    ],
+    transform: [{ rotate: (motion ? holdProgress.value * 65 : 0) + "deg" }],
   }));
 
   const holdLabel = awakening
@@ -477,19 +531,25 @@ export default function Wake() {
   const content = (
     <View style={s.ritualContent}>
       {/* ─── 1. Header: Clean Enlarged Responsive Clock ──────────────────── */}
-      <View style={[s.topContainer, isCompact && { marginTop: 4 }]}>
+      <View
+        style={[
+          s.topContainer,
+          { marginTop: isCompact ? 4 : isTablet ? 16 : 10 },
+        ]}
+      >
         <View style={s.timeRow}>
           <TextR
-            serif
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.72}
+            minimumFontScale={0.7}
             style={[
               s.time,
-              { color: palette.ink },
-              isSmall && { fontSize: 60, lineHeight: 66, letterSpacing: -1.6 },
-              !isSmall && isCompact && { fontSize: 66, lineHeight: 72 },
-              isTablet && { fontSize: 92, lineHeight: 98, letterSpacing: -2.6 },
+              {
+                color: palette.ink,
+                fontSize: timeFontSize,
+                lineHeight: timeLineHeight,
+                letterSpacing: isSmall ? -1.6 : isTablet ? -2.6 : -2.2,
+              },
             ]}
           >
             {formatted.time}
@@ -497,10 +557,12 @@ export default function Wake() {
           <TextR
             style={[
               s.meridiem,
-              { color: palette.meridiem },
-              isSmall && { fontSize: 18, lineHeight: 22, marginLeft: 6 },
-              !isSmall && isCompact && { fontSize: 20, lineHeight: 24 },
-              isTablet && { fontSize: 26, lineHeight: 32, marginLeft: 10 },
+              {
+                color: palette.meridiem,
+                fontSize: meridiemFontSize,
+                lineHeight: meridiemLineHeight,
+                marginLeft: isSmall ? 6 : isTablet ? 10 : 8,
+              },
             ]}
           >
             {formatted.meridiem}
@@ -514,35 +576,42 @@ export default function Wake() {
               {
                 backgroundColor: palette.chipBg,
                 borderColor: palette.chipBorder,
+                marginTop: isCompact ? 8 : 10,
+                paddingHorizontal: isSmall ? 11 : 14,
               },
             ]}
           >
             <AlarmClock size={14} color={palette.meridiem} strokeWidth={2} />
-            <TextR style={[s.scheduledSubtitle, { color: palette.chipFg }]}>
-              {scheduledLabel
-                ? translate("Alarm set for {time}", { time: scheduledLabel })
-                : translate("Alarm ringing")}
+            <TextR
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[s.scheduledSubtitle, { color: palette.chipFg }]}
+            >
+              {awakening
+                ? translate("Good Morning")
+                : scheduledLabel
+                  ? translate("Alarm set for {time}", { time: scheduledLabel })
+                  : translate("Alarm ringing")}
             </TextR>
           </View>
         )}
-        <TextR
-          style={[
-            s.subtitle,
-            { color: palette.muted },
-            isSmall && { fontSize: 12.5, lineHeight: 18 },
-          ]}
-        >
-          {dateLabel} · {translate("Awaken with Dharma")}
-        </TextR>
       </View>
 
       {/* ─── 2. Hero Aru Mascot inside Living Awakening Aura ─────────────── */}
-      <View style={[s.mascotHero, { minHeight: stageSize }]}>
-        <AwakeningAura
-          size={stageSize}
-          palette={palette}
-          ringing={playback.ringing && !awakening}
-          volumeProgress={effectiveVolume}
+      <View
+        style={[
+          s.mascotHero,
+          {
+            minHeight: stageSize,
+            marginVertical: isCompact ? 2 : 6,
+          },
+        ]}
+      >
+        <SunriseHero
+          width={stageWidth}
+          height={stageSize}
+          sunrise={sunrise}
           holdProgress={holdProgress}
           motion={motion}
         >
@@ -560,7 +629,7 @@ export default function Wake() {
               motion={motion && !awakening}
             />
           )}
-        </AwakeningAura>
+        </SunriseHero>
       </View>
 
       {/* ─── 3. Unified Sankalpa Wisdom Card (Complete 2-line Shloka) ─────── */}
@@ -568,53 +637,48 @@ export default function Wake() {
         style={[
           s.sankalpaCard,
           {
-            backgroundColor: palette.cardBg,
             borderColor: palette.cardBorder,
-            borderTopColor: palette.cardTopBevel,
-            borderBottomColor: palette.cardBottomLip,
+            borderRadius: isSmall ? 22 : isTablet ? 28 : 25,
+            marginBottom: isCompact ? 10 : 12,
             shadowColor: palette.cardShadow,
-            shadowOpacity: palette.isDark ? 0.18 : 0.065,
+            shadowOpacity: 0.15,
           },
         ]}
       >
-        {/* Subtle inner radial warmth wash */}
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 360 180"
-            preserveAspectRatio="none"
-          >
+          <Svg width="100%" height="100%" preserveAspectRatio="none">
             <Defs>
-              <RadialGradient
-                id="wakeCardGlow"
-                cx="50%"
-                cy="0%"
-                rx="78%"
-                ry="70%"
+              <LinearGradient
+                id="sunriseCard"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
               >
-                <Stop
-                  offset="0%"
-                  stopColor={palette.cardGlow}
-                  stopOpacity={palette.isDark ? 0.17 : 0.3}
-                />
-                <Stop
-                  offset="100%"
-                  stopColor={palette.cardGlow}
-                  stopOpacity="0"
-                />
-              </RadialGradient>
+                <Stop stopColor="#5A3B2B" stopOpacity={0.875} />
+                <Stop offset="100%" stopColor="#38271F" stopOpacity={0.863} />
+              </LinearGradient>
             </Defs>
-            <Rect width="360" height="180" fill="url(#wakeCardGlow)" />
+            <Rect width="100%" height="100%" fill="url(#sunriseCard)" />
           </Svg>
         </View>
 
-        <View style={s.sankalpaInner}>
+        <View
+          style={[
+            s.sankalpaInner,
+            {
+              paddingHorizontal: isSmall ? 14 : isTablet ? 24 : 18,
+              paddingTop: isCompact ? 13 : isTablet ? 20 : 16,
+              paddingBottom: isCompact ? 13 : isTablet ? 20 : 16,
+            },
+          ]}
+        >
           <TextR
             style={[
               s.gitaRefText,
               {
                 color: palette.refColor,
+                fontSize: isSmall ? 11.5 : isTablet ? 13.5 : 12.5,
                 letterSpacing: isHindi ? 0 : 0.7,
               },
             ]}
@@ -629,20 +693,20 @@ export default function Wake() {
             serif
             style={[
               s.sanskritFull,
-              { color: palette.verseColor },
-              isSmall && { fontSize: 15, lineHeight: 23 },
+              {
+                color: palette.verseColor,
+                fontSize: isSmall ? 14.5 : isTablet ? 18 : 16,
+                lineHeight: isSmall ? 23 : isTablet ? 31 : 27,
+              },
             ]}
           >
             {currentVerse.sanskrit.trim()}
           </TextR>
 
           {/* Ornamental diamond divider (matches Daily Gita) */}
-          <View style={s.ornamentRow}>
+          <View style={[s.ornamentRow, { marginVertical: isCompact ? 8 : 10 }]}>
             <View
               style={[s.ornamentLine, { backgroundColor: palette.dividerLine }]}
-            />
-            <View
-              style={[s.ornamentDot, { backgroundColor: palette.dividerLine }]}
             />
             <View
               style={[
@@ -651,21 +715,29 @@ export default function Wake() {
               ]}
             />
             <View
-              style={[s.ornamentDot, { backgroundColor: palette.dividerLine }]}
-            />
-            <View
               style={[s.ornamentLine, { backgroundColor: palette.dividerLine }]}
             />
           </View>
 
-          <TextR style={[s.intentionLabel, { color: palette.refColor }]}>
+          <TextR
+            style={[
+              s.intentionLabel,
+              {
+                color: palette.refColor,
+                fontSize: isSmall ? 11 : isTablet ? 12.5 : 11.5,
+              },
+            ]}
+          >
             {translate("Today's affirmation")}
           </TextR>
           <TextR
             style={[
               s.takeawayText,
-              { color: palette.takeawayColor },
-              isSmall && { fontSize: 13.5, lineHeight: 20 },
+              {
+                color: palette.takeawayColor,
+                fontSize: isSmall ? 12.5 : isTablet ? 15 : 13.5,
+                lineHeight: isSmall ? 20 : isTablet ? 25 : 22,
+              },
             ]}
           >
             “{currentVerse.takeaway}”
@@ -676,254 +748,161 @@ export default function Wake() {
   );
 
   const actions = (
-    <View style={s.actions}>
-      <Animated.View style={[s.holdOuterWrap, animatedScaleStyle]}>
-        {/* Outer sculpted 3D shell: wraps smoothly around the rounded corners */}
+    <View
+      style={[
+        s.actions,
+        {
+          gap: isCompact ? 10 : isTablet ? 14 : 12,
+          paddingTop: isCompact ? 2 : 4,
+        },
+      ]}
+    >
+      <AnimatedPressable
+        accessibilityRole="button"
+        accessibilityLabel={translate(
+          screenReaderEnabled
+            ? "Start my day"
+            : "Hold for 1.5 seconds to start morning ritual",
+        )}
+        disabled={started}
+        accessibilityState={{ disabled: started, busy: started }}
+        onLayout={(event) => {
+          const width = Math.max(0, event.nativeEvent.layout.width - 3);
+          setButtonWidth(width);
+        }}
+        onPress={() => {
+          if (screenReaderEnabled) {
+            cancelHold();
+            void handleStartDay();
+          }
+        }}
+        accessibilityActions={[
+          { name: "activate", label: translate("Start my day") },
+        ]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === "activate") {
+            cancelHold();
+            void handleStartDay();
+          }
+        }}
+        {...{
+          onKeyDown: (event: {
+            key?: string;
+            repeat?: boolean;
+            nativeEvent?: { key: string; repeat?: boolean };
+            preventDefault(): void;
+          }) => {
+            // SDK 57's RN keyboard events expose nativeEvent; web exposes key directly.
+            const key = event.nativeEvent?.key ?? event.key;
+            if (
+              (key === "Enter" || key === " ") &&
+              !(event.nativeEvent?.repeat ?? event.repeat)
+            ) {
+              event.preventDefault();
+              cancelHold();
+              void handleStartDay();
+            }
+          },
+        }}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        style={[
+          s.primaryButton,
+          {
+            backgroundColor: palette.btnSurface,
+            borderColor: palette.btnFaceBorder,
+            borderTopColor: palette.btnHighlight,
+            borderBottomColor: palette.btnBevelBottom,
+            borderBottomWidth: isHolding ? 1.5 : 3,
+            shadowColor: palette.btnShadow,
+            minHeight: buttonHeight,
+            borderRadius: buttonRadius,
+          },
+          animatedScaleStyle,
+        ]}
+      >
+        {/* Warm saffron wash grows across the ivory surface. */}
         <View
           style={[
-            s.holdShell3D,
-            {
-              backgroundColor: palette.btnLip,
-              shadowColor: palette.btnShadow,
-              shadowOpacity: palette.isDark ? 0.36 : 0.18,
-            },
-            isSmall && { borderRadius: 27 },
+            StyleSheet.absoluteFill,
+            { borderRadius: buttonRadius, overflow: "hidden" },
           ]}
+          pointerEvents="none"
         >
-          <Animated.View style={[s.holdFaceWrap, animatedFaceStyle]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={translate(
-                screenReaderEnabled
-                  ? "Start my day"
-                  : "Hold for 1.5 seconds to start morning ritual",
-              )}
-              disabled={started}
-              accessibilityState={{ disabled: started, busy: started }}
-              onLayout={(event) => {
-                const nextWidth = Math.round(event.nativeEvent.layout.width);
-                if (nextWidth > 0 && nextWidth !== buttonWidth) {
-                  setButtonWidth(nextWidth);
-                }
-              }}
-              onPress={() => {
-                if (screenReaderEnabled) {
-                  cancelHold();
-                  void handleStartDay();
-                }
-              }}
-              accessibilityActions={[
-                { name: "activate", label: translate("Start my day") },
-              ]}
-              onAccessibilityAction={(event) => {
-                if (event.nativeEvent.actionName === "activate") {
-                  cancelHold();
-                  void handleStartDay();
-                }
-              }}
-              {...{
-                onKeyDown: (event: {
-                  key?: string;
-                  repeat?: boolean;
-                  nativeEvent?: { key: string; repeat?: boolean };
-                  preventDefault(): void;
-                }) => {
-                  // SDK 57's RN keyboard events expose nativeEvent; web exposes key directly.
-                  const key = event.nativeEvent?.key ?? event.key;
-                  if (
-                    (key === "Enter" || key === " ") &&
-                    !(event.nativeEvent?.repeat ?? event.repeat)
-                  ) {
-                    event.preventDefault();
-                    cancelHold();
-                    void handleStartDay();
-                  }
-                },
-              }}
-              onPressIn={onPressIn}
-              onPressOut={onPressOut}
-              style={[
-                s.primaryButton,
-                {
-                  backgroundColor: palette.btnSurfaceBottom,
-                  borderColor: palette.btnFaceBorder,
-                },
-                isSmall && { minHeight: 52, borderRadius: 26 },
-              ]}
-            >
-              {/* Rich saffron action gradient */}
-              <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                <Svg width="100%" height="100%" preserveAspectRatio="none">
-                  <Defs>
-                    <LinearGradient
-                      id="wakeHoldSurfaceGrad"
-                      x1="0%"
-                      y1="0%"
-                      x2="0%"
-                      y2="100%"
-                    >
-                      <Stop offset="0%" stopColor={palette.btnSurfaceTop} />
-                      <Stop
-                        offset="100%"
-                        stopColor={palette.btnSurfaceBottom}
-                      />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect
-                    width="100%"
-                    height="100%"
-                    fill="url(#wakeHoldSurfaceGrad)"
-                  />
-                </Svg>
-              </View>
-
-              {/* High-contrast label and shared sun animation */}
-              <View style={s.buttonContent}>
-                <Animated.View style={[s.sunIcon, sunStyle]}>
-                  <Sun
-                    size={isSmall ? 21 : 24}
-                    color={palette.btnInk}
-                    strokeWidth={2}
-                  />
-                </Animated.View>
-                <TextR
-                  textBreakStrategy="simple"
-                  style={[
-                    s.primaryText,
-                    {
-                      color: palette.btnInk,
-                      letterSpacing: isHindi ? 0 : 0.25,
-                    },
-                    isSmall && { fontSize: 14.5, lineHeight: 20 },
-                  ]}
-                >
-                  {holdLabel}
-                </TextR>
-              </View>
-
-              {/* Golden charge with a matching, high-contrast foreground */}
-              <Animated.View
-                style={[
-                  s.holdFillProgress,
-                  { backgroundColor: palette.btnStart },
-                  animatedFillStyle,
-                ]}
-                pointerEvents="none"
-              >
-                {buttonWidth > 0 && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      bottom: 0,
-                      width: buttonWidth,
-                    }}
+          <Animated.View
+            style={[
+              s.holdFillProgress,
+              { backgroundColor: palette.btnStart },
+              animatedFillStyle,
+            ]}
+          >
+            {buttonWidth > 0 && (
+              <Svg width={buttonWidth} height="100%" preserveAspectRatio="none">
+                <Defs>
+                  <LinearGradient
+                    id="wakeIvoryFillGrad"
+                    x1="0%"
+                    y1="35%"
+                    x2="100%"
+                    y2="65%"
                   >
-                    <Svg
-                      width={buttonWidth}
-                      height="100%"
-                      preserveAspectRatio="none"
-                    >
-                      <Defs>
-                        <LinearGradient
-                          id="wakeHoldFillGrad"
-                          x1="0%"
-                          y1="0%"
-                          x2="100%"
-                          y2="100%"
-                        >
-                          <Stop offset="0%" stopColor={palette.btnStart} />
-                          <Stop offset="100%" stopColor={palette.btnEnd} />
-                        </LinearGradient>
-                      </Defs>
-                      <Rect
-                        width={buttonWidth}
-                        height="100%"
-                        fill="url(#wakeHoldFillGrad)"
-                      />
-                    </Svg>
-                    <View
-                      style={[s.buttonContentOverlay, { width: buttonWidth }]}
-                    >
-                      <Animated.View style={[s.sunIcon, sunStyle]}>
-                        <Sun
-                          size={isSmall ? 21 : 24}
-                          color="#4D2714"
-                          strokeWidth={2}
-                        />
-                      </Animated.View>
-                      <TextR
-                        textBreakStrategy="simple"
-                        style={[
-                          s.primaryText,
-                          {
-                            color: "#4D2714",
-                            letterSpacing: isHindi ? 0 : 0.25,
-                          },
-                          isSmall && { fontSize: 14.5, lineHeight: 20 },
-                        ]}
-                      >
-                        {holdLabel}
-                      </TextR>
-                    </View>
-                  </View>
-                )}
-              </Animated.View>
-
-              <Animated.View
-                style={[s.holdLeadingGlow, animatedEdgeStyle]}
-                pointerEvents="none"
-              >
-                <Svg width="22" height="100%" preserveAspectRatio="none">
-                  <Defs>
-                    <LinearGradient
-                      id="wakeLeadingGlow"
-                      x1="0%"
-                      y1="0%"
-                      x2="100%"
-                      y2="0%"
-                    >
-                      <Stop stopColor="#FFF3C9" stopOpacity={0} />
-                      <Stop
-                        offset="65%"
-                        stopColor="#FFF3C9"
-                        stopOpacity={0.85}
-                      />
-                      <Stop offset="100%" stopColor="#FFF3C9" stopOpacity={0} />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect width="22" height="100%" fill="url(#wakeLeadingGlow)" />
-                </Svg>
-              </Animated.View>
-            </Pressable>
+                    <Stop offset="0%" stopColor={palette.btnStart} />
+                    <Stop offset="100%" stopColor={palette.btnEnd} />
+                  </LinearGradient>
+                </Defs>
+                <Rect
+                  width="100%"
+                  height="100%"
+                  fill="url(#wakeIvoryFillGrad)"
+                />
+              </Svg>
+            )}
           </Animated.View>
         </View>
-      </Animated.View>
 
-      {/* Quiet Micro-Instruction */}
-      <View style={s.footerInfo}>
-        <TextR
+        {/* Clean tactile label and sunrise icon matching other screens */}
+        <View
           style={[
-            s.strictNote,
-            { color: palette.muted },
-            isSmall && { fontSize: 10.5, lineHeight: 15 },
+            s.buttonContent,
+            {
+              paddingHorizontal: isSmall ? 14 : 20,
+              paddingVertical: isSmall ? 11 : 13,
+            },
           ]}
         >
-          {translate(
-            screenReaderEnabled ? "Tap to start" : "Hold for 1.5 seconds",
-          )}
-        </TextR>
-      </View>
+          <Animated.View style={[s.sunIcon, sunStyle]}>
+            <Sun
+              size={isSmall ? 20 : isTablet ? 25 : 23}
+              color={palette.btnInk}
+              strokeWidth={2}
+            />
+          </Animated.View>
+          <TextR
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            textBreakStrategy="simple"
+            style={[
+              s.primaryText,
+              {
+                color: palette.btnInk,
+                fontSize: isSmall ? 14 : isTablet ? 16.5 : 15,
+                lineHeight: isSmall ? 20 : isTablet ? 24 : 22,
+                letterSpacing: isHindi ? 0 : 0.25,
+              },
+            ]}
+          >
+            {holdLabel}
+          </TextR>
+        </View>
+      </AnimatedPressable>
 
       {playback.snoozeAvailable && (
-        <SwipeUpSnoozePill
-          palette={palette}
-          label={translate("Snooze · 5 min")}
-          releaseLabel={translate("Release to snooze 5 min")}
-          swipeHint={translate("Swipe up to snooze")}
+        <SnoozeSlider
+          label={translate("Snooze for 5 minutes")}
+          releaseLabel={translate("Release to snooze")}
+          swipeHint={translate("Slide right to snooze")}
           disabled={started}
-          compact={isSmall}
           motion={motion}
           onDragStart={cancelHold}
           onSnooze={async () => {
@@ -979,17 +958,21 @@ export default function Wake() {
 
   return (
     <View style={[s.root, { backgroundColor: palette.skyBottom }]}>
-      <LivingTimeSky
-        palette={palette}
-        volumeProgress={effectiveVolume}
-        holdProgress={holdProgress}
-      />
+      <SunriseScene sunrise={sunrise} motion={motion} />
       <SafeAreaView
         style={s.safeArea}
         edges={["top", "bottom", "left", "right"]}
       >
         <View
-          style={s.singleViewportContainer}
+          style={[
+            s.singleViewportContainer,
+            {
+              maxWidth: containerMaxWidth,
+              paddingHorizontal: horizontalPad,
+              paddingTop: verticalPad,
+              paddingBottom: verticalPad,
+            },
+          ]}
           onLayout={() => {
             if (reportedReady.current) return;
             reportedReady.current = true;
@@ -1011,7 +994,11 @@ export default function Wake() {
         progress={transitionProgress}
         holdProgress={holdProgress}
         motion={motion}
-        label={translate("Awakening your day…")}
+        label={translate(
+          getAlarmPresentationState().stage === "gita"
+            ? "Awakening your day…"
+            : "PREPARE YOUR BREATH",
+        )}
       />
     </View>
   );
@@ -1039,17 +1026,12 @@ const s = StyleSheet.create({
     flex: 1,
     justifyContent: "space-between",
     width: "100%",
-    maxWidth: 500,
     alignSelf: "center",
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 14,
   },
 
   // ─── Header & Living Time ───────────────────────────────────────────────────
   topContainer: {
     alignItems: "center",
-    marginTop: 10,
     width: "100%",
   },
   timeRow: {
@@ -1060,27 +1042,21 @@ const s = StyleSheet.create({
     paddingHorizontal: 8,
   },
   time: {
-    fontSize: 78,
-    lineHeight: 86,
-    fontWeight: "300",
-    letterSpacing: -2.2,
+    flexShrink: 1,
+    fontWeight: "400",
     fontVariant: ["tabular-nums"],
   },
   meridiem: {
-    fontSize: 20,
-    lineHeight: 25,
+    flexShrink: 0,
     fontWeight: "600",
     letterSpacing: 0.6,
-    marginLeft: 8,
   },
   alarmPill: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    marginTop: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderWidth: 1,
     borderRadius: 20,
     maxWidth: "100%",
@@ -1088,17 +1064,9 @@ const s = StyleSheet.create({
   scheduledSubtitle: {
     flexShrink: 1,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 17,
     textAlign: "center",
     fontWeight: "600",
-  },
-  subtitle: {
-    marginTop: 7,
-    paddingHorizontal: 10,
-    fontSize: 13.5,
-    lineHeight: 20,
-    textAlign: "center",
-    fontWeight: "500",
   },
 
   // ─── Mascot Hero ────────────────────────────────────────────────────────────
@@ -1107,35 +1075,29 @@ const s = StyleSheet.create({
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 200,
+    minHeight: 176,
     overflow: "visible",
   },
 
   // ─── Unified Sankalpa Card ──────────────────────────────────────────────────
   sankalpaCard: {
-    borderRadius: 26,
+    width: "100%",
     borderWidth: 1,
     overflow: "hidden",
     shadowRadius: 15,
     shadowOffset: { width: 0, height: 6 },
     elevation: 2,
-    marginBottom: 14,
   },
   sankalpaInner: {
-    paddingHorizontal: 18,
-    paddingVertical: 15,
     alignItems: "center",
   },
   gitaRefText: {
-    fontSize: 12.5,
     lineHeight: 18,
     fontWeight: "600",
     textAlign: "center",
     marginBottom: 8,
   },
   sanskritFull: {
-    fontSize: 17,
-    lineHeight: 28,
     fontWeight: "500",
     textAlign: "center",
   },
@@ -1145,17 +1107,11 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     width: "100%",
-    marginVertical: 9,
   },
   ornamentLine: {
     flex: 1,
-    maxWidth: 56,
+    maxWidth: 43,
     height: StyleSheet.hairlineWidth + 0.5,
-  },
-  ornamentDot: {
-    width: 3.5,
-    height: 3.5,
-    borderRadius: 2,
   },
   ornamentDiamond: {
     width: 6.5,
@@ -1164,48 +1120,31 @@ const s = StyleSheet.create({
     transform: [{ rotate: "45deg" }],
   },
   intentionLabel: {
-    fontSize: 11.5,
     lineHeight: 17,
     fontWeight: "600",
     textAlign: "center",
-    marginBottom: 5,
+    marginBottom: 4,
   },
   takeawayText: {
-    fontSize: 14.5,
-    lineHeight: 23,
     textAlign: "center",
     fontWeight: "500",
   },
 
-  // ─── Hero Hold Button, Quiet Snooze & Micro-Hint ────────────────────────────
+  // ─── Hero Hold Button & Quiet Snooze ────────────────────────────────────────
   actions: {
+    width: "100%",
     alignItems: "center",
-    gap: 8,
     flexShrink: 0,
-    paddingTop: 4,
-  },
-  holdOuterWrap: {
-    width: "100%",
-  },
-  holdShell3D: {
-    width: "100%",
-    borderRadius: 30,
-    padding: 1,
-    shadowRadius: 19,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  holdFaceWrap: {
-    width: "100%",
   },
   primaryButton: {
     width: "100%",
-    minHeight: 58,
-    borderRadius: 29,
-    borderWidth: 1,
-    overflow: "hidden",
+    borderWidth: 1.5,
     position: "relative",
     justifyContent: "center",
+    shadowRadius: 12,
+    shadowOpacity: 0.24,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 5,
   },
   holdFillProgress: {
     position: "absolute",
@@ -1213,15 +1152,6 @@ const s = StyleSheet.create({
     left: 0,
     bottom: 0,
     overflow: "hidden",
-    zIndex: 2,
-  },
-  holdLeadingGlow: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: 22,
-    marginLeft: -11,
-    zIndex: 3,
   },
   sunIcon: {
     flexShrink: 0,
@@ -1233,45 +1163,12 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 9,
-    paddingHorizontal: 20,
-    paddingVertical: 13,
-    zIndex: 1,
-  },
-  buttonContentOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    bottom: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 9,
-    paddingHorizontal: 20,
-    paddingVertical: 13,
+    gap: 8,
   },
   primaryText: {
     flexShrink: 1,
-    paddingHorizontal: 6,
-    fontSize: 16,
-    lineHeight: 23,
+    paddingHorizontal: 4,
     fontWeight: "700",
-    textAlign: "center",
-  },
-  footerInfo: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  strictNote: {
-    flexShrink: 1,
-    paddingRight: 2,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: "500",
     textAlign: "center",
   },
 });

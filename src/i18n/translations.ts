@@ -1500,6 +1500,7 @@ export const catalog = {
   "Alarm ringing": ["अलार्म बज रहा है", "Alarm baj raha hai"],
   "Today's affirmation": ["आज का संकल्प", "Aaj ka sankalp"],
   "Hold for 1.5 seconds": ["1.5 सेकंड दबाए रखें", "1.5 seconds hold karein"],
+  "Light is spreading…": ["प्रकाश फैल रहा है…", "Prakash phail raha hai…"],
   "Tap to start": ["शुरू करने के लिए टैप करें", "Shuru karne ke liye tap karein"],
   "BRAHMA MUHURTA · SACRED DAWN": [
     "ब्रह्म मुहूर्त · पवित्र भोर",
@@ -1511,7 +1512,10 @@ export const catalog = {
   ],
   "· Sacred Dawn": ["· पवित्र भोर", "· Pavitra bhor"],
   "GITA CH.": ["गीता अध्याय", "GITA ADHYAYA"],
+  "Release to snooze": ["स्नूज़ के लिए छोड़ें", "Snooze ke liye chhod dein"],
   "Release to snooze 5 min": ["छोड़ें — 5 मिनट बाद बजेगा", "Chhodein — 5 min baad bajega"],
+  "Slide right to snooze": ["दाईं ओर स्लाइड करें", "Daayin or slide karein"],
+  "Snooze for 5 minutes": ["5 मिनट बाद फिर बजे", "5 min baad phir baje"],
   "Swipe up to snooze": ["ऊपर स्वाइप करें", "Upar swipe karein"],
   "Hold for 1.5 seconds to start morning ritual": ["सुबह का अभ्यास शुरू करने के लिए 1.5 सेकंड दबाए रखें", "Subah ka abhyas shuru karne ke liye 1.5 second dabaye rakhein"],
   "Awakening your day…": [

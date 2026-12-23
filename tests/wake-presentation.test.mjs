@@ -46,3 +46,35 @@ test('all three languages provide headings and scheduled-time interpolation', as
     assert.ok(!scheduled.includes('{time}'));
   }
 });
+
+test('native sunrise uses the approved dawn delay and horizon positions', async () => {
+  const { SUNRISE_INITIAL_PROGRESS, SUNRISE_DURATION_MS, remainingSunriseMs, sunriseSceneFrame } = await import('../src/features/alarm/sunrise-motion.ts');
+  assert.equal(SUNRISE_INITIAL_PROGRESS, 0.12);
+  assert.equal(SUNRISE_DURATION_MS, 12_500);
+  assert.equal(remainingSunriseMs(SUNRISE_INITIAL_PROGRESS), 11_000);
+  assert.equal(remainingSunriseMs(1), 0);
+  const before = sunriseSceneFrame(0);
+  const after = sunriseSceneFrame(1);
+  assert.equal(before.sunY, 0.595);
+  assert.equal(after.sunY, 0.368);
+  assert.equal(before.landscapeOpacity, 0.27);
+  assert.equal(after.landscapeOpacity, 0.9);
+  for (let i = 1; i <= 100; i++) {
+    const previous = sunriseSceneFrame((i - 1) / 100);
+    const next = sunriseSceneFrame(i / 100);
+    assert.ok(next.sunY <= previous.sunY);
+    assert.ok(next.landscapeBrightness >= previous.landscapeBrightness);
+  }
+});
+
+test('a hold accelerates sunrise smoothly and an interrupted hold resumes from its last light level', async () => {
+  const { sunriseDuringHold, remainingSunriseMs } = await import('../src/features/alarm/sunrise-motion.ts');
+  const origin = 0.24;
+  assert.equal(sunriseDuringHold(origin, 0), origin);
+  assert.equal(sunriseDuringHold(origin, 1), 1);
+  const lastLight = sunriseDuringHold(origin, 0.5);
+  assert.equal(lastLight, 0.62);
+  assert.ok(remainingSunriseMs(lastLight) < remainingSunriseMs(origin));
+  assert.equal(sunriseDuringHold(lastLight, 0), lastLight);
+  assert.equal(sunriseDuringHold(lastLight, 1), 1);
+});
