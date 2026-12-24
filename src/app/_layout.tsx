@@ -34,7 +34,7 @@ import { SubscriptionProvider } from '@/features/subscriptions/provider';
 import { MusicPlayerProvider } from '@/state/music-player-store';
 import { MiniPlayer } from '@/components/music/mini-player';
 import { FullScreenPlayer } from '@/components/music/full-screen-player';
-import { ScreenTourOverlay, ScreenTourProvider, useScreenTourContext } from '@/features/screen-tour';
+import { VideoOnboardingModal, VideoOnboardingProvider, useVideoOnboarding } from '@/features/video-onboarding';
 import { useStoreReviewCoordinator } from '@/features/reviews/coordinator';
 import { analyticsScreen } from '@/analytics/screens';
 import { track, trackScreen } from '@/analytics/events';
@@ -62,8 +62,8 @@ function AppChrome() {
     normalizedPath === '/saved' ||
     normalizedPath === '/settings';
   const introduction = !record || needsIntroduction(record);
-  const { activeTour } = useScreenTourContext();
-  useStoreReviewCoordinator(normalizedPath, !introduction, !!activeTour);
+  const { activeVideo } = useVideoOnboarding();
+  useStoreReviewCoordinator(normalizedPath, !introduction, !!activeVideo);
   const showTabs = !introduction && !presentation.active && !isExcluded && TAB_ROUTES.has(normalizedPath);
 
   const lastScreen = useRef<string | undefined>(undefined);
@@ -116,7 +116,7 @@ function AppChrome() {
       {!introduction && !presentation.active && !isExcluded && <><MiniPlayer /><FullScreenPlayer /></>}
       {showTabs && <TabBar />}
       {!introduction && <GrowthCelebrationHost />}
-      <ScreenTourOverlay scope="root" />
+      <VideoOnboardingModal />
       <AnimatedSplashScreen />
       <AppUpdateGate />
     </View>
@@ -127,7 +127,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <PostHogAppProvider>
-        <OnboardingProvider><LanguageProvider><ScreenTourProvider>
+        <OnboardingProvider><LanguageProvider><VideoOnboardingProvider>
           <ProgressProvider><QuizProvider><TreeSessionProvider>
             <DockLayoutProvider>
               <RitualProvider>
@@ -142,7 +142,7 @@ export default function RootLayout() {
               </RitualProvider>
             </DockLayoutProvider>
           </TreeSessionProvider></QuizProvider></ProgressProvider>
-        </ScreenTourProvider></LanguageProvider></OnboardingProvider>
+        </VideoOnboardingProvider></LanguageProvider></OnboardingProvider>
       </PostHogAppProvider>
     </GestureHandlerRootView>
   );

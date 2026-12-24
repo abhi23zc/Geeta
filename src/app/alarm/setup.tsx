@@ -48,7 +48,6 @@ import { notificationScheduleChanged } from '@/services/engagement-notifications
 import { useRitual } from "@/state/ritual-store";
 import { useAlarmMusic } from '@/services/use-alarm-music';
 import { useContent } from "@/state/content-store";
-import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 
 const ALARM_FIRST_SAVED_KEY = '@geeta/alarm_first_saved_v1';
 const DEFAULT_ALARM_TONE = "Raag Bhairav & Sacred Flute";
@@ -262,7 +261,6 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
     toneLabel: string;
     fullScreenIntentReady: boolean;
   } | null>(null);
-  useScreenTour('alarm-setup', { enabled: !onboardingMode && !initializing });
 
   const backToPractice = useCallback(() => {
     if (saving || onboarding.busy || !focused || AppState.currentState !== 'active' || getAlarmPresentationState().active) return;
@@ -433,7 +431,6 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
           </View>
           <TextR numberOfLines={2} style={[s.headerTitle, isSmall && s.headerTitleSmall]}>{translate(initial ? "Edit alarm" : selected ? "Add alarm" : "Set Alarm")}</TextR>
         </View>
-        {!onboardingMode && <TourHelpButton screenId="alarm-setup" />}
       </View>
 
       <View style={s.sectionTop}>
@@ -447,7 +444,7 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
 
       {onboardingMode && <TextR style={{ paddingHorizontal: 24, paddingBottom: 16, color: C.muted }}>{translate('Alarm preferences are saved as a draft. Your alarm will only be enabled after you confirm scheduling.')}</TextR>}
 
-      <TourTarget id="alarm.time" style={[s.timeCard, isSmall && s.timeCardSmall]}>
+      <View style={[s.timeCard, isSmall && s.timeCardSmall]}>
         <View style={s.windowTitle}>
           <Sun size={18} color={C.goldDark} />
           <TextR style={s.windowText}>{translate("Wake-up time")}</TextR>
@@ -497,9 +494,9 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
             {countdownText}
           </TextR>
         </View>
-      </TourTarget>
+      </View>
 
-      <TourTarget id="alarm.days">
+      <View>
         <View style={s.recurrenceHeader}>
           <TextR style={[s.label, isSmall && s.labelSmall]}>{translate("Weekly Recurrence")}</TextR>
           <TextR style={[s.recurrenceValue, isSmall && s.recurrenceValueSmall]}>{recurrenceLabel}</TextR>
@@ -532,7 +529,7 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
             </Pressable>
           ))}
         </View>
-      </TourTarget>
+      </View>
 
       {onboardingMode && saveError ? <TextR accessibilityRole="alert" style={s.saveError}>{translateText(saveError)}</TextR> : null}
       {!onboardingMode && (readinessMessage || saveError) ? (
@@ -543,7 +540,7 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
         </View>
       ) : null}
 
-      <TourTarget id="alarm.save">
+      <View>
         <Pressable
           accessibilityLabel={translate(onboardingMode ? 'Continue to permissions' : "Save alarm and morning ritual")}
           accessibilityRole="button"
@@ -562,7 +559,7 @@ function SetupContent({ selected }: { selected: { id: string; alarm?: AlarmRow }
             {saving ? translate("Saving…") : initializing ? translate("Checking Alarm…") : translate(onboardingMode ? 'Continue to permissions' : "Save Alarm & Morning Ritual")}
           </TextR>
         </Pressable>
-      </TourTarget>
+      </View>
       {!onboardingMode && (
         <View style={{ marginTop: 8 }}>
           <OnboardingButton

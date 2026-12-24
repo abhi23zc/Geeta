@@ -1,14 +1,11 @@
 import { analyticsAttemptId, track, trackControl } from "@/analytics/events";
-import { AruMascot } from "@/components/aru-mascot";
 import { TextR } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
-import { LivingDawnSky } from "@/features/breathing/sanctuary-visuals";
-import { OnboardingButton } from "@/features/onboarding/button";
 import {
-  TourHelpButton,
-  TourTarget,
-  useScreenTour,
-} from "@/features/screen-tour";
+  BreathingAru,
+  LivingDawnSky,
+} from "@/features/breathing/sanctuary-visuals";
+import { OnboardingButton } from "@/features/onboarding/button";
 import { useDecorativeMotion } from "@/hooks/use-motion-environment";
 import { useLanguage } from "@/i18n/provider";
 import { replaceAppRoute } from "@/navigation/route-actions";
@@ -26,6 +23,7 @@ import {
 import {
   BREATHING_PHASE_SECONDS,
   BREATHING_PREPARATION_SECONDS as PREPARATION_SECONDS,
+  BREATHING_ROUND_SECONDS,
   BREATHING_ROUNDS as TOTAL_ROUNDS,
   BREATHING_SESSION_SECONDS as TOTAL_SESSION_SEC,
   breathingFrame,
@@ -320,15 +318,11 @@ export default function Breathe() {
   }, [persist]);
 
   const preparing = lifecycle === "preparing";
-  const tour = useScreenTour("breathe", {
-    enabled: entry !== "alarm" && lifecycle !== "complete",
-  });
   const active =
     lifecycle === "active" &&
     focused &&
     foreground &&
     !showSkipDialog &&
-    !tour.active &&
     !paused;
   const complete = lifecycle === "complete";
   const [analyticsId] = useState(analyticsAttemptId);
@@ -368,7 +362,8 @@ export default function Breathe() {
   const rOuterHalo = Math.round(ringSize * 0.56);
   const auraSize = Math.round(ringSize * 1.18);
   const circlePerimeter = 2 * Math.PI * rInner;
-  const mascotSize = Math.round(ringSize * 0.72);
+  const mascotHeight = Math.round(ringSize * 0.72);
+  const mascotWidth = Math.round(mascotHeight * (220 / 308));
   const orbStageHeight = Math.round(ringSize * 1.06);
   const ringCenter = ringSize / 2;
   const tipSize = isSmall ? 12 : isTablet ? 16 : 14;
@@ -378,6 +373,7 @@ export default function Breathe() {
   const orbScale = useSharedValue(1);
   const glowOpacity = useSharedValue(0.6);
   const progressVal = useSharedValue(0);
+  const mascotProgress = useSharedValue(0);
   const phaseFill = useSharedValue(0);
   const sessionFill = useSharedValue(elapsedTotalSeconds / TOTAL_SESSION_SEC);
   const celebrateScale = useSharedValue(0.75);
@@ -393,11 +389,13 @@ export default function Breathe() {
   useEffect(() => {
     if (!active) {
       cancelAnimation(progressVal);
+      cancelAnimation(mascotProgress);
       cancelAnimation(phaseFill);
       cancelAnimation(orbScale);
       cancelAnimation(glowOpacity);
       if (preparing) {
         progressVal.value = 0;
+        mascotProgress.value = 0;
         phaseFill.value = 0;
         orbScale.value = 1;
         glowOpacity.value = 0.52;
@@ -414,6 +412,20 @@ export default function Breathe() {
     );
     phaseFill.value = doneFrac;
     phaseFill.value = withTiming(1, {
+      duration: remMs,
+      easing: Easing.linear,
+    });
+
+    const inhaleEnd = BREATHING_PHASE_SECONDS[0] / BREATHING_ROUND_SECONDS;
+    const holdEnd =
+      (BREATHING_PHASE_SECONDS[0] + BREATHING_PHASE_SECONDS[1]) /
+      BREATHING_ROUND_SECONDS;
+    const phaseStart =
+      phase.key === "inhale" ? 0 : phase.key === "hold" ? inhaleEnd : holdEnd;
+    const phaseEnd =
+      phase.key === "inhale" ? inhaleEnd : phase.key === "hold" ? holdEnd : 1;
+    mascotProgress.value = phaseStart + (phaseEnd - phaseStart) * doneFrac;
+    mascotProgress.value = withTiming(phaseEnd, {
       duration: remMs,
       easing: Easing.linear,
     });
@@ -489,6 +501,7 @@ export default function Breathe() {
 
     return () => {
       cancelAnimation(progressVal);
+      cancelAnimation(mascotProgress);
       cancelAnimation(phaseFill);
       cancelAnimation(orbScale);
       cancelAnimation(glowOpacity);
@@ -499,6 +512,7 @@ export default function Breathe() {
     preparing,
     motion,
     glowOpacity,
+    mascotProgress,
     orbScale,
     phase.key,
     phase.seconds,
@@ -533,7 +547,7 @@ export default function Breathe() {
 
   // Preparation seconds countdown with gentle tactile pulses.
   useEffect(() => {
-    if (!preparing || !focused || !foreground || showSkipDialog || tour.active)
+    if (!preparing || !focused || !foreground || showSkipDialog)
       return;
     const epoch = preparationEpoch.current;
     let remaining = preparationRemaining.current;
@@ -573,7 +587,6 @@ export default function Breathe() {
     preparationCycle,
     preparing,
     showSkipDialog,
-    tour.active,
   ]);
 
   useFocusEffect(
@@ -891,9 +904,6 @@ export default function Breathe() {
               })}
             </View>
           </View>
-          {entry !== "alarm" && (
-            <TourHelpButton screenId="breathe" size={headerBtnSize} />
-          )}
         </View>
       </View>
 
@@ -922,7 +932,7 @@ export default function Breathe() {
       ) : null}
 
       {/* ─── 2. Meditative Centerpiece (Soft Radial Glow + Circular Ring) ── */}
-      <TourTarget id="breathe.orb" style={s.sanctumCenter}>
+      <View style={s.sanctumCenter}>
         <View style={[s.orbStage, { height: orbStageHeight }]}>
           {/* Soft multi-stop radial ambient dawn aura (replaces hard flat circles) */}
           <Animated.View
@@ -1075,13 +1085,10 @@ export default function Breathe() {
                   entering={FadeIn.duration(360)}
                   style={paused ? { opacity: 0.8 } : undefined}
                 >
-                  <AruMascot
-                    clip="breathing_loop"
-                    size={mascotSize}
-                    loop={!paused}
-                    muted
-                    glow={false}
-                    interactive={false}
+                  <BreathingAru
+                    width={mascotWidth}
+                    roundProgress={mascotProgress}
+                    reduceMotion={!motion}
                   />
                 </Animated.View>
               )}
@@ -1182,12 +1189,11 @@ export default function Breathe() {
               : translateText(phase.prompt)}
           </TextR>
         </Animated.View>
-      </TourTarget>
+      </View>
 
       {/* ─── 3. Connected 3-Phase Flow Ribbon & Bottom Action Row ────────── */}
       <View style={s.bottomSection}>
-        <TourTarget
-          id="breathe.ribbon"
+        <View
           style={[s.flowRibbonCard, isSmall && { padding: 10, borderRadius: 20 }]}
         >
           <View style={[s.flowStepsRow, isSmall && { gap: 2 }]}>
@@ -1355,7 +1361,7 @@ export default function Breathe() {
               </TextR>
             </View>
           </View>
-        </TourTarget>
+        </View>
 
         {/* Clean Bottom Action Controls (Pause/Resume + Clear Skip Pill) */}
         {!complete && (

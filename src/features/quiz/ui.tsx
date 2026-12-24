@@ -34,8 +34,6 @@ import {
   Flame,
 } from 'lucide-react-native';
 import { C } from '@/constants/ritual-theme';
-import { TourHelpButton, type ScreenTourId } from '@/features/screen-tour';
-import { TourScrollProvider, useScrollViewTourBridge } from '@/features/screen-tour/scroll-context';
 import { useQuiz } from './provider';
 import { confirmAction } from './actions';
 import { useLanguage } from '@/i18n/provider';
@@ -531,7 +529,7 @@ export function QuizScreen({
   showBack = true,
   leftElement,
   rightElement,
-  helpScreenId,
+  allowResetOnError = false,
 }: React.PropsWithChildren<{
   title: string;
   subtitle?: string;
@@ -540,14 +538,13 @@ export function QuizScreen({
   showBack?: boolean;
   leftElement?: React.ReactNode;
   rightElement?: React.ReactNode;
-  helpScreenId?: ScreenTourId;
+  allowResetOnError?: boolean;
 }>) {
   const { language, text: translateText } = useLanguage();
   const isHindi = language === 'hi';
   const router = useRouter();
   const t = useCopy();
   const { busy, error, bank, progress, retry, reset } = useQuiz();
-  const { scrollRef, onScroll, scrollBy } = useScrollViewTourBridge();
   const { width } = useWindowDimensions();
   const horizontalPadding = width < 360 ? 12 : width >= 768 ? 24 : 16;
 
@@ -599,10 +596,9 @@ export function QuizScreen({
           )}
         </View>
 
-        {rightElement || helpScreenId ? (
+        {rightElement ? (
           <View style={[styles.headerRightWrap, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
             {rightElement}
-            {helpScreenId ? <TourHelpButton screenId={helpScreenId} /> : null}
           </View>
         ) : (
           <View style={{ width: 40 }} />
@@ -640,7 +636,7 @@ export function QuizScreen({
           <ActivityIndicator size="large" color={C.saffron} />
           <Copy style={{ marginTop: 12 }}>{t('Preparing your sacred questions…', 'आपके प्रश्न तैयार हो रहे हैं…')}</Copy>
         </View>
-      ) : helpScreenId === 'quiz-settings' ? (
+      ) : allowResetOnError ? (
         <Button
           label={t('Reset quiz data only', 'केवल क्विज़ डेटा रीसेट करें')}
           onPress={() =>
@@ -660,22 +656,17 @@ export function QuizScreen({
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
-      <TourScrollProvider scrollBy={scrollBy}>
-        {scroll ? (
-          <ScrollView
-            ref={scrollRef}
-            onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
-            scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.scroll}
-            showsVerticalScrollIndicator={false}
-          >
-            {content}
-          </ScrollView>
-        ) : (
-          content
-        )}
-      </TourScrollProvider>
+      {scroll ? (
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {content}
+        </ScrollView>
+      ) : (
+        content
+      )}
     </SafeAreaView>
   );
 }

@@ -13,11 +13,6 @@ import { useJaap } from "@/features/jaap/provider";
 import { useProgress } from "@/features/progress/provider";
 import { JaapButton, j } from "@/features/jaap/ui";
 import { dayKey } from "@/features/progress/model";
-import {
-  TourHelpButton,
-  TourTarget,
-  useScreenTour,
-} from "@/features/screen-tour";
 import { useLanguage } from "@/i18n/provider";
 import { useAlarmPresentation } from "@/navigation/alarm-presentation";
 import * as Haptics from "expo-haptics";
@@ -226,10 +221,6 @@ export default function FullScreenJaapPractice() {
     sanctuaryHeight > 0
       ? Math.max(190, sanctuaryHeight - 64)
       : fallbackStrandHeight;
-  useScreenTour("jaap-practice", {
-    enabled: jaap.ready && !goal && !summary,
-    night,
-  });
 
   return (
     <SafeAreaView
@@ -283,7 +274,6 @@ export default function FullScreenJaapPractice() {
               style={{ flexShrink: 0 }}
             />
           </Pressable>
-          <TourHelpButton screenId="jaap-practice" night={night} size={40} />
         </View>
       </View>
 
@@ -316,7 +306,7 @@ export default function FullScreenJaapPractice() {
         </Pressable>
 
         {/* Full-Height Center Mala Sanctuary */}
-        <TourTarget id="jaapPractice.mala" style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
           <View
             onLayout={(e) => {
               const h = Math.round(e.nativeEvent.layout.height);
@@ -439,7 +429,7 @@ export default function FullScreenJaapPractice() {
               </View>
             </Pressable>
           </View>
-        </TourTarget>
+        </View>
       </View>
 
       {/* Bottom Floating 3D Tactile Controls */}
@@ -532,9 +522,9 @@ export default function FullScreenJaapPractice() {
         </Animated.View>
       </View>
 
-      <TourTarget id="jaapPractice.sound" style={{ alignSelf: "center" }}>
+      <View style={{ alignSelf: "center" }}>
         <JaapSoundButton night={night} />
-      </TourTarget>
+      </View>
 
       {/* Finish Session Link */}
       <Pressable

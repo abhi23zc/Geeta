@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { Alert, AppState, FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { Bookmark, BookmarkMinus, Pause, Play, Sparkles } from 'lucide-react-native';
+import { Bookmark, BookmarkMinus, Lightbulb, Pause, Play } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, Screen, TextR, useDockHeight } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
@@ -109,7 +109,7 @@ export default function SavedTeachings() {
             {v.takeaway ? (
               <View style={s.takeawayBox}>
                 <View style={s.takeawayHeader}>
-                  <Sparkles size={13} color={C.saffron} style={s.noShrink} />
+                  <Lightbulb size={13} color={C.saffron} style={s.noShrink} />
                   <TextR style={s.takeawayText}>{v.takeaway}</TextR>
                 </View>
               </View>

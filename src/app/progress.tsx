@@ -10,7 +10,6 @@ import { SadhanaCalendar } from "@/features/progress/sadhana-calendar";
 import { useGrowthFocusTarget } from "@/features/progress/tree/focus-target";
 import { GrowthCard } from "@/features/progress/tree/growth-card";
 import { useLanguage } from "@/i18n/provider";
-import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 import { useRouter } from "expo-router";
 import {
   ArrowLeft,
@@ -41,7 +40,6 @@ export default function ProgressScreen() {
 
   const { progress: p, today } = useProgress();
   const [rulesOpen, setRulesOpen] = useState(false);
-  useScreenTour('progress', { enabled: !!p });
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
@@ -87,10 +85,9 @@ export default function ProgressScreen() {
             </TextR>
           </View>
 
-          <TourHelpButton screenId="progress" />
         </View>
 
-        <TourTarget id="progress.tree">
+        <View>
           <GrowthCard
             screen="progress"
             cycle={p.tree.cycle}
@@ -100,10 +97,10 @@ export default function ProgressScreen() {
               (p.days[today]?.ritual ? 1 : 0) + (p.days[today]?.quiz ? 1 : 0)
             }
           />
-        </TourTarget>
+        </View>
 
         {/* ── 2. Hero Sacred Lotus Points & 3D Stats Card ───────────────────── */}
-        <TourTarget id="progress.stats" style={s.heroCard3D}>
+        <View style={s.heroCard3D}>
           {/* Background Radial Glow */}
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
             <Svg width="100%" height="100%">
@@ -201,20 +198,20 @@ export default function ProgressScreen() {
               </View>
             </View>
           </View>
-        </TourTarget>
+        </View>
 
         {/* ── 3. Today's Goal Action Card ───────────────────────────────────── */}
         <DailyGoalCard link={false} />
 
         {/* ── 4. Milestone Roadmap (7d & 30d Tapasya) ───────────────────────── */}
-        <TourTarget id="progress.milestones">
+        <View>
           <MilestoneRoadmap progress={p} />
-        </TourTarget>
+        </View>
 
         {/* ── 5. Monthly Sadhana Calendar & Heatmap ─────────────────────────── */}
-        <TourTarget id="progress.calendar">
+        <View>
           <SadhanaCalendar progress={p} today={today} />
-        </TourTarget>
+        </View>
 
         {/* ── 6. Points Ledger Timeline ─────────────────────────────────────── */}
         <LedgerList entries={p.ledger ?? []} />
@@ -232,7 +229,7 @@ export default function ProgressScreen() {
         )}
 
         {/* ── 7. Sadhana Rules & Wisdom Accordion ───────────────────────────── */}
-        <TourTarget id="progress.rules" style={s.rulesCard3D}>
+        <View style={s.rulesCard3D}>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -292,7 +289,7 @@ export default function ProgressScreen() {
               </TextR>
             </View>
           )}
-        </TourTarget>
+        </View>
       </View>
     </Screen>
   );

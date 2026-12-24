@@ -24,13 +24,6 @@ import { C } from '@/constants/ritual-theme';
 import { useMusicPlayer, useMusicCatalog } from '@/state/music-player-store';
 import type { MusicTrack } from '@/types/music';
 import { AudioSpectrumVisualizer } from '@/components/audio-spectrum-visualizer';
-import {
-  TourHelpButton,
-  TourScrollProvider,
-  TourTarget,
-  useListTourBridge,
-  useScreenTour,
-} from '@/features/screen-tour';
 
 function formatTrackDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -79,8 +72,6 @@ export default function PlaylistDetailScreen() {
 
   const insets = useSafeAreaInsets();
   const dockHeight = useDockHeight();
-  const { listRef, onScroll, scrollBy } = useListTourBridge();
-  useScreenTour('playlist', { enabled: !!playlist && playlistTracks.length > 0 });
 
   if (!playlist) {
     return (
@@ -133,10 +124,7 @@ export default function PlaylistDetailScreen() {
     <Screen scroll={false} contentStyle={{ paddingHorizontal: 12 }}>
       <DawnMeshBackdrop />
 
-      <TourScrollProvider scrollBy={scrollBy}>
         <FlatList
-          ref={listRef as any}
-          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
           data={playlistTracks}
           keyExtractor={(item, index) => `${item.id}-${index}`}
@@ -158,7 +146,6 @@ export default function PlaylistDetailScreen() {
                     {translateText("Sacred Library")}
                   </TextR>
                 </Pressable>
-                <TourHelpButton screenId="playlist" />
               </View>
 
             {/* Ambient Blurred Hero Header */}
@@ -223,7 +210,7 @@ export default function PlaylistDetailScreen() {
             </View>
 
             {/* Action Buttons: Play All & Shuffle */}
-            <TourTarget id="playlist.actions" style={styles.actionsRow}>
+            <View style={styles.actionsRow}>
               <Pressable
                 disabled={!hasPlayable}
                 accessibilityState={{ disabled: !hasPlayable }}
@@ -264,7 +251,7 @@ export default function PlaylistDetailScreen() {
                   {translateText("Shuffle")}
                 </TextR>
               </Pressable>
-            </TourTarget>
+            </View>
 
             <View style={styles.sectionHeaderRow}>
               <TextR serif style={styles.sectionHeaderTitle}>
@@ -370,7 +357,6 @@ export default function PlaylistDetailScreen() {
           );
         }}
         />
-      </TourScrollProvider>
     </Screen>
   );
 }

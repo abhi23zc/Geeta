@@ -6,11 +6,9 @@ import { Users, User, Flower2 } from 'lucide-react-native';
 import { StartButton } from '@/features/quiz/start-button';
 import { Button, Copy, Panel, QuizScreen, styles, useCopy } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Family() {
   const t = useCopy();
-  useScreenTour('quiz-family');
   const [mode, setMode] = useState<'together' | 'turns'>('together');
   const [count, setCount] = useState(2);
   const [names, setNames] = useState(['', '', '', '']);
@@ -21,7 +19,6 @@ export default function Family() {
     <QuizScreen
       title={t('Play with Family', 'परिवार के साथ खेलें')}
       subtitle={t('Shared Vedic Wisdom', 'एक साथ सीखें व खेलें')}
-      helpScreenId="quiz-family"
     >
       {/* Intro Hero Panel */}
       <Panel gold style={s.introPanel}>
@@ -42,7 +39,7 @@ export default function Family() {
       </Panel>
 
       {/* Mode Selector */}
-      <TourTarget id="quizFamily.modes" style={{ gap: 8 }}>
+      <View style={{ gap: 8 }}>
         <Copy title style={s.sectionTitle}>
           {t('CHOOSE MULTIPLAYER FORMAT', 'खेलने का प्रकार चुनें')}
         </Copy>
@@ -60,7 +57,7 @@ export default function Family() {
             style={s.modeButton}
           />
         </View>
-      </TourTarget>
+      </View>
 
       {/* Turn-Based Setup */}
       {mode === 'turns' && (

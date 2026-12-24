@@ -80,11 +80,6 @@ import {
 } from "@/data/gita-verses";
 import { useProgress } from "@/features/progress/provider";
 import { progressTransaction } from "@/features/progress/transactions";
-import {
-  TourHelpButton,
-  TourTarget,
-  useScreenTour,
-} from "@/features/screen-tour";
 import { useLocalDateKey } from "@/hooks/use-local-date-key";
 import { replaceAppRoute } from "@/navigation/route-actions";
 import {
@@ -966,9 +961,6 @@ function GitaContent({
   const [blessingMessage, setBlessingMessage] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [sessionComplete, setSessionComplete] = useState(false);
-  useScreenTour("gita", {
-    enabled: !fromWidget && entry !== "alarm" && !sessionComplete,
-  });
   const [readingAvailable, setReadingAvailable] = useState(
     !narration || !!restored?.readingAvailable,
   );
@@ -1922,10 +1914,6 @@ function GitaContent({
           >
             <Share2 size={isSmall ? 14 : 16} color={C.ink} />
           </TactileRoundButton>
-
-          {!fromWidget && entry !== "alarm" && !alarmPresentation.active && (
-            <TourHelpButton screenId="gita" size={headerBtnSize} />
-          )}
         </View>
       </View>
 
@@ -1954,7 +1942,7 @@ function GitaContent({
           style={s.listeningScreen}
         >
           {/* ─── 2. Sacred Sanctum Dais & Meditative Mascot ─────────────────── */}
-          <TourTarget id="gita.mascot">
+          <View>
             <MascotStage
               onMascotPress={handleMascotTap}
               blessingMessage={blessingMessage}
@@ -1964,7 +1952,7 @@ function GitaContent({
               animated={focused && !reduceMotion}
               isPlaying={isPlaying}
             />
-          </TourTarget>
+          </View>
 
           {!fromWidget && !narration ? (
             <View style={s.textOnlyNotice}>
@@ -1983,8 +1971,7 @@ function GitaContent({
           ) : null}
 
           {/* ─── 3. Seamless Diya-Lit Sanctuary 3D Card ──────────────────────── */}
-          <TourTarget
-            id="gita.tabs"
+          <View
             style={[s.shlokaCardWrapper, isCompact && { marginBottom: 10 }]}
           >
             <View
@@ -2269,10 +2256,10 @@ function GitaContent({
                 </View>
               ) : null}
             </View>
-          </TourTarget>
+          </View>
 
           {!fromWidget && (
-            <TourTarget id="gita.complete">
+            <View>
               <Animated.View style={completePopStyle}>
                 <Pressable
                   onLayout={(e) => {
@@ -2369,7 +2356,7 @@ function GitaContent({
                   </TextR>
                 </Pressable>
               </Animated.View>
-            </TourTarget>
+            </View>
           )}
         </Animated.View>
       ) : (

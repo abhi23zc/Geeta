@@ -51,14 +51,6 @@ import { formatUserFriendlyPlayerError } from './music-player-error';
 import { downloadTrack } from '@/services/music-downloads';
 import { useMusicDownloads } from '@/services/use-music-downloads';
 import type { SleepTimerOption } from '@/types/music';
-import {
-  ScreenTourOverlay,
-  TourHelpButton,
-  TourScrollProvider,
-  TourTarget,
-  useScrollViewTourBridge,
-  useScreenTour,
-} from '@/features/screen-tour';
 
 const time = (ms: number) =>
   `${Math.floor(Math.max(0, ms) / 60000)}:${String(
@@ -174,8 +166,6 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
   const downloadDisabled = Platform.OS === 'web' || downloadSaved || downloadBusy || !p.currentTrack?.asset;
   const percentage = download ? Math.min(99, Math.floor(download.bytesWritten / download.totalBytes * 100)) : 0;
   const downloadLabel = p.currentTrack?.bundledId ? tr("Included with app", "ऐप में शामिल", "App ke saath milta hai") : downloadSaved ? tr("Downloaded ✓", "डाउनलोड हो गया ✓", "Download ho gaya ✓") : downloadBusy ? `${tr("Downloading…", "डाउनलोड हो रहा है…", "Download ho raha hai…")} ${percentage}%` : downloadError || download?.saved && ['failed','paused','cancelled'].includes(download.status) ? tr("Retry download", "फिर डाउनलोड करें", "Phir download karein") : tr("Download", "डाउनलोड", "Download karein");
-  const { scrollRef: playerScrollRef, onScroll: onPlayerScroll, scrollBy: playerScrollBy } = useScrollViewTourBridge();
-  useScreenTour('player', { enabled: p.isFullPlayerVisible && !!track && !sheet });
 
   if (!p.isFullPlayerVisible || !track) return null;
 
@@ -228,10 +218,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
           </>
         )}
 
-        <TourScrollProvider scrollBy={playerScrollBy}>
           <ScrollView
-            ref={playerScrollRef}
-            onScroll={(e) => onPlayerScroll(e.nativeEvent.contentOffset.y)}
             scrollEventThrottle={16}
             contentContainerStyle={[
               styles.scrollContent,
@@ -262,7 +249,6 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <TourHelpButton screenId="player" size={38} />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -289,7 +275,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             </View>
 
             {/* Segmented Mode Tab Bar (Art / Lyrics / Queue) */}
-            <TourTarget id="player.tabs">
+            <View>
               <SmoothSegmentedTabs
                 tabs={[
                   { id: 'art' as const, label: tr("Sacred Art", "चित्र", "Bhakti ki tasveer"), icon: Music },
@@ -301,7 +287,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
                 activeTab={tab}
                 onSelectTab={setTab}
               />
-            </TourTarget>
+            </View>
 
           {/* Tab 1: Sacred Medallion Art */}
           {tab === 'art' && (
@@ -471,7 +457,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
           )}
 
           {/* Interactive Scrub Bar */}
-          <TourTarget id="player.scrubber">
+          <View>
             <View style={styles.scrubberSection}>
             <View
               ref={seekBar}
@@ -629,11 +615,11 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               )}
             </Pressable>
             </View>
-          </TourTarget>
+          </View>
 
           {!!p.persistenceError && <View style={styles.alertNotice} accessibilityRole="alert"><TextR style={styles.alertNoticeText}>{tr("Listening progress or favorites could not be saved.", "सुनने की प्रगति या पसंद सहेजी नहीं जा सकी।", "Sune hue hisse ya pasand ki list save nahi hui.")}</TextR></View>}
           {/* Secondary Utilities Bar (Speed / Timer / Downloads) */}
-          <TourTarget id="player.utilities" style={styles.utilitiesRow}>
+          <View style={styles.utilitiesRow}>
             {/* Speed Pill */}
             <Pressable
               accessibilityRole="button"
@@ -696,7 +682,7 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
               {downloadSaved ? <Check size={14} color={C.primary} /> : <Download size={14} color={C.primary} />}
               <TextR style={styles.utilityPillText}>{downloadLabel}</TextR>
             </Pressable>
-          </TourTarget>
+          </View>
 
           {!!downloadError && !downloadSaved && !downloadBusy && <TextR accessibilityRole="alert" style={styles.alertNoticeText}>{downloadError}</TextR>}
           {!!message && (
@@ -705,7 +691,6 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             </View>
           )}
           </ScrollView>
-        </TourScrollProvider>
 
         {/* Modal Sheet for Speed / Sleep Timer / Downloads */}
         <Modal
@@ -826,7 +811,6 @@ function PlayerBody({ tab, setTab }: { tab: PlayerTab; setTab: (tab: PlayerTab) 
             </View>
           </View>
         </Modal>
-        <ScreenTourOverlay scope="player" />
       </View>
     </Modal>
   );

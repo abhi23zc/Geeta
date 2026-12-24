@@ -32,7 +32,6 @@ import {
 } from '@/features/horoscope/model';
 import { useHoroscope } from '@/features/horoscope/provider';
 import { ZodiacGlyph } from '@/features/horoscope/zodiac-glyph';
-import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 import { useHoroscopeReading } from '@/features/horoscope/use-reading';
 import { HOROSCOPE_COPY } from '@/i18n/horoscope-copy';
 import { LANGUAGES, LANGUAGE_NAMES } from '@/i18n/model';
@@ -74,7 +73,6 @@ export default function HoroscopeScreen() {
     return () => { active = false; };
   }, [fromWidget, ready, refreshSavedDaily, router]);
 
-  useScreenTour('horoscope', { enabled: ready && !!viewingSign && !pickerOpen });
 
   const useSavedReading = viewingSign === savedSign && period === 'daily';
   const other = useHoroscopeReading(useSavedReading ? null : viewingSign, period, day);
@@ -163,14 +161,13 @@ export default function HoroscopeScreen() {
         title={copy.screenTitle}
         eyebrow={copy.screenSubtitle}
         showActions={false}
-        rightAction={<TourHelpButton screenId="horoscope" />}
       />
 
       <View style={[s.pageBody, isTablet && s.pageBodyTablet]}>
       {/* Active Sign Hero + Quick Rashi Strip */}
       {activeMeta && !pickerOpen ? (
         <>
-          <TourTarget id="horoscope.sign">
+          <View>
           <View style={[s.heroCard, isCompact && s.cardCompact]}>
             <View style={s.heroHeaderBar}>
               <View style={s.badgeRow}>
@@ -237,9 +234,9 @@ export default function HoroscopeScreen() {
               </View>
             )}
           </View>
-          </TourTarget>
+          </View>
 
-          <TourTarget id="horoscope.switch">
+          <View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -273,7 +270,7 @@ export default function HoroscopeScreen() {
               );
             })}
           </ScrollView>
-          </TourTarget>
+          </View>
         </>
       ) : null}
 
@@ -334,7 +331,7 @@ export default function HoroscopeScreen() {
       {/* Daily / Weekly / Monthly Forecast */}
       {activeMeta && (
         <View style={s.forecastSection}>
-          <TourTarget id="horoscope.period">
+          <View>
           <View style={s.periodTrack}>
             <SmoothSegmentedTabs
               tabs={periodTabs}
@@ -343,9 +340,9 @@ export default function HoroscopeScreen() {
               containerStyle={s.periodTabsInner}
             />
           </View>
-          </TourTarget>
+          </View>
 
-          <TourTarget id="horoscope.reading">
+          <View>
           <View style={[s.readingCard, isCompact && s.cardCompact]}>
             <View style={s.readingMetaRow}>
               <View style={s.readingDateWrap}>
@@ -444,7 +441,7 @@ export default function HoroscopeScreen() {
               })()
             ) : null}
           </View>
-          </TourTarget>
+          </View>
         </View>
       )}
 

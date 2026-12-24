@@ -55,7 +55,6 @@ import {
   useCopy,
 } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour, useScreenTourContext } from '@/features/screen-tour';
 
 export default function Play() {
   const { bank, progress, busy, commit } = useQuiz();
@@ -72,7 +71,6 @@ export default function Play() {
   const focused = useIsFocused();
   const reduced = useReducedMotion();
   const alarm = useAlarmPresentation();
-  const tour = useScreenTourContext();
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
 
   useEffect(() => {
@@ -102,9 +100,6 @@ export default function Play() {
   }, [finishedAttempt, focused, session]);
   const q = session?.questions[session.index];
   const lang = progress?.settings.language ?? 'hi';
-  useScreenTour('quiz-play', {
-    enabled: !!session && !!q && session.phase !== 'results' && session.phase !== 'handover',
-  });
 
   const questionKey = `${session?.id}:${q?.id}`;
   const selected = selection?.key === questionKey ? selection.id : null;
@@ -122,8 +117,7 @@ export default function Play() {
     focused &&
     appActive &&
     !alarm.active &&
-    !busy &&
-    !tour.activeTour;
+    !busy;
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -223,14 +217,12 @@ export default function Play() {
     );
   };
   const resetControl = session && session.phase !== 'results' ? (
-    <TourTarget id="quizPlay.reset">
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Reset this quiz', 'इस क्विज़ को रीसेट करें')}
-        accessibilityState={{ disabled: busy }} disabled={busy} onPress={resetRound}
-        style={({ pressed }) => [s.resetButton, busy && { opacity: 0.5 }, pressed && { opacity: 0.75 }]}>
-        <RotateCcw size={18} color={C.primary} />
-        <Copy small style={s.resetButtonText}>{t('Reset', 'रीसेट')}</Copy>
-      </Pressable>
-    </TourTarget>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Reset this quiz', 'इस क्विज़ को रीसेट करें')}
+      accessibilityState={{ disabled: busy }} disabled={busy} onPress={resetRound}
+      style={({ pressed }) => [s.resetButton, busy && { opacity: 0.5 }, pressed && { opacity: 0.75 }]}>
+      <RotateCcw size={18} color={C.primary} />
+      <Copy small style={s.resetButtonText}>{t('Reset', 'रीसेट')}</Copy>
+    </Pressable>
   ) : null;
 
   const saveQuestion = () => {
@@ -561,7 +553,6 @@ export default function Play() {
       }
       onBack={back}
       rightElement={resetControl}
-      helpScreenId="quiz-play"
     >
       {/* Animated Top Progress Bar */}
       <QuizProgressBar
@@ -624,7 +615,7 @@ export default function Play() {
       )}
 
       {/* 4 Interactive Option Tiles */}
-      <TourTarget id="quizPlay.options" style={{ gap: 12 }}>
+      <View style={{ gap: 12 }}>
         <View style={s.optionsContainer}>
           {q.options.map((option, idx) => (
             <OptionTile
@@ -652,7 +643,7 @@ export default function Play() {
             }}
           />
         ) : null}
-      </TourTarget>
+      </View>
 
       {answered ? (
         <View style={{ gap: 12 }}>

@@ -199,8 +199,12 @@ export function LotusMandala({
   );
 }
 
-// The same cropped, transparent Aru frames used by the approved HTML preview.
-const ARU_ATLAS = require("@/assets/aru/video/transparent-optimized/aru_breathing_atlas.webp");
+// Uncropped, transparent 4-4-6 Aru breathing atlas (14 cols x 10 rows = 140 frames @ 10 fps).
+const ARU_ATLAS = require("@/assets/aru/video/transparent-optimized/aru_breathing_atlas_v2.webp");
+const ARU_ATLAS_COLS = 14;
+const ARU_ATLAS_ROWS = 10;
+const ARU_ATLAS_LAST_FRAME = ARU_ATLAS_COLS * ARU_ATLAS_ROWS - 1;
+const ARU_FRAME_ASPECT = 308 / 220;
 
 export function BreathingAru({
   width,
@@ -210,44 +214,49 @@ export function BreathingAru({
 }: {
   width: number;
   roundProgress: SharedValue<number>;
-  breathAmp: SharedValue<number>;
+  breathAmp?: SharedValue<number>;
   reduceMotion: boolean;
 }) {
-  const height = (width * 302) / 220;
+  const cellWidth = Math.round(width);
+  const cellHeight = Math.round(cellWidth * ARU_FRAME_ASPECT);
   const frameStyle = useAnimatedStyle(() => {
-    const t = roundProgress.value * BREATHING_ROUND_SECONDS;
+    const progress = Math.max(0, Math.min(1, roundProgress.value));
     const frame = reduceMotion
       ? 0
       : Math.min(
-          149,
-          Math.round(
-            t < 4
-              ? (t / 4) * 49
-              : t < 8
-                ? 49 + ((t - 4) / 4) * 47
-                : 96 + ((t - 8) / 6) * 53,
-          ),
+          ARU_ATLAS_LAST_FRAME,
+          Math.max(0, Math.round(progress * ARU_ATLAS_LAST_FRAME)),
         );
     return {
       transform: [
-        { translateX: -(frame % 15) * width },
-        { translateY: -Math.floor(frame / 15) * height },
+        { translateX: -(frame % ARU_ATLAS_COLS) * cellWidth },
+        { translateY: -Math.floor(frame / ARU_ATLAS_COLS) * cellHeight },
       ],
     };
   });
-  const breathStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scaleX: 1 + (reduceMotion ? 0 : breathAmp.value * 0.026) },
-      { scaleY: 1 + (reduceMotion ? 0 : breathAmp.value * 0.022) },
-    ],
-  }));
+  const breathStyle = useAnimatedStyle(() => {
+    const amp = breathAmp && !reduceMotion ? breathAmp.value : 0;
+    return {
+      transform: [{ scaleX: 1 + amp * 0.026 }, { scaleY: 1 + amp * 0.022 }],
+    };
+  });
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.aruCrop, { width, height }, breathStyle]}
+      style={[
+        styles.aruCrop,
+        { width: cellWidth, height: cellHeight },
+        breathStyle,
+      ]}
     >
       <Animated.View
-        style={[{ width: width * 15, height: height * 10 }, frameStyle]}
+        style={[
+          {
+            width: cellWidth * ARU_ATLAS_COLS,
+            height: cellHeight * ARU_ATLAS_ROWS,
+          },
+          frameStyle,
+        ]}
       >
         <Image
           source={ARU_ATLAS}

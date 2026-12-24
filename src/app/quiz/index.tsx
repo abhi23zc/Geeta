@@ -37,7 +37,7 @@ import { getAlarmPresentationState } from '@/services/alarm';
 import { Button, Copy, QuizScreen, useCopy, useQuizTextScale } from '@/features/quiz/ui';
 import { dayKey } from '@/features/progress/model';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
+import { useScreenVideoGuide, VideoGuideButton } from '@/features/video-onboarding';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -106,7 +106,7 @@ export default function QuizHome() {
   const { width } = useWindowDimensions();
   const textScale = useQuizTextScale();
   const compactHero = width < 360 || textScale > 1.1;
-  useScreenTour('quiz-hub', { enabled: !!progress });
+  useScreenVideoGuide('quiz', { enabled: !!progress });
 
   const totalLessons = bank?.lessons.length ?? 0;
   const completedLessons = bank?.lessons.filter(l => progress?.lessons[l.id]?.complete).length ?? 0;
@@ -163,20 +163,22 @@ export default function QuizHome() {
       title={t('Culture Quiz', 'संस्कृति क्विज़')}
       subtitle={t('Vedic Wisdom Arena', 'वैदिक ज्ञान साधना')}
       showBack
-      helpScreenId="quiz-hub"
       rightElement={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Settings', 'सेटिंग्स')}
-          onPress={() => router.push('/quiz/settings')}
-          style={s.settingsBtn}
-        >
-          <Settings size={18} color={C.inkSoft} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Settings', 'सेटिंग्स')}
+            onPress={() => router.push('/quiz/settings')}
+            style={s.settingsBtn}
+          >
+            <Settings size={18} color={C.inkSoft} />
+          </Pressable>
+          <VideoGuideButton id="quiz" />
+        </View>
       }
     >
       {/* ── 1. Daily Sacred Quest / Active Session Hero Card ───────────────── */}
-      <TourTarget id="quizHub.quest" style={s.heroCard}>
+      <View style={s.heroCard}>
         <View style={s.heroTopRow}>
           <View style={s.heroLeft}>
             <View style={s.heroChipsRow}>
@@ -260,7 +262,7 @@ export default function QuizHome() {
             />
           )}
         </View>
-      </TourTarget>
+      </View>
 
       {__DEV__ && <PathwayCard title={t('My Quiz Progress', 'मेरी क्विज़ प्रगति')}
         subtitle={t('Track your learning and personal bests', 'अपनी सीख और सबसे अच्छे स्कोर देखें')}
@@ -275,7 +277,7 @@ export default function QuizHome() {
         </Copy>
       </View>
 
-      <TourTarget id="quizHub.pathways" style={s.pathwaysWrap}>
+      <View style={s.pathwaysWrap}>
         <PathwayCard
           title={t('Custom Quiz', 'अपनी क्विज़ चुनें')}
           subtitle={t('Choose a topic, difficulty and round length', 'विषय, स्तर और दौर की लंबाई चुनें')}
@@ -315,7 +317,7 @@ export default function QuizHome() {
             })
           }
         />
-      </TourTarget>
+      </View>
 
       {/* ── 5. Saved Wisdom ─────────────────────────────────────────────────── */}
       <View style={[s.sectionTitleRow, { marginTop: 10 }]}>
@@ -325,7 +327,7 @@ export default function QuizHome() {
         </Copy>
       </View>
 
-      <TourTarget id="quizHub.treasury" style={{ gap: 8 }}>
+      <View style={{ gap: 8 }}>
       <View style={s.treasuryRow}>
         <Pressable
           accessibilityRole="button"
@@ -365,7 +367,7 @@ export default function QuizHome() {
         </View>
         <ChevronRight size={16} color="#2563EB" style={{ flexShrink: 0 }} />
       </Pressable>
-      </TourTarget>
+      </View>
     </QuizScreen>
   );
 }

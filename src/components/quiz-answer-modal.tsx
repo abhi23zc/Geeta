@@ -27,11 +27,11 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import {
+  Award,
   Bookmark,
   CheckCircle2,
   Clock,
   Lightbulb,
-  Sparkles,
   X,
 } from 'lucide-react-native';
 
@@ -361,7 +361,7 @@ export function QuizAnswerModal({
           {/* Status Pill */}
           <View style={[s.statusPill, { backgroundColor: pillBg, borderColor: pillBorder }]}>
             {correct ? (
-              <Sparkles size={12} color={pillTextColor} />
+              <Award size={12} color={pillTextColor} />
             ) : timedOut ? (
               <Clock size={12} color={pillTextColor} />
             ) : (

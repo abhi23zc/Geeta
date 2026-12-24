@@ -1,7 +1,6 @@
 import { track } from '@/analytics/events';
 import { analyticsScreen } from '@/analytics/screens';
 import { C, R } from "@/constants/ritual-theme";
-import { TourScrollProvider, useScrollViewTourBridge } from "@/features/screen-tour/scroll-context";
 import { useDecorativeMotion } from "@/hooks/use-motion-environment";
 import { useLanguage } from "@/i18n/provider";
 import { Link, usePathname, useRouter } from "expo-router";
@@ -481,7 +480,6 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const dockHeight = useDockHeight();
   const bottomClearance = Math.max(dockHeight + insets.bottom + 24, 130);
-  const { scrollRef, onScroll, scrollBy } = useScrollViewTourBridge(externalScrollRef);
 
   const content = (
     <View
@@ -506,25 +504,21 @@ export function Screen({
       edges={["top", "left", "right"]}
     >
       {fullScreenBackground && <DawnMeshBackdrop night={night} />}
-      <TourScrollProvider scrollBy={scrollBy}>
-        {scroll ? (
-          <ScrollView
-            ref={scrollRef}
-            onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scroll,
-              { paddingBottom: bottomClearance },
-              contentContainerStyle,
-            ]}
-          >
-            {content}
-          </ScrollView>
-        ) : (
-          content
-        )}
-      </TourScrollProvider>
+      {scroll ? (
+        <ScrollView
+          ref={externalScrollRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: bottomClearance },
+            contentContainerStyle,
+          ]}
+        >
+          {content}
+        </ScrollView>
+      ) : (
+        content
+      )}
     </SafeAreaView>
   );
 }

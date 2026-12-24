@@ -6,7 +6,6 @@ import { Header, Screen, TextR } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
 import { AARAMBH_PLAY_STORE_URL } from '@/features/reels/share-model';
 import { ProgressAccountControls } from '@/features/progress/account-controls';
-import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 import { useLanguage } from '@/i18n/provider';
 import { getZodiacSignMeta } from '@/features/horoscope/model';
 import { useHoroscope } from '@/features/horoscope/provider';
@@ -38,7 +37,6 @@ export default function SettingsScreen() {
     : `${horoscopeCopy.settingsRowLabel} · ${horoscopeCopy.settingsNotSet}`;
   const canRate = Platform.OS === 'android';
 
-  useScreenTour('settings');
 
   const open = async (url: string, feedback: boolean) => {
     if (!feedback) track('play_store_rating_link_tapped', { entry_point: 'settings' });
@@ -57,24 +55,23 @@ export default function SettingsScreen() {
         back
         responsive
         showActions={false}
-        rightAction={<TourHelpButton screenId="settings" />}
       />
 
       <View style={[styles.section, isCompact && styles.sectionCompact]}>
         <View style={styles.card}>
-          <TourTarget id="settings.language">
+          <View>
             <SettingsAction label={t('App language')} Icon={Globe} compact={isCompact} onPress={() => router.push('/language')} />
-          </TourTarget>
+          </View>
           <View style={styles.divider} />
-          <TourTarget id="settings.horoscope">
+          <View>
             <SettingsAction label={rashiLabel} Icon={Sun} compact={isCompact} onPress={() => router.push('/horoscope')} />
-          </TourTarget>
+          </View>
           {Platform.OS !== 'web' && (
             <>
               <View style={styles.divider} />
-              <TourTarget id="settings.notifications">
+              <View>
                 <SettingsAction label={t('Notification settings')} Icon={Bell} compact={isCompact} onPress={() => router.push('/notifications')} />
-              </TourTarget>
+              </View>
             </>
           )}
         </View>

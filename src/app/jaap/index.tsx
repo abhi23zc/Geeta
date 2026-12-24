@@ -12,7 +12,7 @@ import {
 } from "@/features/jaap/model";
 import { useJaap } from "@/features/jaap/provider";
 import { JaapPage } from "@/features/jaap/ui";
-import { TourTarget, useScreenTour } from "@/features/screen-tour";
+import { useScreenVideoGuide, VideoGuideButton } from "@/features/video-onboarding";
 import { confirmAction } from "@/features/quiz/actions";
 import { dayKey } from "@/features/progress/model";
 import { useLanguage } from "@/i18n/provider";
@@ -89,9 +89,8 @@ export default function JaapCounterScreen() {
   useEffect(() => {
     if (jaap.ready && !p.setupComplete) router.replace("/jaap/mala");
   }, [jaap.ready, p.setupComplete, router]);
-  useScreenTour("jaap-hub", {
+  useScreenVideoGuide("jaap", {
     enabled: jaap.ready && p.setupComplete,
-    night,
   });
   useEffect(() => {
     if (alarm.active) void pauseRef.current();
@@ -146,9 +145,8 @@ export default function JaapCounterScreen() {
       title={t("My Jaap")}
       compact
       night={night}
-      helpScreenId="jaap-hub"
       right={
-        <TourTarget id="jaapHub.header" style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Choose your mala")}
@@ -186,7 +184,8 @@ export default function JaapCounterScreen() {
               strokeWidth={2}
             />
           </Pressable>
-        </TourTarget>
+          <VideoGuideButton id="jaap" night={night} />
+        </View>
       }
     >
       <StatusBar style={night ? "light" : "dark"} />
@@ -252,31 +251,27 @@ export default function JaapCounterScreen() {
           )}
 
           {/* Top Mantra Section */}
-          <TourTarget id="jaapHub.mantra">
-            <View style={u.mantra}>
-              <TextR style={[u.eyebrow, { color: night ? "#D7BC87" : C.saffron }]}>
-                {t("YOUR MANTRA")}
+          <View style={u.mantra}>
+            <TextR style={[u.eyebrow, { color: night ? "#D7BC87" : C.saffron }]}>
+              {t("YOUR MANTRA")}
+            </TextR>
+            <TextR serif style={[u.mantraText, { color: ink }]}>
+              {mantra.text}
+            </TextR>
+            {!!mantra.transliteration && (
+              <TextR style={[u.transliteration, { color: muted }]}>
+                {mantra.transliteration}
               </TextR>
-              <TextR serif style={[u.mantraText, { color: ink }]}>
-                {mantra.text}
-              </TextR>
-              {!!mantra.transliteration && (
-                <TextR style={[u.transliteration, { color: muted }]}>
-                  {mantra.transliteration}
-                </TextR>
-              )}
-            </View>
-          </TourTarget>
+            )}
+          </View>
 
-          <TourTarget id="jaapHub.mala">
-            <MalaCounter
-              material={p.material}
-              total={session?.total ?? 0}
-              disabled
-              size={strandSize}
-              night={night}
-            />
-          </TourTarget>
+          <MalaCounter
+            material={p.material}
+            total={session?.total ?? 0}
+            disabled
+            size={strandSize}
+            night={night}
+          />
 
           <View style={u.practiceState}>
             <View style={[u.stateBadge, paused && u.stateBadgePaused]}>
@@ -435,12 +430,12 @@ export default function JaapCounterScreen() {
         </Pressable>
       )}
 
-      <TourTarget id="jaapHub.sound" style={{ alignSelf: "center" }}>
+      <View style={{ alignSelf: "center" }}>
         <JaapSoundButton night={night} />
-      </TourTarget>
+      </View>
 
       {/* 3D Tactile Daily Goal Card */}
-      <TourTarget id="jaapHub.daily" style={[u.daily, night && u.dailyNight]}>
+      <View style={[u.daily, night && u.dailyNight]}>
         <View
           style={{
             flexDirection: "row",
@@ -507,7 +502,7 @@ export default function JaapCounterScreen() {
             )}
           </TextR>
         </View>
-      </TourTarget>
+      </View>
 
     </JaapPage>
   );

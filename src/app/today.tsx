@@ -8,13 +8,6 @@ import {
   useDockHeight,
 } from "@/components/ritual-ui";
 import { C } from "@/constants/ritual-theme";
-import {
-  TourHelpButton,
-  TourScrollProvider,
-  TourTarget,
-  useListTourBridge,
-  useScreenTour,
-} from "@/features/screen-tour";
 import { useLanguage } from "@/i18n/provider";
 import { taskDisplayTitle } from "@/i18n/task-copy";
 import { notificationScheduleChanged, requestEngagementNotificationPermission } from '@/services/engagement-notifications';
@@ -634,8 +627,6 @@ export default function Today() {
   const isSmall = contentWidth < 320;
   const stackLabels = contentWidth / Math.max(fontScale, 1) < 250;
   const mascotSize = stackLabels ? 64 : isSmall ? 84 : contentWidth >= 540 ? 112 : 104;
-  const { listRef, onScroll, scrollBy } = useListTourBridge();
-  useScreenTour("today", { enabled: store.ready && !editor });
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) =>
@@ -659,7 +650,7 @@ export default function Today() {
         <TaskRow task={item} onToggle={toggleCompletion} onEdit={edit} />
       );
       if (!section.completed && index === 0) {
-        return <TourTarget id="today.tasks">{row}</TourTarget>;
+        return row;
       }
       return row;
     },
@@ -710,7 +701,6 @@ export default function Today() {
         responsive
         eyebrow={translate("Today")}
         showActions={false}
-        rightAction={<TourHelpButton screenId="today" />}
       />
       <View style={s.hero}>
         <View style={s.heroCopy}>
@@ -737,8 +727,7 @@ export default function Today() {
         />
       </View>
 
-      <TourTarget
-        id="today.teaching"
+      <View
         style={[s.teaching, isSmall && s.teachingSmall]}
       >
         <TextR serif style={[s.teachingText, isSmall && s.teachingTextSmall]}>
@@ -748,7 +737,7 @@ export default function Today() {
           {verse.referenceLabel ?? `GITA ${verse.chapter}.${verse.verse}`}{" "}
           {translate("· DAILY TEACHING")}{" "}
         </TextR>
-      </TourTarget>
+      </View>
 
       {store.loadError ? (
         <View style={s.notice}>
@@ -786,7 +775,7 @@ export default function Today() {
         </View>
       ) : (
         <>
-          <TourTarget id="today.rhythm" style={s.progressCard}>
+          <View style={s.progressCard}>
             <View style={[s.progressTop, stackLabels && s.stackedLabels]}>
               <TextR style={s.progressTitle}>{translate("Daily rhythm")}</TextR>
               <TextR accessibilityLiveRegion="polite" style={s.progressCount}>
@@ -817,7 +806,7 @@ export default function Today() {
                   ? translate("All intentions fulfilled for today.")
                   : translate("One thoughtful action at a time.")}
             </TextR>
-          </TourTarget>
+          </View>
           {store.saveError ? (
             <View style={s.notice}>
               <TextR style={s.error}>
@@ -844,12 +833,8 @@ export default function Today() {
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
       <DawnMeshBackdrop />
-      <TourScrollProvider scrollBy={scrollBy}>
-        <SectionList
-          ref={listRef as any}
-          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
-          sections={store.ready ? sections : []}
+      <SectionList
+        sections={store.ready ? sections : []}
           keyExtractor={(task) => task.id}
           renderItem={renderTask}
           stickySectionHeadersEnabled={false}
@@ -968,7 +953,7 @@ export default function Today() {
           ListFooterComponent={
             store.ready ? (
               <View style={s.footerContainer}>
-                <TourTarget id="today.add">
+                <View>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={translate("Add mindful task")}
@@ -986,12 +971,11 @@ export default function Today() {
                       {translate("Add mindful task")}
                     </TextR>
                   </Pressable>
-                </TourTarget>
+                </View>
               </View>
             ) : null
           }
         />
-      </TourScrollProvider>
       {editor ? (
         <TaskEditor task={editor.task} onClose={() => setEditor(null)} />
       ) : null}

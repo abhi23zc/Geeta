@@ -10,7 +10,6 @@ import { jaapId, useJaap } from '@/features/jaap/provider';
 import { activeSession, allMantras, selectedMantra } from '@/features/jaap/model';
 import { jaapAudioAssets } from '@/features/jaap/audio-assets';
 import { JaapButton, JaapPage, j } from '@/features/jaap/ui';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function MantraScreen() {
   const jaap = useJaap();
@@ -19,14 +18,13 @@ export default function MantraScreen() {
   const [name, setName] = useState('');
   const [text, setText] = useState('');
   const [transliteration, setTransliteration] = useState('');
-  useScreenTour('jaap-mantras', { enabled: jaap.ready });
 
   const current = selectedMantra(jaap.state);
 
   const choose = (id: string) => {
     const select = () => {
       void jaap.selectMantra(id).then(value => {
-        if (value) router.replace('/jaap');
+        if (value) router.push('/jaap');
       });
     };
     const session = activeSession(jaap.state);
@@ -46,7 +44,7 @@ export default function MantraScreen() {
     <JaapPage
       title={t('Choose your mantra')}
       subtitle={t('Tap a mantra to choose it. If it has a recording, you’ll hear it as you count.')}
-      helpScreenId="jaap-mantras"
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/jaap/mala'))}
     >
       {/* List of Sacred Mantras in 3D Tactile Cards */}
       <View style={s.listContainer}>
@@ -98,13 +96,7 @@ export default function MantraScreen() {
               <View style={isSelected ? s.bottomRidgeSelected : s.bottomRidge} />
             </Pressable>
           );
-          return idx === 0 ? (
-            <TourTarget key={m.id} id="jaapMantras.list">
-              {card}
-            </TourTarget>
-          ) : (
-            card
-          );
+          return card;
         })}
       </View>
 

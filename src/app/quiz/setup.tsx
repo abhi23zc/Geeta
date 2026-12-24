@@ -14,7 +14,6 @@ import { StartButton } from '@/features/quiz/start-button';
 import type { Difficulty } from '@/features/quiz/types';
 import { Button, Copy, Panel, QuizScreen, useCopy, useQuizTextScale } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function QuizSetup() {
   const params = useLocalSearchParams<{ mode?: string }>();
@@ -23,7 +22,6 @@ export default function QuizSetup() {
   const t = useCopy();
   const { width } = useWindowDimensions();
   const textScale = useQuizTextScale();
-  useScreenTour('quiz-setup', { enabled: !!bank && !!progress });
   const lang = progress?.settings.language ?? 'hi';
   const useFourColDifficulty = width >= 540 && textScale <= 1.1;
   const stackRoundLength = (width < 360 && textScale > 1.1) || textScale >= 1.3;
@@ -50,7 +48,6 @@ export default function QuizSetup() {
           ? t('Spaced Memory Reinforcement', 'स्मृति अभ्यास')
           : t('Customize Your Round', 'प्रश्नों का चयन करें')
       }
-      helpScreenId="quiz-setup"
     >
       {/* Revision Mode Selection */}
       {revision && (
@@ -81,7 +78,7 @@ export default function QuizSetup() {
       )}
 
       {/* Topic Picker */}
-      <TourTarget id="quizSetup.filters">
+      <View>
       <Panel style={{ gap: 10 }}>
         <Copy title style={{ fontSize: 16 }}>
           {t('Select Subject', 'विषय चुनें')}
@@ -119,7 +116,7 @@ export default function QuizSetup() {
           ))}
         </View>
       </Panel>
-      </TourTarget>
+      </View>
 
       {/* Difficulty Level */}
       <Panel style={{ gap: 10 }}>
@@ -179,7 +176,7 @@ export default function QuizSetup() {
       </Panel>
 
       {/* Start Quiz CTA */}
-      <TourTarget id="quizSetup.start" style={{ marginTop: 4 }}>
+      <View style={{ marginTop: 4 }}>
         {eligible ? (
           <StartButton
             label={t('Start Quiz Now →', 'क्विज़ शुरू करें →')}
@@ -201,7 +198,7 @@ export default function QuizSetup() {
             </Copy>
           </Panel>
         )}
-      </TourTarget>
+      </View>
     </QuizScreen>
   );
 }

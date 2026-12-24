@@ -5,8 +5,6 @@ import { useRouter } from 'expo-router';
 import { ArrowLeft, ChevronRight } from 'lucide-react-native';
 import { TextR, useDockHeight } from '@/components/ritual-ui';
 import { C } from '@/constants/ritual-theme';
-import { TourHelpButton, type ScreenTourId } from '@/features/screen-tour';
-import { TourScrollProvider, useScrollViewTourBridge } from '@/features/screen-tour/scroll-context';
 import { useLanguage } from '@/i18n/provider';
 import { useJaap } from './provider';
 
@@ -56,7 +54,7 @@ export function JaapPage({
   right,
   night = false,
   compact = false,
-  helpScreenId,
+  onBack,
 }: {
   title: string;
   subtitle?: string;
@@ -64,7 +62,7 @@ export function JaapPage({
   right?: ReactNode;
   night?: boolean;
   compact?: boolean;
-  helpScreenId?: ScreenTourId;
+  onBack?: () => void;
 }) {
   const router = useRouter(),
     { t } = useLanguage(),
@@ -72,23 +70,26 @@ export function JaapPage({
   const dockHeight = useDockHeight();
   const insets = useSafeAreaInsets();
   const bottomClearance = Math.max(dockHeight + insets.bottom + 20, 110);
-  const { scrollRef, onScroll, scrollBy } = useScrollViewTourBridge();
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: night ? '#15271F' : C.canvas }}>
-      <TourScrollProvider scrollBy={scrollBy}>
-        <ScrollView
-          ref={scrollRef}
-          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
-          keyboardShouldPersistTaps="handled"
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
           contentContainerStyle={[j.page, compact && { gap: 12 }, { paddingBottom: bottomClearance }]}
         >
           <View style={j.header}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('Back')}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              onPress={() => {
+                if (onBack) {
+                  onBack();
+                } else if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/');
+                }
+              }}
               style={({ pressed }) => [
                 j.back,
                 night && j.backNight,
@@ -99,7 +100,6 @@ export function JaapPage({
             </Pressable>
             <View style={j.headerRight}>
               {right}
-              {helpScreenId ? <TourHelpButton screenId={helpScreenId} night={night} /> : null}
             </View>
           </View>
           <TextR serif accessibilityRole="header" style={[j.title, compact && { fontSize: 28 }, night && { color: '#FFF3DE' }]}>
@@ -121,7 +121,6 @@ export function JaapPage({
             children
           )}
         </ScrollView>
-      </TourScrollProvider>
     </SafeAreaView>
   );
 }

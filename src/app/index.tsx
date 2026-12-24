@@ -38,10 +38,9 @@ import { DailyGoalCard } from "@/features/progress/daily-goal-card";
 import { useProgress } from "@/features/progress/provider";
 import { GrowthCard } from "@/features/progress/tree/growth-card";
 import {
-  TourHelpButton,
-  TourTarget,
-  useScreenTour,
-} from "@/features/screen-tour";
+  useScreenVideoGuide,
+  VideoGuideButton,
+} from "@/features/video-onboarding";
 import {
   cancelScheduledAlarm,
   getAlarmHomeSnapshot,
@@ -281,7 +280,7 @@ export default function Home() {
     (!alarmReady && !ritualStore.loadError) ||
     (!gitaReady && !gitaStore.loadError) ||
     (alarmReady && !snapshot && !snapshotError);
-  useScreenTour("home", { enabled: !loading });
+  useScreenVideoGuide("home", { enabled: !loading });
 
   const toggleAlarm = async () => {
     if (isUpdating || !snapshot?.available) return;
@@ -386,31 +385,26 @@ export default function Home() {
         showActions={false}
         rightAction={
           <View style={s.headerActions}>
-            <TourHelpButton screenId="home" />
-            <TourTarget id="home.settings">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={translate("Settings")}
+            <VideoGuideButton id="home" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={translate("Settings")}
                 onPress={() => router.push("/settings")}
                 style={({ pressed }) => [s.settingsButton, pressed && s.cardPressed]}
               >
-                <Settings size={20} color={C.primary} />
-              </Pressable>
-            </TourTarget>
+              <Settings size={20} color={C.primary} />
+            </Pressable>
           </View>
         }
       />
 
       {/* 🪷 Enhanced Daily Goal & Streak Stepper Card */}
-      <TourTarget id="home.dailyGoal">
-        <DailyGoalCard link={true} />
-      </TourTarget>
+      <DailyGoalCard link={true} />
 
       {/* Devotional Hero Alarm Card */}
-      <TourTarget id="home.alarm">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={translate("Open alarm setup")}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={translate("Open alarm setup")}
           accessibilityHint={translate(
             "Open alarm time, sound, and wake settings",
           )}
@@ -593,11 +587,10 @@ export default function Home() {
             </TextR>
           )}
         </Pressable>
-      </TourTarget>
 
       {/* Plant Growth Tree & Streak Sanctuary */}
       {dailyProgress && (
-        <TourTarget id="home.growth" style={s.growthHomeWrap}>
+        <View style={s.growthHomeWrap}>
           <GrowthCard
             screen="home"
             cycle={dailyProgress.tree.cycle}
@@ -615,22 +608,16 @@ export default function Home() {
               onPressProgress: () => router.push("/progress"),
             }}
           />
-        </TourTarget>
+        </View>
       )}
 
-      <TourTarget id="home.jaap">
-        <JaapHomeCard />
-      </TourTarget>
+      <JaapHomeCard />
 
-      <TourTarget id="home.today">
-        <TodayHomeCard />
-      </TourTarget>
-      <TourTarget id="home.horoscope">
-        <HoroscopeHomeCard />
-      </TourTarget>
+      <TodayHomeCard />
+      <HoroscopeHomeCard />
 
       {/* Quick Access Devotional Action Grid */}
-      <TourTarget id="home.gateways" style={s.gatewaysSection}>
+      <View style={s.gatewaysSection}>
         <View style={s.sectionHeader}>
           <TextR style={s.sectionTitle}>{translate("SACRED GATEWAYS")}</TextR>
           <TextR style={s.sectionSubtitle}>{translate("Daily Rites")}</TextR>
@@ -666,7 +653,7 @@ export default function Home() {
             style={twoColGrid ? s.tileHalf : undefined}
           />
         </View>
-      </TourTarget>
+      </View>
 
       <View style={s.shlokaCard}>
         <View style={s.contentCachePillRow}>
@@ -761,9 +748,7 @@ export default function Home() {
         </View>
       </View>
 
-      <TourTarget id="home.widgets">
-        <HomeWidgetsCard />
-      </TourTarget>
+      <HomeWidgetsCard />
 
       {__DEV__ && (
         <Pressable

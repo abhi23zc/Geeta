@@ -7,13 +7,11 @@ import { useQuiz } from '@/features/quiz/provider';
 import { StartButton } from '@/features/quiz/start-button';
 import { Button, Copy, Panel, QuizScreen, useCopy } from '@/features/quiz/ui';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Saved() {
   const { bank, progress, commit, busy } = useQuiz();
   const t = useCopy();
   const lang = progress?.settings.language ?? 'hi';
-  useScreenTour('quiz-saved', { enabled: !!bank && !!progress });
 
   const questions = useMemo(() => {
     const savedIds = new Set(progress?.saved ?? []);
@@ -25,16 +23,15 @@ export default function Saved() {
       title={t('Saved Wisdom', 'सहेजी व्याख्याएं')}
       subtitle={t('Your Personal Treasury', 'आपका निजी संग्रह')}
       scroll={false}
-      helpScreenId="quiz-saved"
     >
       {/* Top Action / Summary Bar */}
       {questions.length > 0 && (
-        <TourTarget id="quizSaved.list" style={s.topBar}>
+        <View style={s.topBar}>
           <StartButton
             label={t('Practice Saved Questions (5 Qs) →', 'सहेजे प्रश्नों का अभ्यास करें →')}
             options={{ mode: 'revision', revision: 'saved', count: 5 }}
           />
-        </TourTarget>
+        </View>
       )}
 
       {(progress?.saved.length ?? 0) > questions.length && <Copy small>
@@ -47,7 +44,7 @@ export default function Saved() {
         contentContainerStyle={s.listContent}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          <TourTarget id="quizSaved.list">
+          <View>
             <Panel style={s.emptyPanel}>
               <View style={s.emptyIconCircle}>
                 <Bookmark size={28} color={C.muted} />
@@ -62,7 +59,7 @@ export default function Saved() {
                 )}
               </Copy>
             </Panel>
-          </TourTarget>
+          </View>
         }
         renderItem={({ item }) => (
           <Panel style={s.savedCard}>

@@ -15,14 +15,12 @@ import { confirmAction } from '@/features/quiz/actions';
 import { Button, Copy, Panel, QuizScreen, useCopy, useQuizTextScale } from '@/features/quiz/ui';
 import { LanguagePicker } from '@/i18n/language-picker';
 import { C } from '@/constants/ritual-theme';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
 
 export default function Settings() {
   const { bank, progress, busy, commit, reset } = useQuiz();
   const t = useCopy();
   const { width } = useWindowDimensions();
   const textScale = useQuizTextScale();
-  useScreenTour('quiz-settings', { enabled: !!progress });
   const useThreeColTextSize = width >= 440 && textScale <= 1.05;
   const stackTextSize = width < 340;
 
@@ -30,7 +28,7 @@ export default function Settings() {
     <QuizScreen
       title={t('Quiz Settings', 'क्विज़ सेटिंग्स')}
       subtitle={t('Preferences & Storage', 'प्राथमिकताएं व डेटा')}
-      helpScreenId="quiz-settings"
+      allowResetOnError
     >
       {/* Language Section */}
       <Panel style={s.sectionPanel}>
@@ -44,7 +42,7 @@ export default function Settings() {
       </Panel>
 
       {/* Text Size Customization */}
-      <TourTarget id="quizSettings.options" style={{ gap: 12 }}>
+      <View style={{ gap: 12 }}>
       <Panel style={s.sectionPanel}>
         <View style={s.sectionHeader}>
           <Type size={20} color={C.primary} />
@@ -117,7 +115,7 @@ export default function Settings() {
           }}
         />
       </Panel>
-      </TourTarget>
+      </View>
 
       {/* Privacy & Storage Info */}
       <Panel style={s.infoPanel}>

@@ -15,7 +15,7 @@ import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 // ─── Asset maps ───────────────────────────────────────────────────────────────
 const CLIP_ASSETS: Partial<Record<AruClip, number>> = {
   start_my_day_wake: require("../../modules/morning-alarm/android/src/main/assets/aru_start_my_day_wake.webp"),
-  breathing_loop: require("@/assets/aru/video/transparent-optimized/aru_breathing_loop.webp"),
+  breathing_loop: require("@/assets/aru/video/transparent-optimized/aru_breathing_loop_v2.webp"),
   gita_reading: require("@/assets/aru/video/transparent-optimized/aru_gita_reading_open_book.webp"),
   tasks_pointing: require("@/assets/aru/video/transparent-optimized/aru_tasks_pointing.webp"),
   task_completed_namaste: require("@/assets/aru/video/transparent-optimized/aru_task_completed_namaste.webp"),

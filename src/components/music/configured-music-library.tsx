@@ -36,7 +36,7 @@ import {
   Wind,
   X,
 } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Modal,
@@ -67,13 +67,6 @@ import {
   useTrackListPagination,
 } from "./track-list-pagination";
 import { useMusicDestination } from "./use-music-destination";
-import {
-  TourHelpButton,
-  TourScrollProvider,
-  TourTarget,
-  useListTourBridge,
-  useScreenTour,
-} from "@/features/screen-tour";
 const icons = {
   gita: BookOpen,
   mantra: Flame,
@@ -133,7 +126,7 @@ export function ConfiguredMusicLibrary() {
     [tab, setTab] = useState<"explore" | "favorites" | "recent">("explore"),
     [refreshing, setRefreshing] = useState(false),
     [menuTrack, setMenuTrack] = useState<MusicTrack | null>(null);
-  const { listRef, onScroll, scrollBy } = useListTourBridge();
+  const listRef = useRef<FlatList<any> | null>(null);
   const selectCategory = (catId: string) => {
     trackControl("music_library", "select_category");
     setCategory(catId);
@@ -143,9 +136,6 @@ export function ConfiguredMusicLibrary() {
       });
     }
   };
-  useScreenTour("library", {
-    enabled: !player.isFullPlayerVisible && tracks.length > 0,
-  });
   const categories = useMemo(
     () => page.categories.filter((c) => c.visible && !c.archived),
     [page.categories],
@@ -831,7 +821,7 @@ export function ConfiguredMusicLibrary() {
       const sectionTitle = copy(section.title).trim();
       const sectionSubtitle = copy(section.subtitle).trim();
       return (
-        <TourTarget id="library.categories" style={S.categoriesSection}>
+        <View style={S.categoriesSection}>
           <View style={S.categoriesHeaderRow}>
             <View style={{ flex: 1, minWidth: 140 }}>
               {!!sectionTitle && (
@@ -882,7 +872,7 @@ export function ConfiguredMusicLibrary() {
             selectedId={selected}
             onSelect={selectCategory}
           />
-        </TourTarget>
+        </View>
       );
     }
     return (
@@ -956,15 +946,12 @@ export function ConfiguredMusicLibrary() {
               >
                 <Download size={17} color={C.primary} strokeWidth={2.3} />
               </TactilePressable>
-              <TourHelpButton screenId="library" />
             </View>
           }
         />
       )}
-      <TourScrollProvider scrollBy={scrollBy}>
         <FlatList
-          ref={listRef as any}
-          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          ref={listRef}
           scrollEventThrottle={16}
           data={rows}
           keyExtractor={(row) => row.key}
@@ -1007,7 +994,7 @@ export function ConfiguredMusicLibrary() {
                 </View>
               )}
               {config.search.visible && (
-                <TourTarget id="library.search" style={S.searchBarWrap}>
+                <View style={S.searchBarWrap}>
                   <View style={S.searchIconCircle}>
                     <Search size={18} color="#6E5545" strokeWidth={2.2} />
                   </View>
@@ -1044,9 +1031,9 @@ export function ConfiguredMusicLibrary() {
                       <X size={15} color={C.muted} />
                     </Pressable>
                   )}
-                </TourTarget>
+                </View>
               )}
-              <TourTarget id="library.tabs">
+              <View>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -1135,7 +1122,7 @@ export function ConfiguredMusicLibrary() {
                     <TextR style={S.filterChipText}>{t("Downloads")}</TextR>
                   </Pressable>
                 </ScrollView>
-              </TourTarget>
+              </View>
               {selected !== "all" && (
                 <TactilePressable
                   accessibilityRole="button"
@@ -1167,10 +1154,9 @@ export function ConfiguredMusicLibrary() {
                 : item.type === "track"
                   ? trackCard(item.track, item.queue, false, item.theme)
                   : renderSection(item.section);
-            return index === 0 ? <TourTarget id="library.content">{node}</TourTarget> : node;
+            return node;
           }}
         />
-      </TourScrollProvider>
       <Modal
         visible={!!menuTrack}
         transparent

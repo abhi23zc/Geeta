@@ -75,7 +75,6 @@ import {
 } from "@/features/reels/shuffled-feed";
 import { ReelShareCard } from "@/features/reels/share-card";
 import { useReelShare } from "@/features/reels/use-reel-share";
-import { TourHelpButton, TourTarget, useScreenTour } from "@/features/screen-tour";
 
 export default function ReelsScreen() {
   const router = useRouter(),
@@ -136,11 +135,7 @@ export default function ReelsScreen() {
 
   const eligible =
     !!current && focused && foreground && !alarm.active && !moving && !startupCovered && !updateCovered;
-  const tour = useScreenTour("reels", {
-    enabled: ready && !!current && !showCategories && !startupCovered && !updateCovered,
-    night: true,
-  });
-  const videoPaused = sharePaused || tour.active;
+  const videoPaused = sharePaused;
   const sharing = useReelShare(`${current?.id}:${current?.videoId}:${category}`, focused && foreground && !alarm.active);
   const { cancel: cancelShare } = sharing;
   const playbackKey = `${sequence}:${index}:${current?.videoId}:${attempt}`;
@@ -558,7 +553,7 @@ export default function ReelsScreen() {
             </Pressable>
 
             {/* Category Selector Pill */}
-            <TourTarget id="reels.category" style={{ maxWidth: "58%", flexShrink: 1 }}>
+            <View style={{ maxWidth: "58%", flexShrink: 1 }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Select Category")}
@@ -576,21 +571,18 @@ export default function ReelsScreen() {
                 </TextR>
                 <ChevronDown size={13} color="#ffb36d" style={{ flexShrink: 0 }} />
               </Pressable>
-            </TourTarget>
+            </View>
 
-            {/* Sync Indicator or Tour Guide Button */}
+            {/* Sync Indicator */}
             {loading ? (
               <View style={s.topIconButton}>
                 <ActivityIndicator color="#ffb36d" size="small" />
               </View>
-            ) : (
-              <TourHelpButton screenId="reels" night size={40} />
-            )}
+            ) : null}
           </View>
 
           {/* Right-Hand Floating Action Rail (Reference Style) */}
-          <TourTarget
-            id="reels.actions"
+          <View
             style={[
               s.floatingRightRail,
               { bottom: bottomInset },
@@ -726,7 +718,7 @@ export default function ReelsScreen() {
             )}
 
             {/* Discreet Up/Down Chevrons */}
-            <TourTarget id="reels.pager" style={s.chevronCol}>
+            <View style={s.chevronCol}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Previous")}
@@ -749,8 +741,8 @@ export default function ReelsScreen() {
               >
                 <ChevronDown size={compactRail ? 18 : 20} color="#fff" />
               </Pressable>
-            </TourTarget>
-          </TourTarget>
+            </View>
+          </View>
 
           {/* Bottom-Left Content Overlay (Video Info) */}
           <View

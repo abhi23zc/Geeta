@@ -58,13 +58,6 @@ import { refreshMusicCatalog } from "@/services/music/catalog";
 import { notificationPlayerAction } from "@/services/music/model";
 import { useMusicCatalog, useMusicPlayer } from "@/state/music-player-store";
 import type { MusicCategory, MusicTrack } from "@/types/music";
-import {
-  TourHelpButton,
-  TourScrollProvider,
-  TourTarget,
-  useListTourBridge,
-  useScreenTour,
-} from "@/features/screen-tour";
 
 function formatTrackDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -98,10 +91,6 @@ function BundledLibraryLayout() {
     isFavorite,
     isFullPlayerVisible,
   } = useMusicPlayer(false);
-  const { listRef, onScroll, scrollBy } = useListTourBridge();
-  useScreenTour("library", {
-    enabled: !isFullPlayerVisible && SACRED_TRACKS.length > 0,
-  });
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<
@@ -230,16 +219,12 @@ function BundledLibraryLayout() {
             >
               <RotateCw size={17} color={C.primary} strokeWidth={2.4} />
             </TactilePressable>
-            <TourHelpButton screenId="library" />
           </View>
         }
       />
 
       {/* Main Track List with Embedded Header Components */}
-      <TourScrollProvider scrollBy={scrollBy}>
         <FlatList
-          ref={listRef as any}
-          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
           data={visibleTracks}
           ListFooterComponent={
@@ -274,7 +259,7 @@ function BundledLibraryLayout() {
               </View>
             )}
             {/* Illuminated Glass Search Bar */}
-            <TourTarget id="library.search" style={styles.searchBarWrap}>
+            <View style={styles.searchBarWrap}>
               <View style={styles.searchIconCircle}>
                 <Search size={18} color={C.saffron} strokeWidth={2.4} />
               </View>
@@ -304,10 +289,10 @@ function BundledLibraryLayout() {
                   <X size={15} color={C.muted} strokeWidth={2.2} />
                 </Pressable>
               )}
-            </TourTarget>
+            </View>
 
             {/* 3D Tactile Section Segmented Switcher (Explore / Favorites / Recent) */}
-            <TourTarget id="library.tabs">
+            <View>
               <SmoothSegmentedTabs
                 tabs={[
                   {
@@ -330,14 +315,14 @@ function BundledLibraryLayout() {
                 activeTab={librarySection}
                 onSelectTab={setLibrarySection}
               />
-            </TourTarget>
+            </View>
 
             {/* In Explore mode with no query: Hero card, categories, and playlists */}
             {librarySection === "explore" && !searchQuery.trim() && (
               <>
                 {/* 🪷 Devotional Featured Hero Card matching Home & Today theme */}
                 {featuredTrack && (
-                  <TourTarget id="library.content" style={styles.heroCard}>
+                  <View style={styles.heroCard}>
                     {/* Sacred 3D Parchment & Sunbeam Texture */}
                     <Sacred3DTexture tintColor="#FEE4C3" />
 
@@ -485,12 +470,11 @@ function BundledLibraryLayout() {
                         </TextR>
                       </View>
                     </View>
-                  </TourTarget>
+                  </View>
                 )}
 
                 {/* Sacred Categories 2-Column Spotify-Style Grid */}
-                <TourTarget
-                  id="library.categories"
+                <View
                   style={styles.categoriesSection}
                 >
                   <View style={styles.categoriesHeaderRow}>
@@ -524,7 +508,7 @@ function BundledLibraryLayout() {
                     selectedId={selectedCategory}
                     onSelect={setSelectedCategory}
                   />
-                </TourTarget>
+                </View>
 
                 {/* Curated Playlists Carousel with Rich Spiritual Artwork */}
                 {selectedCategory === "all" && (
@@ -827,7 +811,6 @@ function BundledLibraryLayout() {
           </View>
         }
         />
-      </TourScrollProvider>
     </Screen>
   );
 }

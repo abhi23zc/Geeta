@@ -9,7 +9,7 @@ import { useJaap } from '@/features/jaap/provider';
 import { MATERIALS, type MalaMaterial } from '@/features/jaap/model';
 import { MalaPreview } from '@/features/jaap/mala';
 import { JaapPage, j } from '@/features/jaap/ui';
-import { TourTarget, useScreenTour } from '@/features/screen-tour';
+import { useScreenVideoGuide, VideoGuideButton } from '@/features/video-onboarding';
 
 export default function MalaScreen() {
   const jaap = useJaap();
@@ -19,7 +19,7 @@ export default function MalaScreen() {
   const previewSize = width < 360 ? 88 : 110;
   const [selected, setSelected] = useState<MalaMaterial>(jaap.state.preferences.material);
   const advancingRef = useRef(false);
-  useScreenTour('jaap-mala', { enabled: jaap.ready });
+  useScreenVideoGuide('jaap', { enabled: jaap.ready });
 
   const names: Record<MalaMaterial, string> = {
     rudraksha: t('Rudraksha'),
@@ -41,7 +41,7 @@ export default function MalaScreen() {
     setSelected(m);
     void jaap.preferences({ material: m }).then(value => {
       if (value) {
-        router.replace('/jaap/mantras');
+        router.push('/jaap/mantras');
       } else {
         advancingRef.current = false;
       }
@@ -54,10 +54,10 @@ export default function MalaScreen() {
     <JaapPage
       title={t('Choose your mala')}
       subtitle={t('Choose a mala. You’ll pick your mantra next.')}
-      helpScreenId="jaap-mala"
+      right={<VideoGuideButton id="jaap" />}
     >
       {/* 2x2 Grid of 3D Mala Material Cards */}
-      <TourTarget id="jaapMala.grid" style={s.grid}>
+      <View style={s.grid}>
         {MATERIALS.map(m => {
           const isSelected = selected === m;
           return (
@@ -96,7 +96,7 @@ export default function MalaScreen() {
             </Pressable>
           );
         })}
-      </TourTarget>
+      </View>
 
       {/* 3D Showcase Card of the Selected Mala */}
       <View style={[j.card, s.showcaseCard]}>

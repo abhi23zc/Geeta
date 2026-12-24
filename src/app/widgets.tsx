@@ -17,7 +17,6 @@ import { useJaap } from '@/features/jaap/provider';
 import { dayKey, shiftDay } from '@/features/progress/model';
 import { useProgress } from '@/features/progress/provider';
 import { growthStage } from '@/features/progress/tree/model';
-import { TourHelpButton, TourTarget, useScreenTour } from '@/features/screen-tour';
 import type { AppLanguage } from '@/i18n/model';
 import { useLanguage } from '@/i18n/provider';
 import { taskDisplayTitle } from '@/i18n/task-copy';
@@ -265,7 +264,6 @@ export default function Widgets() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const requesting = useRef(false);
 
-  useScreenTour('widgets', { enabled: isWidgetsSupported });
 
   // Live store snapshots for clear, familiar previews
   const { practice } = useContent();
@@ -630,7 +628,6 @@ export default function Widgets() {
         back
         responsive
         showActions={false}
-        rightAction={isWidgetsSupported ? <TourHelpButton screenId="widgets" /> : undefined}
       />
 
       {!isWidgetsSupported ? (
@@ -765,17 +762,9 @@ export default function Widgets() {
                   <TextR style={s.cardDesc}>{item.description[language]}</TextR>
                 </View>
 
-                {idx === 0 ? (
-                  <TourTarget id="widgets.preview">{previewStage}</TourTarget>
-                ) : (
-                  previewStage
-                )}
+                {previewStage}
 
-                {idx === 0 ? (
-                  <TourTarget id="widgets.add">{actionButton}</TourTarget>
-                ) : (
-                  actionButton
-                )}
+                {actionButton}
               </View>
             );
           })}

@@ -10,7 +10,6 @@ const root = resolve(import.meta.dirname, '..');
 const harness = 'const h=window.reelsHarness;';
 const mocks = {
   '@/analytics/events': `${harness}let id=0;export const analyticsAttemptId=()=>String(++id);export const track=(event,properties)=>h.analytics.push({event,properties});export const trackControl=()=>{};`,
-  '@/features/screen-tour': "import React from 'react'; export const TourTarget=({children})=>children, TourHelpButton=()=>null, useScreenTour=()=>({active:false});",
   '@/features/reels/share-card': `import React from 'react';${harness}
     export function ReelShareCard({request,onReady,onError}){React.useLayoutEffect(()=>{h.card={request,ready:uri=>onReady(uri),fail:()=>onError(Error('capture failed'))};h.cards.push(request);},[request]);return null;}`,
   './sharing': `${harness}export async function shareReelCard(uri){h.shares.push(uri);if(h.holdShare)await new Promise((resolve,reject)=>{h.resolveShare=resolve;h.rejectShare=reject;});if(h.shareFailure)throw Error('sharing failed');}export async function cleanupReelShares(){}`,
@@ -35,7 +34,7 @@ const mocks = {
   'expo-haptics': 'export const ImpactFeedbackStyle={Light:1,Medium:2};export const impactAsync=async()=>{};',
   'react-native-safe-area-context': 'export const useSafeAreaInsets=()=>({top:0,bottom:0});',
   'react-native-svg': "export default ()=>null;export const Defs=()=>null,LinearGradient=()=>null,Rect=()=>null,Stop=()=>null;",
-  'lucide-react-native': 'export const ArrowLeft=()=>null,Bookmark=()=>null,Check=()=>null,ChevronDown=()=>null,ChevronUp=()=>null,Play=()=>null,RotateCw=()=>null,Share2=()=>null,SlidersHorizontal=()=>null,Sparkles=()=>null,X=()=>null;',
+  'lucide-react-native': 'export const ArrowLeft=()=>null,Bookmark=()=>null,Check=()=>null,ChevronDown=()=>null,ChevronUp=()=>null,Play=()=>null,RotateCw=()=>null,Share2=()=>null,SlidersHorizontal=()=>null,X=()=>null;',
   '@/components/ritual-ui': "import React from 'react';export const TextR=({children})=><span>{children}</span>;export const useDockHeight=()=>0;",
   '@/components/animated-splash-policy': 'export const startupOverlaySnapshot=()=>false,subscribeStartupOverlay=()=>()=>{};',
   '@/i18n/provider': 'export const useLanguage=()=>({text:v=>v});',

@@ -19,6 +19,9 @@ type Events = {
   onboarding_step_viewed: { step: string };
   onboarding_step_completed: { step: string };
   onboarding_completed: { onboarding_path: 'alarm_permissions' | 'set_up_later' | 'ready' };
+  video_guide_opened: { guide_id: 'home' | 'quiz' | 'jaap'; source: 'auto' | 'manual' };
+  video_guide_skipped: { guide_id: 'home' | 'quiz' | 'jaap'; watch_seconds: number; percent: number };
+  video_guide_completed: { guide_id: 'home' | 'quiz' | 'jaap'; duration_seconds: number };
   permission_reviewed: { permission: string; outcome: 'ready' | 'not_ready' | 'requested'; entry_point: 'onboarding' | 'manual' };
   alarm_setup_attempted: { entry_point: EntryPoint };
   alarm_setup_failed: { entry_point: EntryPoint; reason_code: 'not_ready' | 'save_failed' | 'schedule_failed' };
